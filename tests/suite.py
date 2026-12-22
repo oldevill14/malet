@@ -2,10 +2,9 @@
 """Compile every case of ../core/conformance, -io, -data and -files with ../compiler/compiler.mlt, sign-check
 and run what comes out, and compare result, bytes, channel and exit code with section 1 of the spec.
 Usage: suite.py [-v] [--with EXE] [DIR ...]   --with: a compiled compiler; without it ../core/ref.py runs the source.
-A program that uses map must end as the compiler's limit; those cases are counted apart and -v names them.
 Exit 1 when a case disagrees."""
 from concurrent.futures import ThreadPoolExecutor
-import collections, os, re, subprocess, sys, tempfile, threading, time
+import collections, os, subprocess, sys, tempfile, threading, time
 
 HOME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HOME + '/core')
@@ -38,8 +37,6 @@ def case(folder, line, tmp):
     began = time.time()
     made = run(COMPILER, source)
     took = time.time() - began
-    if made == (2, b'', b'limit') and re.search(rb'\b(map|m(get|put|del|key))\b', re.sub(rb'"[^"]*"', b'', source)):
-        return name, True, 'map', took
     if want == 'reject' or made[0] or made[2] or made[1][:4] != b'\xcf\xfa\xed\xfe':
         good = want == 'reject' and made == (2, b'', b'reject')
         return name, good, f'compiler {made[0]} {made[1][:20]} {made[2][:300]}', took
@@ -75,10 +72,6 @@ for folder in args or [HOME + '/core/conformance' + x for x in ('', '-io', '-dat
         results = list(pool.map(lambda x: (x.split()[1], *case(folder, x, tmp)), lines))
     good, total = collections.Counter(), collections.Counter()
     for kind, name, ok, why, _ in results:
-        if why == 'map':
-            kind = 'map-limit'
-            if '-v' in sys.argv:
-                print(f'limit {name}')
         total[kind] += 1
         good[kind] += ok
         if not ok and '-v' in sys.argv:

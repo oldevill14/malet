@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Random programs with data, opt, res, rows, compare, muldiv, const, try, match and several files: what a compiled
+"""Random programs with data, opt, res, map, rows, compare, muldiv, const, try, match and several files: what a compiled
 compiler makes of them must agree with ref.py. Every third program is damaged by one random edit.
 Usage: fuzz-data.py EXE [--seed N] [--count N] [--core DIR]   Exit 1 when a program disagrees."""
 import argparse, os, random, re, subprocess, sys, tempfile
@@ -45,13 +45,14 @@ class Gen:
         if k == 3: return 'seq'
         if k < 6: return ('data', r.randrange(len(self.types)))
         t = self.type(depth - 1)
+        if r.random() < .3: return ('map', r.choice(['int', 'int', 'seq', t]), self.type(depth - 1))
         k = r.choice(['opt', 'res', 'seq'])
         return 'seq' if (k, t) == ('seq', 'int') else (k, t)
 
     def show(self, t):
         if isinstance(t, str): return t
         if t[0] == 'data': return self.far(self.types[t[1]][0], self.types[t[1]][2])
-        return f'({t[0]} {self.show(t[1])})'
+        return f'({" ".join([t[0]] + [self.show(y) for y in t[1:]])})'
 
     def cases(self, t):
         if t[0] == 'data':
@@ -74,6 +75,10 @@ class Gen:
             c, fs = r.choice(d[1])
             return '(' + ' '.join([self.far(c, d[2])] + [f'({f} {self.leaf(y, env)})' for f, y in fs]) + ')'
         if t[0] == 'seq': return f'(empty {self.show(t)})' if r.random() < .4 else f'(push (empty {self.show(t)}) {self.leaf(t[1], env)})'
+        if t[0] == 'map':
+            out = f'(empty {self.show(t)})'
+            for _ in range(r.choice([0, 1, 1, 2, 4])): out = f'(mput {out} {self.leaf(t[1], env)} {self.leaf(t[2], env)})'
+            return out
         if t[0] == 'opt': return f'(None {self.show(t[1])})' if r.random() < .3 else f'(Some {self.leaf(t[1], env)})'
         return f'(Err {self.show(t[1])} {self.leaf(("data", 0), env)})' if r.random() < .3 else f'(Ok {self.leaf(t[1], env)})'
 
@@ -102,7 +107,7 @@ class Gen:
         if k in (2, 3):
             y = self.type(1)
             if isinstance(y, str): y = r.choice([('data', r.randrange(len(self.types))), ('opt', y), ('res', y)])
-            if y[0] == 'seq': y = ('opt', y)
+            if y[0] in ('seq', 'map'): y = ('opt', y)
             out = f'(match {e(y)}'
             for c, fs in self.cases(y):
                 inner, new, names = list(env), [], []
@@ -124,7 +129,11 @@ class Gen:
                 return f'(get {e(("data", i))} {self.types[i][1][0][1][j][0]})'
         if k == 7:
             y, inner = 'seq' if t == 'int' else ('seq', t), list(env)
+            if r.random() < .4: y = r.choice([('map', t, self.type(1)), ('map', r.choice(['int', 'seq']), t)])
             v = e(y)
+            if y[0] == 'map' and y[1] == t:
+                n = self.bind(y, inner)
+                return f'(let {n} {v} (if (> (len {n}) 0) (mkey {n} (- (len {n}) 1)) {self.expr(t, inner, d - 2)}))'
             if r.random() < .1: return f'(at {v} {r.choice(["0", "1", e("int")])})'
             n = self.bind(y, inner)
             return f'(let {n} {v} (if (> (len {n}) 1) (at {n} (- (len {n}) {r.choice("12")})) {self.expr(t, inner, d - 2)}))'
@@ -147,13 +156,22 @@ class Gen:
                 y = self.type()
                 return f'(compare {e(y)} {e(y)})'
             if k < 13: return f'(muldiv {e("int")} {e("int")} {e("int") if r.random() < .2 else r.choice([1, 2, 3, -2, 5, 7, 2**62, -2**63])} {r.choice(["down", "up", "half_up", "half_even"])})'
-            if k == 13: return f'(len {e(r.choice(["seq", ("seq", "bool"), ("seq", "seq"), ("seq", ("data", 0))]))})'
+            if k == 13: return f'(len {e(r.choice(["seq", ("seq", "bool"), ("seq", "seq"), ("seq", ("data", 0)), ("map", "int", self.type(1)), ("map", "seq", "int")]))})'
             return f'({r.choice(["+", "-", "band", "bxor", "bor"])} {e("int")} {e("int")})' if r.random() < .85 else f'({r.choice("*/%")} {e("int")} {e("int")})'
         if t == 'bool':
             if k < 14: return f'({r.choice(["<", "<=", ">", ">=", "=", "!="])} {e("int")} {e("int")})'
             return f'({r.choice(["and", "or"])} {e("bool")} {e("bool")})' if k == 14 else f'(not {e("bool")})'
         if t == 'seq' or t[0] == 'seq':
             y = 'int' if t == 'seq' else t[1]
+            if r.random() < .5:   # a row that an older name still holds, changed once or in a loop
+                inner = list(env); v = e(t); n = self.bind(t, inner)
+                i, b = self.name('i'), self.name('b')
+                new = self.leaf(y, inner)
+                m = f'(if (> (len {n}) 0) (set {n} (- (len {n}) 1) {new}) {n})' if r.random() < .5 else \
+                    f'(loop {i} 0 (- (len {n}) 1) (({b} {n})) (next (set {b} {i} {new})))'
+                c = self.bind(t, inner)
+                both = f'(if (> (compare {n} {c}) {r.choice(["0", "-1"])}) {n} {c})'
+                return f'(let {n} {v} (let {c} {m} {r.choice([both, self.expr(t, inner, d - 2)])}))'
             return f'(set (push {e(t)} {self.leaf(y, env)}) {r.choice(["0", "0", "0", e("int")])} {e(y)})' if k < 12 else f'(push {e(t)} {e(y)})'
         if t[0] == 'data' and len(self.types[t[1]][1]) == 1 and self.types[t[1]][1][0][1] and k < 13:
             if self.types[t[1]][2]: self.far('', self.types[t[1]][2])
@@ -167,7 +185,19 @@ class Gen:
             y = self.type(1)
             inner = list(env); v = e(('res', y)); n = self.bind(y, inner)
             return f'(try {n} {v} {self.use([(n, y)], inner, t, d - 1)})'
-        if t[0] == 'opt': return f'(Some {e(t[1])})'
+        if t[0] == 'map':
+            if k < 9: return f'(mput {e(t)} {e(t[1])} {e(t[2])})'
+            if k < 13: return f'(mdel {e(t)} {e(t[1])})'
+            i, a = self.name('i'), self.name('a')   # many keys in one map, some of them taken out again
+            key = f'(% (* {i} {r.choice([3, 7, 11])}) {r.choice([5, 13, 64])})'
+            key = key if t[1] == 'int' else f'(push "" {key})' if t[1] == 'seq' else self.leaf(t[1], env)
+            put = f'(mput {a} {key} {self.leaf(t[2], env)})'
+            return f'(loop {i} 1 {r.choice([3, 20, 40])} (({a} {e(t)})) (next (if (= (% {i} 3) 2) (mdel {a} {key}) {put})))'
+        if t[0] == 'opt':
+            if r.random() < .5:
+                y = r.choice(['int', 'seq', self.type(1)])
+                return f'(mget {e(("map", y, t[1]))} {e(y)})'
+            return f'(Some {e(t[1])})'
         return f'(Ok {e(t[1])})'
 
     def requires(self, env):

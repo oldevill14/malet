@@ -1,10 +1,13 @@
 #!/bin/sh
 # The compiler compiles itself: G1 (run by ref.py) = G2 (run by G1) = G3 (run by G2), byte for byte.
-# Then G2 takes the conformance cases (those with map must end as limit), the fuzz programs, and a program that never stops storing.
+# The hand-written seed reaches the same bytes through compiler/boot.mlt, an older compiler that is never edited:
+# seed06 makes it run, it compiles compiler.mlt, and that program compiles compiler.mlt once more.
+# Then G2 takes the conformance cases, the fuzz programs, and programs that show storage is given back.
 # Usage: tests/self.sh [FUZZ_COUNT]   Exit 1 at the first disagreement.
 set -e
 cd "$(dirname "$0")/.."
 src=$PWD/compiler/compiler.mlt
+boot=$PWD/compiler/boot.mlt
 tmp=$(mktemp -d)
 echo "output in $tmp"
 python3 core/ref.py --in "$src" "$src" >"$tmp/G1"
@@ -13,15 +16,45 @@ chmod +x "$tmp/G1"
 chmod +x "$tmp/G2"
 "$tmp/G2" <"$src" >"$tmp/G3"
 cmp "$tmp/G1" "$tmp/G2"
-# the same file again, starting from the hand-written seed instead of ref.py
+# the same bytes again, starting from the hand-written seed instead of ref.py
 (cd seed && ./build.sh seed06) >"$tmp/seed.txt"
 seed=$PWD/seed/seed06
-(cd "$tmp" && "$seed" <"$src" && ./out <"$src" >S1)
+(cd "$tmp" && "$seed" <"$boot" && ./out <"$src" >S0 && chmod +x S0 && ./S0 <"$src" >S1)
 cmp "$tmp/S1" "$tmp/G2"
 cmp "$tmp/G2" "$tmp/G3"
 codesign --verify "$tmp/G2"
 echo "fixed point $(shasum -a 256 "$tmp/G2" | cut -c1-64)"
+tests/runtime.sh
 python3 tests/suite.py -v --with "$tmp/G2"
+python3 tests/std/run.py --with "$tmp/G2"
+
+# Checking: the programs of this compiler never use a box again that was given back, fill it with 0x77 instead,
+# end with exit 10 when one is used, and with exit 9 when anything but the answer is still held at the end.
+sed "s/^(fn checking .*/(fn checking () bool (ensures true) true)/" "$src" >"$tmp/checking.mlt"
+! cmp -s "$src" "$tmp/checking.mlt"
+"$tmp/G2" <"$tmp/checking.mlt" >"$tmp/check"
+chmod +x "$tmp/check"
+"$tmp/check" <"$src" >"$tmp/checked"
+chmod +x "$tmp/checked"
+"$tmp/checked" <"$src" | cmp - "$tmp/G2"
+python3 tests/suite.py -v --with "$tmp/check"
+python3 tests/std/run.py --with "$tmp/check"
+python3 tests/fuzz-data.py "$tmp/check" --seed 3 --count 1500 </dev/null
+
+# Storage given back is used again: each program would need gigabytes otherwise. PROGRAM ANSWER BYTES
+small() {
+  echo "$1" | "$tmp/G2" >"$tmp/$4"
+  chmod +x "$tmp/$4"
+  /usr/bin/time -l "$tmp/$4" </dev/null >"$tmp/out" 2>"$tmp/err"
+  peak=$(awk '/peak memory footprint/ { print $1 }' "$tmp/err")
+  [ "$(cat "$tmp/out")" = "value $2" ]
+  [ "$peak" -lt "$3" ]
+  echo "$4: $peak bytes at most"
+}
+small '(data P (P (a int) (b seq))) (fn main () int (ensures true) (loop i 1 100000000 ((n 0)) (let p (P (a i) (b "xy")) (next (bxor n (get p a))))))' 100000000 4000000 made-and-dropped
+small '(fn main () int (ensures true) (let s (loop i 1 1000000 ((s "")) (next (push s i))) (loop i 0 999999 ((t s)) (next (set t i (+ i (at t i)))) (at t 999999))))' 1999999 40000000 million-pushes-and-sets
+small '(fn main () int (ensures true) (let m (loop i 1 1000000 ((m (empty (map int int)))) (next (mput m (% (* i 7919) 1000003) i))) (+ (len m) (at m 500))))' 1993184 100000000 million-puts
+small '(fn main () int (ensures true) (len (loop i 1 10000000 ((m (empty (map int int)))) (next (mdel (mput m i i) (- i 10))))))' 10 4000000 put-and-taken-out
 
 # Spilling: a compiler that hands out only registers 0, 9 and 20, or none, passes the cases,
 # and the compiler built by it still writes the same bytes.

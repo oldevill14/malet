@@ -1070,11 +1070,11 @@ value 1
 ## 17. Where programs run
 
 - **Reference runner** (`core/ref.py`): everything in this manual.
-- **Native compiler** (`compiler/compiler.mlt`, macOS ARM64): data types, rows, text and several files (join first), including all of `std` except `std/json` (it uses `map`). Not `map`, not capabilities, `test` or services: a program with `map` gets `limit`, one with `test` or capabilities gets `reject`. Build it once, then feed it a program; it writes the executable to stdout:
+- **Native compiler** (`compiler/compiler.mlt`, macOS ARM64): data types, rows, `map`, text and several files (join first), including all of `std`. Storage is given back while the program runs. Not capabilities, `test` or services: such a program gets `reject`. Build it once, then feed it a program; it writes the executable to stdout:
 ```sh
 python3 core/ref.py --in compiler/compiler.mlt compiler/compiler.mlt > mc && chmod +x mc
 ./mc < joined.mlt > app && chmod +x app && ./app
 ```
 - **Seed** (`seed/`, the hand-written first compiler): only the core of numbers and, from seed06, text, rows and input/output; no `data`, `match`, `const`, several files or anything later.
 
-Programs that must compile natively use no `map`, `test` or capability (`std/json` uses `map`).
+Programs that must compile natively use no `test` or capability.

@@ -1,0 +1,722 @@
+; The run-time of every program the compiler makes: ARM64 instructions, macOS system calls.
+; compiler/assemble.mlt turns this file into the functions runtime_plain and runtime_checked of compiler.mlt.
+;
+; One instruction, label or order per line; ; starts a remark; numbers are decimal or 0x hexadecimal.
+; + in the first column: only in the checking variant.  - in the first column: only in the plain variant.
+;   name:                    a label
+;   const NAME N             a constant
+;   place NAME label N       refused unless the label stands at word N; compiler.mlt has the same number in NAME
+;   word N                   one data word
+;   text "a\0a"              bytes, filled up with zeros to whole words
+;   when takes / when is_bool / otherwise / end   arms of the same length; the compiler keeps the first that fits
+; Holes, filled in by the compiler for each program:
+;   bl ?entry                main of the program
+;   bl ?far label            a call that compiler.mlt works out itself
+;   ?table_low ?table_high   place of the table of shapes, in words from the base
+;   mov x1, ?takes A B       A when main takes the input (raw), else B
+;   INSTRUCTION ?takes       that instruction when main takes the input, else nop
+; takes: main has a raw parameter and gives a row.  is_bool: main gives a bool.
+;
+; Storage, in words of 8 bytes: x28 = base, x27 = next free word.
+;   Words 0..1055 are heads of lists of free boxes: head n (below 1024) for data boxes of n words with the header,
+;   head 1024+j for row boxes of 2^j words with the header. The first word of a free box is the next one, 0 ends it.
+;   Row box: word 0 holders (32 bits), word 1 kind of the values, word 2 used (low half) and room (high half), values.
+;   A row is place of its first value * 2^32 + length. A row with holders and values behind its end shares its box.
+;   Data box: holders (32 bits) and shape (32 bits), then the fields. A data value is the address of its first field.
+;   Kind of a value: 0 number, 1 row, else data. Shape: (type + 64) * 256 + case.
+;   Table of shapes: per type the place of its cases, per case the place of its description: count of fields,
+;   then for each 16 fields a word with two bits a field, the lowest first: 0 number, 1 row, 2 data.
+;   Boxes of constants start with 0x80000000 holders, so they are never given back.
+; Checking variant: a box given back is filled with 0x77 and never used again, word 0 of the storage counts the
+;   boxes that are held, a box with 0 holders that is used ends the program with exit 10, a box left over with exit 9.
+
+const EXIT 1
+const READ 3
+const WRITE 4
+const SIGPROCMASK 48
+const MMAP 197
+const ROW_LISTS 1024
+const FIRST_FREE 1056
+const ROW_LISTS_63 1087       ; ROW_LISTS + 63
+
+place PUSH_CODE push 121
+place STOP_CODE stop 78
+place LIMIT_CODE limit 83
+place REFUSE_CODE refuse 75
+-place SET_CODE set 227
++place SET_CODE set 238
+-place REFILL_CODE refill 263
++place REFILL_CODE refill 277
+-place ROW_FREE_CODE free_row 269
++place ROW_FREE_CODE free_row 286
+-place BOX_FREE_CODE free_box 271
++place BOX_FREE_CODE free_box 288
+-place OWN_CODE own 390
++place OWN_CODE own 421
++place DEAD_CODE dead 487
+
+; start: the first instruction of the program. Takes 4 GB of address space, copies the constants into it.
+; out: x28 base, x27 next free word. uses x0-x5 x16
+start:
+  mov x0, 0
+  movz x1, 1, lsl 32
+  mov x2, 3                   ; read and write
+  mov x3, 0x1042              ; private, no file, no swap reserved
+  movn x4, 0
+  mov x5, 0
+  mov x16, MMAP
+  svc 0x80
+  b.hs limit
+  mov x28, x0
+  adr x1, constants           ; 32-bit count, then the constants as 32-bit words
+  ldr w2, [x1], 4
+  mov x27, FIRST_FREE
+constant:
+  cbz x2, constants_done
+  ldr w0, [x1], 4
+  str x0, [x28, x27, lsl 3]
+  add x27, x27, 1
+  sub x2, x2, 1
+  b constant
+constants_done:
+  when takes
+    b tail                    ; the rest of the start; comes back to begin
+begin:
+    nop
+  otherwise
+    b tail
+-   bl ?entry
++   bl ?far main_check
+  end
+  when takes
+    add x19, x28, x27, lsl 3  ; x19 = address of the box of the input
+  when is_bool
+    b print_bool
+  otherwise
+    b print_int
+  end
+
+; The input: reads everything, one byte a word, as a constant box. out: x0 the row. uses x1 x2 x16 x19 x20
+  add x19, x19, 24            ; first value
+  mov x20, 0                  ; bytes so far
+read:
+  mov x0, 0                   ; from file 0
+  add x1, x19, x20
+  movz x2, 16, lsl 16         ; 1 MB at a time
+  mov x16, READ
+  svc 0x80
+  b.hs limit
+  add x20, x20, x0
+  lsr x1, x20, 28
+  cbnz x1, limit
+  cbnz x0, read
+  mov x2, x20
+widen:                        ; bytes to words, the last first
+  cbz x2, widened
+  sub x2, x2, 1
+  ldrb w0, [x19, x2]
+  str x0, [x19, x2, lsl 3]
+  b widen
+widened:
+  add x0, x27, 3
+  orr x0, x20, x0, lsl 32
+  add x27, x27, x20
+  add x27, x27, 3
+  str x0, [sp, -16]!
+- bl ?entry
++ bl ?far main_check
+  mov x21, 1                  ; the answer goes to file 1, exit 0
+  mov x22, 0
+
+; write_row: x0 = row of bytes, x21 = file, x22 = exit code; does not come back. A value over 255 is a stop.
+write_row:
+  lsr x19, x0, 32
+  add x19, x28, x19, lsl 3
+  mov w20, w0
+  mov x2, 0
+narrow:                       ; words to bytes in place
+  cmp x2, x20
+  b.eq write
+  ldr x0, [x19, x2, lsl 3]
+  cmp x0, 255
+  b.hi stop
+  strb w0, [x19, x2]
+  add x2, x2, 1
+  b narrow
+; write: x19 = address, x20 = bytes, x21 = file, x22 = exit code; writes and ends the program
+write:
+  cbz x20, exit
+  mov x0, x21
+  mov x1, x19
+  mov x2, x20
+  mov x16, WRITE
+  svc 0x80
+  b.hs write_failed
+  add x19, x19, x0
+  sub x20, x20, x0
+  b write
+write_failed:                 ; an answer that cannot be delivered is a limit, a stop stays a stop
+  cmp x22, 0
+  b.eq limit
+exit:
+  mov x0, x22
+  mov x16, EXIT
+  svc 0x80
+; refuse: x0 = row of the message; to file 2, exit 2
+refuse:
+  mov x21, 2
+  mov x22, 2
+  b write_row
+; stop: jumped to from anywhere; "stop" to file 1, or 2 when main takes the input, exit 1
+stop:
+  adr x19, text_stop
+  mov x20, 5
+  mov x21, ?takes 2 1
+  mov x22, 1
+  b write
+; limit: jumped to from anywhere; "limit" to file 2, exit 3
+limit:
+  adr x19, text_limit
+  mov x20, 6
+  mov x21, 2
+  mov x22, 3
+  b write
+
+; print_int: x0 = number; writes "value N" and ends the program. Text is made from its end, below x9
+print_int:
+  sub sp, sp, 48
+  add x9, sp, 48
+  mov w10, 10
+  strb w10, [x9, -1]!
+  mov x10, 10
+  cmp x0, 0
+  cneg x12, x0, lt
+digit:
+  udiv x13, x12, x10
+  msub x14, x13, x10, x12
+  add w14, w14, 48
+  strb w14, [x9, -1]!
+  mov x12, x13
+  cbnz x12, digit
+  tbz x0, 63, no_sign
+  mov w14, 45
+  strb w14, [x9, -1]!
+no_sign:
+  adr x15, text_true          ; "value " is six bytes of it
+  ldr w14, [x15]
+  ldrh w13, [x15, 4]
+  strh w13, [x9, -2]!
+  str w14, [x9, -4]!
+  mov x19, x9
+  add x2, sp, 48
+  sub x20, x2, x9
+print:
+  mov x21, 1
+  mov x22, 0
+  b write
+; print_bool: x0 = 0 or 1; writes "value true" or "value false" and ends the program
+print_bool:
+  adr x19, text_true
+  mov x20, 11
+  cbnz x0, print
+  adr x19, text_false
+  mov x20, 12
+  b print
+
+; push: x0 = value, x1 = row, both given; out: x0 = the row with the value behind it. uses x2-x17
+; In place when the box has room and nothing that is seen stands behind the end of the row.
+push:
+  lsr x2, x1, 32
+  add x2, x28, x2, lsl 3
+  mov w3, w1
++ ldur w4, [x2, -24]
++ cbz w4, dead
+push_again:
+  ldur x4, [x2, -8]
+  cmp w3, w4
+  b.ne push_longer
+  cmp x3, x4, lsr 32
+  b.hs push_grow
+  str x0, [x2, x3, lsl 3]
+  add x4, x4, 1
+  stur x4, [x2, -8]
+  add x0, x1, 1
+  ret
+push_longer:                  ; values behind the end that nobody else can see are dropped
+  ldur w5, [x2, -24]
+  cmp w5, 1
+  b.ne push_grow
+  ldur x17, [x2, -16]
+  cbz x17, push_cut
+  sub x4, x4, 1
+  stur x4, [x2, -8]
+  ldr x16, [x2, w4, uxtw 3]
+  adr x15, push_again
+  b release
+push_cut:
+  bfxil x4, x3, 0, 32
+  stur x4, [x2, -8]
+  b push_again
+push_grow:
+  mov x13, x30
+  adr x30, push_copied
+  b copied
+push_copied:
+  str x0, [x6, x3, lsl 3]
+  ldur x4, [x6, -8]
+  add x4, x4, 1
+  stur x4, [x6, -8]
+  add x0, x11, 1
+  ret x13
+
+; copied: x2 = first value of a row, x3 = its length, the row is given; back to x30
+; out: x6 = first value of a new box with the same values and room for one more, x11 = the row, x3 stays
+; uses x2 x4 x5 x7 x8 x10 x12; x0 x13 x14 stay
+copied:
+  add x4, x3, 3
+  mov x5, 7
+  cmp x4, x5
+  csel x4, x4, x5, hi
+  clz x4, x4
+  mov x5, 64
+  sub x5, x5, x4              ; the box has 2^x5 words
+  add x7, x5, ROW_LISTS
+  ldr x6, [x28, x7, lsl 3]
+  cbz x6, copied_new
+  ldr x8, [x6]
+  str x8, [x28, x7, lsl 3]
+  b copied_box
+copied_new:
+  mov x8, 1
+  lsl x8, x8, x5
+  add x6, x28, x27, lsl 3
+  add x27, x27, x8
+  lsr x7, x27, 29
+  cbnz x7, limit
++ ldr x7, [x28]
++ add x7, x7, 1
++ str x7, [x28]
+copied_box:
+  add x6, x6, 24
+  mov x7, 1
+  stur x7, [x6, -24]
+  lsl x7, x7, x5
+  sub x7, x7, 3
+  orr x7, x3, x7, lsl 32
+  stur x7, [x6, -8]
+  ldur x10, [x2, -16]
+  stur x10, [x6, -16]
+  sub x11, x6, x28
+  lsr x11, x11, 3
+  orr x11, x3, x11, lsl 32
+  mov x4, 0
+copied_two:                   ; two at a time; one too many is only read, and the new box has room for it
+  cmp x4, x3
+  b.hs copied_all
+  add x5, x2, x4, lsl 3
+  add x12, x6, x4, lsl 3
+  ldp x7, x8, [x5]
+  stp x7, x8, [x12]
+  add x4, x4, 2
+  b copied_two
+copied_all:
+  ldur w7, [x2, -24]
+  subs w7, w7, 1
+  b.eq copied_alone
+  stur w7, [x2, -24]
+  cbz x10, copied_done
+  mov x4, x3
+copied_hold:                  ; the old box stays, so each value has one holder more
+  cbz x4, copied_done
+  sub x4, x4, 1
+  ldr x5, [x6, x4, lsl 3]
+  mov x7, x5
+  cmp x10, 1
+  b.ne copied_count
+  lsr x7, x5, 32
+  add x7, x28, x7, lsl 3
+  sub x7, x7, 16
+copied_count:
+  ldur w8, [x7, -8]
++ cbz w8, dead
+  add w8, w8, 1
+  stur w8, [x7, -8]
+  b copied_hold
+copied_done:
+  ret
+copied_alone:                 ; nobody else held the old box: its values moved, the box goes to its list
+  ldur x7, [x2, -8]
+  lsr x7, x7, 32
+  add x7, x7, 3
+  clz x8, x7
+  mov x5, ROW_LISTS_63
+  sub x5, x5, x8
+  sub x2, x2, 24
++ orr x8, xzr, 0x7777777777777777
++copied_fill:
++ sub x7, x7, 1
++ str x8, [x2, x7, lsl 3]
++ cbnz x7, copied_fill
++ str wzr, [x2]
++ ldr x8, [x28]
++ sub x8, x8, 1
++ str x8, [x28]
+- ldr x8, [x28, x5, lsl 3]
+- str x8, [x2]
+- str x2, [x28, x5, lsl 3]
+  ret
+
+; set: x0 = row, x1 = place, x2 = value, row and value given; out: x0 = the row with that value. uses x2-x17
+; A place outside the row is a stop.
+set:
+  cmp x1, w0, uxtw
+  b.hs stop
+  lsr x3, x0, 32
+  add x6, x28, x3, lsl 3
+  ldur w4, [x6, -24]
++ cbz w4, dead
+  cmp w4, 1
+  b.eq set_here
+  mov x13, x30
+  mov x14, x2
+  mov x2, x6
+  mov w3, w0
+  adr x30, set_copied
+  b copied
+set_copied:
+  mov x0, x11
+  mov x2, x14
+  mov x30, x13
+set_here:
+  ldur x17, [x6, -16]
+  ldr x16, [x6, x1, lsl 3]
+  str x2, [x6, x1, lsl 3]
+  mov x15, x30
+  cbnz x17, release
+  ret
+
+; release: x16 = value, x17 = its kind (not 0); it loses one holder; back to x15. Only x16 x17 change
+release:
+  cmp x17, 1
+  b.ne release_data
+  lsr x16, x16, 32
+  add x16, x28, x16, lsl 3
+  ldur w17, [x16, -24]
++ cbz w17, dead
+  subs w17, w17, 1
+  stur w17, [x16, -24]
+  b.eq free_row
+  br x15
+release_data:
+  ldur w17, [x16, -8]
++ cbz w17, dead
+  subs w17, w17, 1
+  stur w17, [x16, -8]
+  b.eq free_box
+  br x15
+
+; refill: x17 = words of a data box whose list is empty; puts one new box on the list; back to x16. uses x15 x17
+refill:
+  add x15, x28, x27, lsl 3
+  add x27, x27, x17
+  str x15, [x28, x17, lsl 3]
+  lsr x17, x27, 29
+  cbnz x17, limit
++ ldr x17, [x28]
++ add x17, x17, 1
++ str x17, [x28]
+  br x16
+
+; free_row, free_box: x16 = first value of a box that nobody holds; gives it back, and every box that only it
+; held; back to x15. Only x16 x17 change. No recursion: boxes that wait are linked through their holder counts.
+; An entry of that list is words of 4 bytes from the base to the first value, with bit 0 set for a row.
+free_row:
+  mov w17, 1
+  b free
+free_box:
+  mov w17, 0
+free:
+  stp x0, x1, [sp, -96]!
+  stp x2, x3, [sp, 16]
+  stp x4, x5, [sp, 32]
+  stp x6, x7, [sp, 48]
+  stp x8, x9, [sp, 64]
+  str x10, [sp, 80]
+  sub x0, x16, x28
+  lsr x0, x0, 2
+  orr x0, x0, x17             ; x0 = the box in hand, w10 = the list that waits
+free_next:
+  tbnz w0, 0, free_a_row
+  add x1, x28, x0, lsl 2
+  ldur w10, [x1, -8]
+  ldur w2, [x1, -4]
+  movz x3, ?table_low         ; x4 = description of the shape w2, x5 = count of fields
+  movk x3, ?table_high, lsl 16
+  add x3, x28, x3, lsl 3
+  lsr w4, w2, 8
+  sub w4, w4, 64
+  and w2, w2, 255
+  ldr x4, [x3, x4, lsl 3]
+  add x4, x4, x2
+  ldr x4, [x3, x4, lsl 3]
+  add x4, x3, x4, lsl 3
+  ldr x5, [x4], 8
+  mov x6, 0
+free_field:
+  cmp x6, x5
+  b.hs free_empty_box
+  tst x6, 15
+  b.ne free_kind
+  ldr x7, [x4], 8
+  cbnz x7, free_kind
+  add x6, x6, 16              ; sixteen numbers
+  b free_field
+free_kind:
+  ands x8, x7, 3
+  lsr x7, x7, 2
+  b.eq free_field_done
+  ldr x9, [x1, x6, lsl 3]     ; the value x9 of kind x8 loses one holder
+  cmp x8, 1
+  b.ne field_data
+  lsr x9, x9, 32
+  add x8, x28, x9, lsl 3
+  ldur w2, [x8, -24]
++ cbz w2, dead
+  subs w2, w2, 1
+  b.eq field_last_row
+  stur w2, [x8, -24]
+  b free_field_done
+field_last_row:               ; the last one: in front of the list that waits
+  stur w10, [x8, -24]
+  lsl x10, x9, 1
+  orr x10, x10, 1
+  b free_field_done
+field_data:
+  ldur w2, [x9, -8]
++ cbz w2, dead
+  subs w2, w2, 1
+  b.eq field_last_box
+  stur w2, [x9, -8]
+  b free_field_done
+field_last_box:
+  stur w10, [x9, -8]
+  sub x9, x9, x28
+  lsr x10, x9, 2
+free_field_done:
+  add x6, x6, 1
+  b free_field
+free_empty_box:               ; the data box itself: x5 words with the header
+  sub x1, x1, 8
+  add x5, x5, 1
+  mov x4, x5
++ orr x2, xzr, 0x7777777777777777
++box_fill:
++ sub x5, x5, 1
++ str x2, [x1, x5, lsl 3]
++ cbnz x5, box_fill
++ str wzr, [x1]
++ ldr x2, [x28]
++ sub x2, x2, 1
++ str x2, [x28]
+- ldr x2, [x28, x4, lsl 3]
+- str x2, [x1]
+- str x1, [x28, x4, lsl 3]
+  b free_more
+free_a_row:
+  lsr x1, x0, 1
+  add x1, x28, x1, lsl 3
+  ldur w10, [x1, -24]
+  ldur x3, [x1, -16]
+  ldur x4, [x1, -8]
+  cbz x3, free_empty_row
+  mov w5, w4
+free_value:
+  cbz x5, free_empty_row
+  sub x5, x5, 1
+  ldr x9, [x1, x5, lsl 3]     ; the value x9 of kind x8 loses one holder, as above
+  mov x8, x3
+  cmp x8, 1
+  b.ne value_data
+  lsr x9, x9, 32
+  add x8, x28, x9, lsl 3
+  ldur w2, [x8, -24]
++ cbz w2, dead
+  subs w2, w2, 1
+  b.eq value_last_row
+  stur w2, [x8, -24]
+  b free_value_done
+value_last_row:
+  stur w10, [x8, -24]
+  lsl x10, x9, 1
+  orr x10, x10, 1
+  b free_value_done
+value_data:
+  ldur w2, [x9, -8]
++ cbz w2, dead
+  subs w2, w2, 1
+  b.eq value_last_box
+  stur w2, [x9, -8]
+  b free_value_done
+value_last_box:
+  stur w10, [x9, -8]
+  sub x9, x9, x28
+  lsr x10, x9, 2
+free_value_done:
+  b free_value
+free_empty_row:               ; the row box itself: room + 3 words, a power of two
+  lsr x5, x4, 32
+  add x5, x5, 3
+  clz x4, x5
+  mov x3, ROW_LISTS_63
+  sub x4, x3, x4
+  sub x1, x1, 24
++ orr x2, xzr, 0x7777777777777777
++row_fill:
++ sub x5, x5, 1
++ str x2, [x1, x5, lsl 3]
++ cbnz x5, row_fill
++ str wzr, [x1]
++ ldr x2, [x28]
++ sub x2, x2, 1
++ str x2, [x28]
+- ldr x2, [x28, x4, lsl 3]
+- str x2, [x1]
+- str x1, [x28, x4, lsl 3]
+free_more:
+  mov w0, w10
+  cbnz x0, free_next
+  ldr x10, [sp, 80]
+  ldp x8, x9, [sp, 64]
+  ldp x6, x7, [sp, 48]
+  ldp x4, x5, [sp, 32]
+  ldp x2, x3, [sp, 16]
+  ldp x0, x1, [sp], 96
+  br x15
+
+; own: x16 = data value, given, that others hold too; out: x16 = a copy with one holder; back to x15. uses x17
+own:
+  stp x0, x1, [sp, -80]!
+  stp x2, x3, [sp, 16]
+  stp x4, x5, [sp, 32]
+  stp x6, x7, [sp, 48]
+  stp x8, x9, [sp, 64]
+  ldp w1, w2, [x16, -8]
++ cbz w1, dead
+  sub w1, w1, 1
+  stur w1, [x16, -8]
+  lsl x9, x2, 32
+  orr x9, x9, 1               ; header of the copy: same shape, one holder
+  movz x3, ?table_low         ; x4 = description of the shape w2, x5 = count of fields
+  movk x3, ?table_high, lsl 16
+  add x3, x28, x3, lsl 3
+  lsr w4, w2, 8
+  sub w4, w4, 64
+  and w2, w2, 255
+  ldr x4, [x3, x4, lsl 3]
+  add x4, x4, x2
+  ldr x4, [x3, x4, lsl 3]
+  add x4, x3, x4, lsl 3
+  ldr x5, [x4], 8
+  add x6, x5, 1
+own_box:
+  ldr x1, [x28, x6, lsl 3]
+  cbnz x1, own_found
+  mov x8, x15
+  mov x17, x6
+  mov x7, x16
+  adr x16, own_refilled
+  b refill
+own_refilled:
+  mov x15, x8
+  mov x16, x7
+  b own_box
+own_found:
+  ldr x7, [x1]
+  str x7, [x28, x6, lsl 3]
+  str x9, [x1], 8
+  mov x6, 0
+own_field:
+  cmp x6, x5
+  b.hs own_done
+  tst x6, 15
+  b.ne own_copy
+  ldr x7, [x4], 8
+own_copy:
+  ldr x8, [x16, x6, lsl 3]
+  str x8, [x1, x6, lsl 3]
+  ands x9, x7, 3
+  lsr x7, x7, 2
+  b.eq own_field_done
+  mov x2, x8                  ; one holder more
+  cmp x9, 1
+  b.ne own_count
+  lsr x2, x8, 32
+  add x2, x28, x2, lsl 3
+  sub x2, x2, 16
+own_count:
+  ldur w3, [x2, -8]
++ cbz w3, dead
+  add w3, w3, 1
+  stur w3, [x2, -8]
+own_field_done:
+  add x6, x6, 1
+  b own_field
+own_done:
+  mov x16, x1
+  ldp x8, x9, [sp, 64]
+  ldp x6, x7, [sp, 48]
+  ldp x4, x5, [sp, 32]
+  ldp x2, x3, [sp, 16]
+  ldp x0, x1, [sp], 80
+  br x15
+
+; dead: jumped to when a box is used after it was given back; exit 10
++dead:
++ mov x0, 10
++ mov x16, EXIT
++ svc 0x80
+; main_check: calls main, as main itself is called; exit 9 when a box besides the answer is still held
++main_check:
++ str x30, [sp, -16]!
++ bl ?entry
++ ldr x1, [x28]
++ mov x2, ?takes 1 0          ; does main give a row
++ cbz x2, main_count
++ lsr x2, x0, 32
++ add x2, x28, x2, lsl 3
++ ldur w2, [x2, -24]
++ tbnz w2, 31, main_count     ; a constant is not counted
++ sub x1, x1, 1
++main_count:
++ cbz x1, main_done
++ mov x0, 9
++ mov x16, EXIT
++ svc 0x80
++main_done:
++ ldr x30, [sp], 16
++ ret
+
+; tail: the rest of the start, before main and before the input. Blocks SIGPIPE, so that a lost reader is an error of write.
+; The box of the input is a constant: its count never comes near 0. uses x0-x2 x16
+tail:
+  mov x0, 0x1000
+  str x0, [sp, -16]!
+  mov x0, 1
+  mov x1, sp
+  mov x2, 0
+  mov x16, SIGPROCMASK
+  svc 0x80
+  add x0, x28, x27, lsl 3
+  movz x1, 0x8000, lsl 16
+  str x1, [x0] ?takes
+  b begin
+
+text_true:
+  text "value true\0a"
+text_false:
+  text "value false\0a"
+text_stop:
+  text "stop\0a"
+text_limit:
+  text "limit\0a"
+constants:                    ; the compiler puts the count and the constants here

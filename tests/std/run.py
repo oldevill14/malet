@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Compare the modules of std/ with Python on random inputs. Usage: run.py [MODULE ...]
+"""Compare the modules of std/ with Python on random inputs. Usage: run.py [--with COMPILER] [MODULE ...]
+With a compiler the same cases go through the programs it makes, not through ref.py.
 
 Each t_MODULE.mlt reads lines of hex fields separated by one space and answers one line of hex a line,
 so one run takes many cases. A program that must stop is run on its own.
@@ -10,6 +11,9 @@ import html, os, random, re, subprocess, sys, tempfile, time, urllib.parse
 sys.dont_write_bytecode = True
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 REF = [sys.executable, os.path.join(ROOT, 'core', 'ref.py')]
+ARGS = sys.argv[1:]
+EXE = os.path.abspath(ARGS[1]) if ARGS[:1] == ['--with'] else None
+if EXE: ARGS = ARGS[2:]
 TMP = tempfile.TemporaryDirectory()
 R = random.Random(20261222)
 THAI = 'ภาษาเมล็ด ราคา ๑๒๓ บาท น้ำผึ้ง ที่นี่ กี่ ปู่'
@@ -30,13 +34,24 @@ def program(root, path):
     return name
 
 
+def ran(name, data):
+    if not EXE:
+        return subprocess.run(REF + (['--in', data] if data else []) + [name], stdin=subprocess.DEVNULL, capture_output=True)
+    made = name + '.exe'
+    if not os.path.exists(made):
+        with open(name) as f, open(made, 'wb') as out:
+            subprocess.run([EXE], stdin=f, stdout=out, check=True)
+        os.chmod(made, 0o755)
+    with open(data or os.devnull) as f:
+        return subprocess.run([made], stdin=f, capture_output=True)
+
+
 def compare(module, cases):
     """cases: (fields, wanted answer in bytes, or None for any answer that starts with error)"""
     data = os.path.join(TMP.name, 'in')
     with open(data, 'wb') as f:
         f.write('\n'.join(' '.join(b(x).hex() for x in fields) for fields, _ in cases).encode())
-    p = subprocess.run(REF + ['--in', data, program(ROOT, 'tests/std/t_' + module)],
-                       stdin=subprocess.DEVNULL, capture_output=True)
+    p = ran(program(ROOT, 'tests/std/t_' + module), data)
     if p.returncode:
         print(f'FAIL {module}: exit {p.returncode}\n{(p.stdout + p.stderr).decode()[:1500]}')
         return len(cases)
@@ -52,12 +67,12 @@ def stops(module, cases):
     bad = 0
     whole = open(program(ROOT, 'tests/std/t_' + module), 'rb').read()
     start = whole.index(b'(file tests/std/')
-    for e, what in cases:
-        name = os.path.join(TMP.name, 'stop')
+    for n, (e, what) in enumerate(cases):
+        name = os.path.join(TMP.name, f'{module}-stop{n}')
         with open(name, 'wb') as f:
             f.write(whole[:start] + f'(file app)\n(use std/{module})\n(fn main () int (ensures true) {e})\n'.encode())
-        p = subprocess.run(REF + [name], stdin=subprocess.DEVNULL, capture_output=True)
-        if p.stdout.decode().split('\n')[:2] != ['stop', 'what: ' + what]:
+        p = ran(name, None)
+        if p.stdout.decode().split('\n')[:2] != ['stop', '' if EXE else 'what: ' + what]:
             bad += 1
             print(f'FAIL {module} {e}\n{p.stdout.decode()}')
     return bad
@@ -416,7 +431,7 @@ ALL = {'text': text, 'utf8': utf8, 'money': money, 'rand': rand, 'json': json, '
 
 if __name__ == '__main__':
     total = 0
-    for name in sys.argv[1:] or ALL:
+    for name in ARGS or ALL:
         start = time.time()
         bad, n = ALL[name]()
         total += bad
