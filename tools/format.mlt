@@ -1,0 +1,279 @@
+(note "Source in, the same words in the one layout out. A source whose brackets or texts are broken is refused with line:column. Nothing else is judged.")
+(const WIDTH 100)
+
+(note "No line starts further right, so that a deep program does not become mostly spaces.")
+(const DEEPEST 60)
+
+(note "A part too long for one line may still start on the line of its parent up to this column.")
+(const HALF 50)
+(const MANY 1000000000)
+
+(note "A word is five numbers in a row of int: its bytes from START to before STOP, its characters from LEFT to before RIGHT when the whole program is written on one line, and the index of the word that closes it.")
+(const FIELDS 5)
+(const START 0)
+(const STOP 1)
+(const LEFT 2)
+(const RIGHT 3)
+(const CLOSE 4)
+(data Source (Whole (words seq)) (Broken (place int) (why seq)))
+
+(fn word ((t seq) (i int) (field int)) int
+  (requires (and (>= i 0) (and (>= field 0) (< field FIELDS))))
+  (ensures (>= result 0))
+  (at t (+ (* i FIELDS) field)))
+
+(fn count_of ((t seq)) int (ensures (>= result 0)) (/ (len t) FIELDS))
+
+(fn is_space ((c int)) bool
+  (ensures (or (not result) (<= c 32)))
+  (or (= c 32) (or (= c 10) (or (= c 9) (= c 13)))))
+
+(fn is_hex ((s seq) (i int)) bool
+  (requires (>= i 0))
+  (ensures (or (not result) (< i (len s))))
+  (and (< i (len s)) (let c (at s i) (or (and (>= c 48) (<= c 57)) (and (>= c 97) (<= c 102))))))
+
+(fn push_word ((t seq) (start int) (stop int) (left int) (right int)) seq
+  (requires (and (< start stop) (< left right)))
+  (ensures (= (len result) (+ (len t) FIELDS)))
+  (push (push (push (push (push t start) stop) left) right) (count_of t)))
+
+(note "Where the word that starts at byte i begins on the one line: a space before it, but not after ( and not before ).")
+(fn left_of ((s seq) (t seq) (i int)) int
+  (requires (and (>= i 0) (< i (len s))))
+  (ensures (>= result 0))
+  (let n (count_of t)
+  (if (= n 0) 0
+  (let right (word t (- n 1) RIGHT)
+  (if (or (= (at s i) 41) (= (at s (word t (- n 1) START)) 40)) right (+ right 1))))))
+
+(const BETWEEN 0)
+(const IN_WORD 1)
+(const IN_TEXT 2)
+(const AFTER_TEXT 3)
+
+(note "from and wide are the first byte and the characters so far of the word that is being read.")
+(fn read_words ((s seq)) Source
+  (ensures true)
+  (loop i 0 (len s) ((t "") (from 0) (wide 0) (state BETWEEN))
+    (let c (if (< i (len s)) (at s i) 32)
+    (let bracket (or (= c 40) (= c 41))
+    (let cut (or bracket (is_space c))
+    (done (and (= state IN_TEXT) (= i (len s)))
+      (Broken (place from) (why "this text is never closed"))
+    (done (and (= state IN_TEXT) (and (< c 32) (is_space c)))
+      (Broken (place i) (why "a tab or a line end inside a text"))
+    (done (and (= state IN_TEXT) (and (= c 92) (not (and (is_hex s (+ i 1)) (is_hex s (+ i 2))))))
+      (Broken (place i) (why "a \5c in a text without two of 0-9 a-f after it"))
+    (done (and (= state AFTER_TEXT) (not cut))
+      (Broken (place i) (why "a text is followed directly by this"))
+    (let inside (= state IN_TEXT)
+    (let ended (if (or (= state IN_WORD) (= state AFTER_TEXT)) cut false)
+    (let before (if ended (let left (left_of s t from) (push_word t from i left (+ left wide))) t)
+      (next (if (and bracket (not inside))
+          (let left (left_of s before i) (push_word before i (+ i 1) left (+ left 1)))
+          before)
+        (if (or (= state BETWEEN) ended) i from)
+        (if (or (= state BETWEEN) ended) 1 (if (= (band c 0xc0) 0x80) wide (+ wide 1)))
+        (if inside (if (= c 34) AFTER_TEXT IN_TEXT)
+        (if cut BETWEEN (if (= state BETWEEN) (if (= c 34) IN_TEXT IN_WORD) IN_WORD))))))))))))))
+    (Whole (words t))))
+
+(note "True when word i is this word.")
+(fn is ((s seq) (t seq) (i int) (wanted seq)) bool
+  (requires (>= i 0))
+  (ensures true)
+  (and (< i (count_of t))
+    (let from (word t i START)
+      (and (= (- (word t i STOP) from) (len wanted))
+        (loop k 0 (- (len wanted) 1) ((same true))
+          (done (!= (at s (+ from k)) (at wanted k)) false (next same)))))))
+
+(note "True for a ( in the first column before a word that begins a top-level form.")
+(fn begins_form ((s seq) (t seq) (i int)) bool
+  (requires (>= i 0))
+  (ensures true)
+  (let from (word t i START)
+    (and (and (= (at s from) 40)
+        (or (= from 0) (or (= (at s (- from 1)) 10) (= (at s (- from 1)) 13))))
+      (or (or (or (is s t (+ i 1) "fn") (is s t (+ i 1) "data"))
+          (or (is s t (+ i 1) "const") (is s t (+ i 1) "test")))
+      (or (or (is s t (+ i 1) "use") (is s t (+ i 1) "export"))
+      (or (is s t (+ i 1) "note") (is s t (+ i 1) "file")))))))
+
+(note "Brackets that do not pair up: a form that is still open where a top-level form begins is the one to blame.")
+(fn blame ((s seq) (t seq)) Source
+  (ensures true)
+  (loop i 0 (- (count_of t) 1) ((depth 0) (first 0))
+    (let from (word t i START)
+    (let c (at s from)
+    (done (and (= c 41) (= depth 0)) (Broken (place from) (why "a ) with no ( before it"))
+    (done (and (> depth 0) (begins_form s t i))
+      (Broken (place first) (why "this ( is not closed before the next form"))
+      (next (if (= c 40) (+ depth 1) (if (= c 41) (- depth 1) depth))
+        (if (and (= c 40) (= depth 0)) from first))))))
+    (Broken (place first) (why "this ( is never closed"))))
+
+(note "Gives every ( the index of its ). The line of file belongs to no form, so an open form ends there.")
+(fn pair_up ((s seq) (all seq)) Source
+  (ensures true)
+  (loop i 0 (- (count_of all) 1) ((t all) (open "") (depth 0))
+    (let c (at s (word t i START))
+    (done (or (and (= c 41) (= depth 0))
+        (and (> depth 0) (and (is s t (+ i 1) "file") (begins_form s t i))))
+      (blame s t)
+      (next (if (= c 41) (set t (+ (* (at open (- depth 1)) FIELDS) CLOSE) i) t)
+        (if (= c 40) (if (< depth (len open)) (set open depth i) (push open i)) open)
+        (if (= c 40) (+ depth 1) (if (= c 41) (- depth 1) depth)))))
+    (if (= depth 0) (Whole (words t)) (blame s t))))
+
+(note "How a form is broken: room is the number of parts after the first word that may stand on its first line, firm the number of those that start there even when they take several lines.")
+(note "A last part whose chain is that of its parent, and not 0, stands below its parent, not further right.")
+(data Shape (Shape (room int) (firm int) (chain int)))
+(const CONTROL 1)
+(const MATCH 4)
+
+(fn shape_of ((s seq) (t seq) (i int)) Shape
+  (requires (>= i 0))
+  (ensures (<= (get result firm) (get result room)))
+  (let h (+ i 1)
+  (if (or (is s t h "let") (is s t h "try")) (Shape (room 2) (firm 2) (chain CONTROL))
+  (if (or (is s t h "if") (is s t h "done")) (Shape (room 2) (firm 1) (chain CONTROL))
+  (if (is s t h "and") (Shape (room MANY) (firm 1) (chain 2))
+  (if (is s t h "or") (Shape (room MANY) (firm 1) (chain 3))
+  (if (is s t h "match") (Shape (room 1) (firm 1) (chain MATCH))
+  (if (is s t h "loop") (Shape (room 4) (firm 4) (chain 0))
+  (if (or (is s t h "fn") (or (is s t h "par") (is s t h "check")))
+    (Shape (room 3) (firm 3) (chain 0))
+  (if (or (is s t h "const") (is s t h "test")) (Shape (room 2) (firm 2) (chain 0))
+  (if (is s t h "data")
+    (let end (word t i CLOSE)
+    (let one (and (< (+ i 3) end) (= (+ (word t (+ i 3) CLOSE) 1) end))
+      (Shape (room (if one 2 1)) (firm (if one 2 1)) (chain 0))))
+    (Shape (room MANY) (firm 1) (chain 0)))))))))))))
+
+(note "A form that takes several lines, while its parts are written. below is the column of a part on a line of its own, linked that of a chained part, tail the number of ) that follow the form directly, part how many parts are written, open whether the next one may stand on the same line.")
+(data Frame
+  (Frame (close int) (shape Shape) (below int) (linked int) (tail int) (part int) (open bool)))
+
+(note "Where a word goes: after lines line ends, at column. flat: up to its close on this line. Else inner is its frame. outer is the frame around it, with this part counted.")
+(data Spot (Spot (lines int) (column int) (flat bool) (outer Frame) (inner Frame)))
+
+(fn frame ((close int) (shape Shape) (below int) (linked int) (tail int)) Frame
+  (requires (>= below 0))
+  (ensures (<= (get result below) DEEPEST))
+  (Frame (close close) (shape shape) (below (if (< below DEEPEST) below DEEPEST)) (linked linked)
+    (tail tail)
+    (part 0)
+    (open true)))
+
+(note "Between top-level forms. The frame around them has part 0 before the first, 1 after a note, else 2; it is open after a form of one line.")
+(fn top_spot ((s seq) (t seq) (f Frame) (i int)) Spot
+  (requires (>= i 0))
+  (ensures (= (get result column) 0))
+  (let flat (<= (- (word t (word t i CLOSE) RIGHT) (word t i LEFT)) WIDTH)
+  (let noted (is s t (+ i 1) "note")
+  (let single (or flat (or noted (is s t (+ i 1) "const")))
+    (Spot (lines (if (= (get f part) 0) 0
+        (if (or (= (get f part) 1) (and (get f open) (and single (not noted)))) 1 2)))
+      (column 0)
+      (flat flat)
+      (outer (with f (part (if noted 1 2)) (open single)))
+      (inner (frame (word t i CLOSE) (shape_of s t i) 2 0 0)))))))
+
+(note "For a part of the form f, when the line is written up to column.")
+(fn part_spot ((s seq) (t seq) (f Frame) (i int) (column int)) Spot
+  (requires (and (>= i 0) (>= column 0)))
+  (ensures true)
+  (let close (word t i CLOSE)
+  (let form (!= close i)
+  (let last (= (+ close 1) (get f close))
+  (let p (get f part)
+  (let of (get f shape)
+  (let wide (+ (- (word t close RIGHT) (word t i LEFT)) (if last (+ (get f tail) 1) 0))
+  (let start (if (= p 0) column (+ column 1))
+  (let shape (if (and (= (get of chain) MATCH) (> p 1)) (Shape (room 0) (firm 0) (chain 0))
+      (if form (shape_of s t i) (Shape (room 0) (firm 0) (chain 0))))
+  (let chained (and last (and (!= (get shape chain) 0) (= (get shape chain) (get of chain))))
+  (let under (if chained (get f linked) (get f below))
+  (let fits (<= (+ start wide) WIDTH)
+  (let here (or (= p 0)
+      (and (and (get f open) (<= p (get of room)))
+      (and (not (is s t (+ i 1) "requires"))
+        (or fits
+          (and (and (<= p (get of firm)) (<= start HALF))
+            (or (not form) (> (+ under wide) WIDTH)))))))
+  (let starts (if here start under)
+  (let flat (or (not form) (<= (+ starts wide) WIDTH))
+  (let below (if here (if last (get f below) (+ (get f below) 2)) (+ starts 2))
+    (Spot (lines (if here 0 1)) (column starts) (flat flat)
+      (outer (with f (part (+ p 1)) (open (and here flat))))
+      (inner (frame close shape below (if here below starts)
+        (if last (+ (get f tail) 1) 0))))))))))))))))))))
+
+(note "Appends lines line ends and then spaces up to column.")
+(fn move ((out seq) (lines int) (from int) (column int)) seq
+  (requires (>= lines 0))
+  (ensures (>= (len result) (len out)))
+  (loop k (if (= lines 0) (+ from 1) 1) column
+    ((made (loop k 1 lines ((made out)) (next (push made 10)))))
+    (next (push made 32))))
+
+(note "Appends the words i to last on one line.")
+(fn write ((s seq) (t seq) (i int) (last int) (out seq)) seq
+  (requires (and (>= i 0) (>= last i)))
+  (ensures (> (len result) (len out)))
+  (loop k i last ((made out))
+    (next (loop b (word t k START) (- (word t k STOP) 1)
+      ((more (if (and (> k i) (> (word t k LEFT) (word t (- k 1) RIGHT))) (push made 32) made)))
+      (next (push more (at s b)))))))
+
+(fn layout ((s seq) (t seq)) seq
+  (ensures (or (= (len t) 0) (> (len result) 0)))
+  (loop round 1 (count_of t) ((out "") (i 0) (column 0) (depth 0)
+      (frames
+        (push (empty (seq Frame)) (frame (count_of t) (Shape (room 0) (firm 0) (chain 0)) 0 0 0))))
+    (done (= i (count_of t)) (push out 10)
+    (let f (at frames depth)
+    (let closing (= (at s (word t i START)) 41)
+    (let spot (if closing (Spot (lines 0) (column column) (flat true) (outer f) (inner f))
+        (if (= depth 0) (top_spot s t f i) (part_spot s t f i column)))
+    (let last (if (get spot flat) (word t i CLOSE) i)
+      (next (write s t i last (move out (get spot lines) column (get spot column))) (+ last 1)
+        (+ (get spot column) (- (word t last RIGHT) (word t i LEFT)))
+        (if closing (- depth 1) (if (get spot flat) depth (+ depth 1)))
+        (let counted (set frames depth (get spot outer))
+        (if (get spot flat) counted
+        (if (< (+ depth 1) (len counted)) (set counted (+ depth 1) (get spot inner))
+          (push counted (get spot inner)))))))))))
+    (if (= (len t) 0) "" (push out 10))))
+
+(fn append_number ((out seq) (n int)) seq
+  (requires (> n 0))
+  (ensures (> (len result) (len out)))
+  (loop power 0 18 ((made out) (scale 1000000000000000000))
+    (next (if (>= n scale) (push made (+ 48 (% (/ n scale) 10))) made)
+      (if (= scale 1) 1 (/ scale 10)))))
+
+(note "For people: LINE:COLUMN, both from 1, in characters. A line ends at LF, CR LF, or CR alone. shortcut: in bytes that are not UTF-8 those from 0x80 to 0xbf are not counted, when such sources need exact columns.")
+(fn position ((s seq) (place int)) seq
+  (requires (and (>= place 0) (<= place (len s))))
+  (ensures (> (len result) 2))
+  (loop i 0 (- place 1) ((line 1) (column 1))
+    (let c (at s i)
+    (let ends (or (= c 10) (and (= c 13) (not (and (< (+ i 1) (len s)) (= (at s (+ i 1)) 10)))))
+      (next (if ends (+ line 1) line) (if ends 1 (if (= (band c 0xc0) 0x80) column (+ column 1))))))
+    (append_number (push (append_number "" line) 58) column)))
+
+(fn main ((input raw)) seq
+  (ensures true)
+  (check s input true
+    (match (match (read_words s)
+        ((Whole all) (pair_up s all))
+        ((Broken place why) (Broken (place place) (why why))))
+      ((Whole t) (layout s t))
+      ((Broken place why)
+        (refuse (loop i 0 (- (len why) 1) ((said (push (position s place) 32)))
+          (next (push said (at why i)))
+          (push said 10)))))
+    (refuse "")))

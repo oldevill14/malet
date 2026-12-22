@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Runs every program in docs/05-manual.md and compares with the result written under it.
 
-Blocks: ```mlt [test] [file=PATH] [grant=NAME=VALUE,...]  then optional ```in (stdin), then ```out.
+Blocks: ```mlt [test] [format] [file=PATH] [grant=NAME=VALUE,...]  then optional ```in (stdin), then ```out.
 Consecutive file= blocks are one program; the last file is the start file. ```shape is skipped.
+A format block is not run: it is the input of tools/format.mlt.
 The exit code follows from the first line (stop 1, reject 2, limit 3, fail 1, else 0)
 unless the last line of ```out is `exit N`. Usage: tests/manual.py [FILE.md]"""
 import os, re, shutil, subprocess, sys, tempfile
@@ -45,6 +46,8 @@ def run(words, files, data, tmp):
         text = files[0][1]
     prog = os.path.join(tmp, 'joined.mlt')
     open(prog, 'w', encoding='utf-8').write(text)
+    if 'format' in words:
+        return ref(['--in', prog, os.path.join(ROOT, 'tools', 'format.mlt')])
     args = []
     for word in words:
         if word.startswith('grant='):

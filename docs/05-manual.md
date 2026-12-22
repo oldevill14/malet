@@ -1135,3 +1135,38 @@ want: only values with no actor and no capability inside the E of par; act befor
 fix: the text at 2:30
 ```
 Right: `(let n (do db size) (par i 1 3 (+ i n)))`.
+
+## 19. The one layout: tools/format.mlt
+
+`python3 core/ref.py --in app.mlt tools/format.mlt > new.mlt` writes the program in its one layout (or build it with `mc`: 1 MB in well under a second). The words stay the same; only spaces and line ends change. There are no options.
+
+1. A form that ends within the first 100 characters of its line stands on one line. A Thai vowel or tone mark above or below is a character too. Closing brackets that follow the form count.
+2. A longer form is broken: its first parts stay on its line, each other part gets a line of its own, 2 spaces further in. What may stay:
+   `fn` name, parameters, result type; `let` `try` name and value; `loop` up to the accumulators; `par` `check` the 3 parts before the body; `test` name and fakes; `const` name and value; `match` the value; `data` the name (and a single case); `if` `done` the condition and the next part; a match arm only its pattern; any other form as many parts as fit. `requires` always starts a line.
+3. The first part that does not fit starts a line, and so do all after it. Only a part that is too long for a line of its own may start on the line of its parent and be broken there: any part named in rule 2 except the second of `if` `done`; for any other form just its first part (a word or text in such a place always stays). It starts there only after at most 50 characters. Its own parts then stand 2 further in than its parent's, or level with them when it is the last part.
+4. Chains do not move right: when the last part of a broken `let` `try` `if` `done` is one of these four again, it starts below its parent, in the same column. The same for `and` in `and` and `or` in `or`.
+5. No line is indented by more than 60 spaces, however deep the program is.
+6. One empty line between top-level forms, but none after a `note`, and none between two forms of one line (unless a note comes between).
+
+A text that never closes, holds a tab or line end, has a `\5c` without two hex digits or touches the next word, and brackets that do not pair up, are refused with exit 2 and a place, such as `4:1 this ( is never closed`. Lines count from the top of the input, also in a joined program. Everything else is left to the compiler, except that a `(file PATH)` in a wrong place gets the line of its own that it needs.
+```mlt format
+(const LOW 10) (const HIGH 20)
+(note "None when the row has no number between LOW and HIGH.")
+(fn first_between ((row seq)) (opt int) (ensures (match result ((Some n) (and (> n LOW) (< n HIGH))) ((None) true)))
+      (loop i 0 (- (len row) 1) ((none (None int)))
+  (let n (at row i) (let is_between (and (> n LOW) (< n HIGH)) (done is_between (Some n) (next none))))))
+(fn main () int (ensures true) (match (first_between "\05\0c") ((Some n) n) ((None) 0)))
+```
+```out
+(const LOW 10)
+(const HIGH 20)
+
+(note "None when the row has no number between LOW and HIGH.")
+(fn first_between ((row seq)) (opt int)
+  (ensures (match result ((Some n) (and (> n LOW) (< n HIGH))) ((None) true)))
+  (loop i 0 (- (len row) 1) ((none (None int)))
+    (let n (at row i)
+    (let is_between (and (> n LOW) (< n HIGH)) (done is_between (Some n) (next none))))))
+
+(fn main () int (ensures true) (match (first_between "\05\0c") ((Some n) n) ((None) 0)))
+```

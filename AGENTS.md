@@ -51,6 +51,8 @@ cd seed && ./conform.sh seed05 -v              # เมล็ดกับชุ�
 python3 tests/manual.py                        # ทุกโปรแกรมใน docs/05-manual.md ให้ผลตรงกับที่เขียนไว้ แก้คู่มือหรือข้อกำหนดเมื่อใดให้รัน
 python3 tests/std/run.py                       # ไลบรารีพื้นฐานใน std/ เทียบกับไพธอน
 python3 tests/fuzz-data.py EXE --seed 1 --count 1500   # สุ่มโปรแกรมที่มี data opt res แถว compare muldiv และหลายไฟล์ เทียบตัวแปลที่แปลแล้ว (EXE) กับตัวรันอ้างอิง
+python3 core/ref.py --in FILE.mlt tools/format.mlt   # จัดหน้าโปรแกรมเป็นรูปเดียว (กฎในข้อ 19 ของคู่มือ) ไฟล์เดิมใน std/ และ compiler/ ยังไม่ได้จัด
+python3 tests/format.py                        # ตัวจัดหน้ากับ .mlt ทุกไฟล์: คำเดิม ผลเดิม รูปเดียว ปฏิเสธถูกที่ ราวหนึ่งนาที แก้ tools/format.mlt เมื่อใดให้รัน
 tests/self.sh                                 # ตัวแปลใน compiler/ แปลตัวเอง (จากเมล็ดและจากตัวรันอ้างอิง) แล้วรันทุกชุด
 tests/runtime.sh                              # รูทีนตอนรันจาก compiler/runtime.asm ตรงกับที่อยู่ในตัวแปล และทุกคำสั่งอ่านกลับได้ตรง
 cd seed && ./conform-io.sh seed06 -v           # เมล็ดรุ่นที่หกกับชุดทดสอบข้อความ แถว การรับส่งข้อมูล คำสั่งระดับบิต
