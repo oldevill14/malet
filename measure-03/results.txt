@@ -1,0 +1,29 @@
+measure-03: does the four-part report help an AI repair a long program with several mistakes?
+Run 22 Dec 2026, 12:53-13:02 (Thailand time). Scored with: python3 measure.py score tNN out/roundR/tNN-ARM.md
+
+Setup
+- 8 programs of 104-160 lines, 2-3 mistakes each (23 in all), no statement of purpose, no count of mistakes.
+- Subject: one small model (claude-haiku-5-5), no tools, empty folder, one attempt a packet, three rounds.
+- "short" saw only reject / stop. "report" saw the full report, which names the first mistake only.
+
+Result                     short     report
+  repairs passed           23/24     24/24
+  mistakes removed         69/69     69/69
+  output tokens, round 1   104570    88989   (-15%)
+  output tokens, round 2    99917    97830   (-2%)
+  output tokens, round 3    93946    92233   (-2%)
+  output tokens, all       298433   279052   (-6.5%)   (each answer: tokens.txt)
+
+Reading
+- Still the ceiling: the smallest subject repairs almost everything without the report. Larger models were
+  not run, since they cannot separate the arms either.
+- The token difference is not evidence. Per task the report arm used fewer in 6 of 8 and more in 2; a
+  sign-flip test on the 8 task means gives p = 0.32.
+- The one failure (round 3, t01, short) removed all three planted mistakes and broke something else.
+- So measure-02 and measure-03 both found no benefit in repair. They do not show the report is useless: every
+  program carries conditions strong enough to say what is right, which may be what does the work.
+
+Limits
+- One model, 8 programs. Some conditions read (= result EXPR), so copying the condition into the body is a
+  valid repair without finding the mistake; in t01 all three mistakes allow this.
+- No planted mistake gives requires-false or divide-by-zero.
