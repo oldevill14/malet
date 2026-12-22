@@ -1,0 +1,860 @@
+r-call-too-few.mlt
+what: wrong-count
+where: 2:32 main body
+why: double is called with 0 values
+want: 1 values, one per parameter of double
+fix: the text at 2:32
+
+r-call-too-many.mlt
+what: wrong-count
+where: 2:32 main body
+why: double is called with 2 values
+want: 1 values, one per parameter of double
+fix: the text at 2:32
+
+r-call-wrong-type.mlt
+what: wrong-type
+where: 2:40 main body
+why: true is bool
+want: int for parameter x of double
+fix: the text at 2:40
+
+r-comment.mlt
+what: bad-form
+where: 1:1
+why: ;
+want: (fn NAME ((PARAM TYPE) ...) TYPE (requires E)... (ensures E)... BODY)
+fix: the text at 1:1
+
+r-control-char.mlt
+what: bad-character
+where: 1:32
+why: byte value 12
+want: only ASCII 32..126, tab, line feed, carriage return
+fix: the text at 1:32
+
+r-empty-file.mlt
+what: no-main
+where: 1:1
+why: the file has no function
+want: (fn main () TYPE (ensures E) BODY)
+fix: the text at 1:1
+
+r-empty-list.mlt
+what: bad-form
+where: 1:32 main body
+why: ()
+want: (WORD part ...)
+fix: the text at 1:32
+
+r-ensures-before-requires.mlt
+what: requires-after-ensures
+where: 1:32 main requires 1
+why: a requires after an ensures
+want: every requires before the first ensures
+fix: move the requires at 1:32 before the first ensures
+
+r-equal-double-sign.mlt
+what: unknown-function
+where: 1:34 main body
+why: == is not a function declared before this one
+want: a function declared earlier in the file
+fix: the text at 1:34
+
+r-extra-paren.mlt
+what: unbalanced-brackets
+where: 2:1
+why: ) with no ( before it
+want: one ) for every (
+fix: the text at 2:1
+
+r-function-calls-itself.mlt
+what: unknown-function
+where: 1:37 f body
+why: f is this function or is declared later; only earlier functions can be called
+want: a function declared earlier in the file
+fix: the text at 1:37
+
+r-function-defined-later.mlt
+what: unknown-function
+where: 1:33 main body
+why: double is this function or is declared later; only earlier functions can be called
+want: a function declared earlier in the file
+fix: the text at 1:33
+
+r-function-name-keyword.mlt
+what: bad-name
+where: 1:5
+why: if is a reserved word
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename if at 1:5 and every use of it
+
+r-function-name-reserved.mlt
+what: bad-name
+where: 1:5
+why: result is a reserved word
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename result at 1:5 and every use of it
+
+r-function-twice.mlt
+what: name-in-use
+where: 2:5
+why: double is the name of this function or an earlier one
+want: a name that no visible value and no earlier function has
+fix: rename double at 2:5 and every use of it
+
+r-function-unknown.mlt
+what: unknown-function
+where: 1:33 main body
+why: nothing is not a function declared before this one
+want: a function declared earlier in the file
+fix: the text at 1:33
+
+r-function-used-as-value.mlt
+what: unknown-name
+where: 2:32 main body
+why: double is a function, not a value
+want: a parameter of this function, or a let/loop name whose form encloses this place
+fix: the text at 2:32
+
+r-if-without-else.mlt
+what: wrong-count
+where: 1:32 main body
+why: if has 2 parts after it
+want: 3 parts after if
+fix: the text at 1:32
+
+r-if-wrong-case.mlt
+what: unknown-function
+where: 1:33 main body
+why: If is not a function declared before this one
+want: a function declared earlier in the file
+fix: the text at 1:33
+
+r-keyword-wrong-case.mlt
+what: bad-form
+where: 1:1
+why: (Fn main () int (ensures true) 1)
+want: (fn NAME ((PARAM TYPE) ...) TYPE (requires E)... (ensures E)... BODY)
+fix: the text at 1:1
+
+r-let-name-leaks.mlt
+what: unknown-name
+where: 1:47 main body
+why: x is not visible here
+want: a parameter of this function, or a let/loop name whose form encloses this place
+fix: the text at 1:47
+
+r-let-redefines-param.mlt
+what: name-in-use
+where: 1:41 f body
+why: x is already visible here
+want: a name that no visible value and no earlier function has
+fix: rename x at 1:41 and every use of it
+
+r-let-redefines.mlt
+what: name-in-use
+where: 1:46 main body
+why: x is already visible here
+want: a name that no visible value and no earlier function has
+fix: rename x at 1:46 and every use of it
+
+r-let-value-sees-itself.mlt
+what: unknown-name
+where: 1:39 main body
+why: x is not visible here
+want: a parameter of this function, or a let/loop name whose form encloses this place
+fix: the text at 1:39
+
+r-let-without-body.mlt
+what: wrong-count
+where: 1:32 main body
+why: let has 2 parts after it
+want: 3 parts after let
+fix: the text at 1:32
+
+r-list-as-head.mlt
+what: bad-form
+where: 1:32 main body
+why: ((+ 1 2) 3)
+want: (WORD part ...)
+fix: the text at 1:32
+
+r-loop-acc-leaks.mlt
+what: unknown-name
+where: 1:65 main body
+why: a is not visible here
+want: a parameter of this function, or a let/loop name whose form encloses this place
+fix: the text at 1:65
+
+r-loop-acc-not-pair.mlt
+what: bad-form
+where: 1:45 main body
+why: a
+want: (ACC INIT)
+fix: the text at 1:45
+
+r-loop-acc-same-as-function.mlt
+what: name-in-use
+where: 2:46 main body
+why: double is the name of this function or an earlier one
+want: a name that no visible value and no earlier function has
+fix: rename double at 2:46 and every use of it
+
+r-loop-acc-same-as-var.mlt
+what: name-in-use
+where: 1:46 main body
+why: i is already visible here
+want: a name that no visible value and no earlier function has
+fix: rename i at 1:46 and every use of it
+
+r-loop-acc-twice.mlt
+what: name-in-use
+where: 1:52 main body
+why: a is already visible here
+want: a name that no visible value and no earlier function has
+fix: rename a at 1:52 and every use of it
+
+r-loop-bound-sees-var.mlt
+what: unknown-name
+where: 1:42 main body
+why: i is not visible here
+want: a parameter of this function, or a let/loop name whose form encloses this place
+fix: the text at 1:42
+
+r-loop-init-sees-acc.mlt
+what: unknown-name
+where: 1:54 main body
+why: a belongs to this loop; an INIT is worked out before the loop starts
+want: only names visible outside the loop
+fix: the text at 1:54
+
+r-loop-missing-step.mlt
+what: wrong-count
+where: 1:32 main body
+why: loop has 4 parts after it
+want: 5 parts after loop
+fix: the text at 1:32
+
+r-loop-no-acc.mlt
+what: bad-form
+where: 1:44 main body
+why: ()
+want: ((ACC INIT) ...) with at least one accumulator
+fix: the text at 1:44
+
+r-loop-var-leaks.mlt
+what: unknown-name
+where: 1:65 main body
+why: i is not visible here
+want: a parameter of this function, or a let/loop name whose form encloses this place
+fix: the text at 1:65
+
+r-loop-var-redefines.mlt
+what: name-in-use
+where: 1:47 main body
+why: i is already visible here
+want: a name that no visible value and no earlier function has
+fix: rename i at 1:47 and every use of it
+
+r-loop-var-same-as-param.mlt
+what: name-in-use
+where: 1:42 f body
+why: i is already visible here
+want: a name that no visible value and no earlier function has
+fix: rename i at 1:42 and every use of it
+
+r-main-with-param.mlt
+what: no-main
+where: 1:1
+why: main has parameters
+want: main with no parameters: (fn main () ...)
+fix: the text at 1:1
+
+r-minus-as-value.mlt
+what: unknown-name
+where: 1:32 main body
+why: - is not visible here
+want: a parameter of this function, or a let/loop name whose form encloses this place
+fix: the text at 1:32
+
+r-missing-paren.mlt
+what: unbalanced-brackets
+where: 1:1
+why: the ( here is never closed
+want: one ) for every (
+fix: the text at 1:1
+
+r-name-reserved.mlt
+what: bad-name
+where: 1:37 main body
+why: loop is a reserved word
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename loop at 1:37 and every use of it
+
+r-name-same-as-function.mlt
+what: name-in-use
+where: 2:37 main body
+why: double is the name of this function or an earlier one
+want: a name that no visible value and no earlier function has
+fix: rename double at 2:37 and every use of it
+
+r-name-same-as-own-function.mlt
+what: name-in-use
+where: 1:37 main body
+why: main is the name of this function or an earlier one
+want: a name that no visible value and no earlier function has
+fix: rename main at 1:37 and every use of it
+
+r-name-starts-with-digit.mlt
+what: bad-name
+where: 1:37 main body
+why: 1x is not a name
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename 1x at 1:37 and every use of it
+
+r-name-unknown.mlt
+what: unknown-name
+where: 1:32 main body
+why: y is not visible here
+want: a parameter of this function, or a let/loop name whose form encloses this place
+fix: the text at 1:32
+
+r-name-with-dash.mlt
+what: bad-name
+where: 1:37 main body
+why: a-b is not a name
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename a-b at 1:37 and every use of it
+
+r-next-in-let-value.mlt
+what: bad-form
+where: 1:59 main body
+why: next cannot start an expression
+want: an operator, if, let, loop, or a function call
+fix: the text at 1:59
+
+r-next-inside-if.mlt
+what: bad-form
+where: 1:52 main body
+why: (if true (next 1) (next 2))
+want: the loop step: (next E ...), possibly inside (let NAME E STEP)
+fix: the text at 1:52
+
+r-next-inside-operator.mlt
+what: bad-form
+where: 1:52 main body
+why: (+ 1 (next a))
+want: the loop step: (next E ...), possibly inside (let NAME E STEP)
+fix: the text at 1:52
+
+r-next-outside-loop.mlt
+what: bad-form
+where: 1:32 main body
+why: next cannot start an expression
+want: an operator, if, let, loop, or a function call
+fix: the text at 1:32
+
+r-next-too-few.mlt
+what: wrong-count
+where: 1:58 main body
+why: next has 1 values
+want: 2 values, one per accumulator, in order
+fix: the text at 1:58
+
+r-next-too-many.mlt
+what: wrong-count
+where: 1:52 main body
+why: next has 2 values
+want: 1 values, one per accumulator, in order
+fix: the text at 1:52
+
+r-no-body.mlt
+what: no-ensures
+where: 1:1 main
+why: main has no ensures
+want: at least one (ensures E) before the body
+fix: add (ensures E) before the body; (ensures true) if nothing can be promised
+
+r-no-ensures.mlt
+what: no-ensures
+where: 1:1 main
+why: main has no ensures
+want: at least one (ensures E) before the body
+fix: add (ensures E) before the body; (ensures true) if nothing can be promised
+
+r-no-main.mlt
+what: no-main
+where: 1:1
+why: no function is named main
+want: (fn main () TYPE (ensures E) BODY)
+fix: add a main function
+
+r-non-ascii.mlt
+what: bad-character
+where: 1:37
+why: byte value 224
+want: only ASCII 32..126, tab, line feed, carriage return
+fix: the text at 1:37
+
+r-not-fn-at-top.mlt
+what: bad-form
+where: 2:1
+why: (let x 1 x)
+want: (fn NAME ((PARAM TYPE) ...) TYPE (requires E)... (ensures E)... BODY)
+fix: the text at 2:1
+
+r-not-two-parts.mlt
+what: wrong-count
+where: 1:33 main body
+why: not has 2 parts after it
+want: 1 parts after not
+fix: the text at 1:33
+
+r-number-fraction.mlt
+what: bad-number
+where: 1:32 main body
+why: 1.5
+want: 0, or digits not starting with 0, with an optional - in front
+fix: the text at 1:32
+
+r-number-hex.mlt
+what: bad-number
+where: 1:32 main body
+why: 0x10
+want: 0, or digits not starting with 0, with an optional - in front
+fix: the text at 1:32
+
+r-number-leading-zero.mlt
+what: bad-number
+where: 1:32 main body
+why: 007
+want: 0, or digits not starting with 0, with an optional - in front
+fix: the text at 1:32
+
+r-number-minus-zero.mlt
+what: bad-number
+where: 1:32 main body
+why: -0
+want: 0, or digits not starting with 0, with an optional - in front
+fix: the text at 1:32
+
+r-number-plus-sign.mlt
+what: bad-number
+where: 1:32 main body
+why: +5
+want: 0, or digits not starting with 0, with an optional - in front
+fix: the text at 1:32
+
+r-number-too-big.mlt
+what: bad-number
+where: 1:32 main body
+why: 9223372036854775808
+want: a whole number from -9223372036854775808 to 9223372036854775807
+fix: the text at 1:32
+
+r-number-too-small.mlt
+what: bad-number
+where: 1:32 main body
+why: -9223372036854775809
+want: a whole number from -9223372036854775808 to 9223372036854775807
+fix: the text at 1:32
+
+r-only-spaces.mlt
+what: no-main
+where: 1:1
+why: the file has no function
+want: (fn main () TYPE (ensures E) BODY)
+fix: the text at 1:1
+
+r-operator-as-value.mlt
+what: unknown-name
+where: 1:32 main body
+why: + is not visible here
+want: a parameter of this function, or a let/loop name whose form encloses this place
+fix: the text at 1:32
+
+r-operator-one-part.mlt
+what: wrong-count
+where: 1:32 main body
+why: - has 1 parts after it
+want: 2 parts after -
+fix: the text at 1:32
+
+r-operator-three-parts.mlt
+what: wrong-count
+where: 1:32 main body
+why: + has 3 parts after it
+want: 2 parts after +
+fix: the text at 1:32
+
+r-param-name-reserved.mlt
+what: bad-name
+where: 1:9 f parameters
+why: int is a reserved word
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename int at 1:9 and every use of it
+
+r-param-not-pair.mlt
+what: bad-form
+where: 1:8 f parameters
+why: x
+want: (PARAM TYPE)
+fix: the text at 1:8
+
+r-param-same-as-function.mlt
+what: name-in-use
+where: 2:9 g parameters
+why: double is the name of this function or an earlier one
+want: a name that no visible value and no earlier function has
+fix: rename double at 2:9 and every use of it
+
+r-param-twice.mlt
+what: name-in-use
+where: 1:17 f parameters
+why: x is already visible here
+want: a name that no visible value and no earlier function has
+fix: rename x at 1:17 and every use of it
+
+r-param-type-unknown.mlt
+what: bad-form
+where: 1:16 double parameters
+why: float
+want: the type int or bool
+fix: the text at 1:16
+
+r-params-missing.mlt
+what: bad-form
+where: 1:1
+why: (fn main int (ensures true) 1)
+want: (fn NAME ((PARAM TYPE) ...) TYPE (requires E)... (ensures E)... BODY)
+fix: the text at 1:1
+
+r-reject-beats-stop.mlt
+what: wrong-type
+where: 2:29 z body
+why: the body is bool
+want: int, the declared result type of z
+fix: the text at 2:29
+
+r-requires-only.mlt
+what: no-ensures
+where: 1:1 main
+why: main has no ensures
+want: at least one (ensures E) before the body
+fix: add (ensures E) before the body; (ensures true) if nothing can be promised
+
+r-requires-sees-only-params.mlt
+what: unknown-name
+where: 1:30 main requires 1
+why: y is not visible here
+want: a parameter of this function, or a let/loop name whose form encloses this place
+fix: the text at 1:30
+
+r-result-in-body.mlt
+what: unknown-name
+where: 1:32 main body
+why: result is known only inside ensures
+want: a parameter of this function, or a let/loop name whose form encloses this place
+fix: the text at 1:32
+
+r-result-in-requires.mlt
+what: unknown-name
+where: 1:34 f requires 1
+why: result is known only inside ensures
+want: a parameter of this function, or a let/loop name whose form encloses this place
+fix: the text at 1:34
+
+r-return-type-unknown.mlt
+what: bad-form
+where: 1:13 main result type
+why: number
+want: the type int or bool
+fix: the text at 1:13
+
+r-step-not-next.mlt
+what: bad-form
+where: 1:52 main body
+why: (+ a 1)
+want: the loop step: (next E ...), possibly inside (let NAME E STEP)
+fix: the text at 1:52
+
+r-two-bodies.mlt
+what: bad-form
+where: 1:32 main conditions
+why: 1
+want: (requires E) or (ensures E) before the body; the body is one expression, the last part of fn
+fix: the text at 1:32
+
+r-type-add-bool.mlt
+what: wrong-type
+where: 1:37 main body
+why: true is bool
+want: int for +
+fix: the text at 1:37
+
+r-type-and-int.mlt
+what: wrong-type
+where: 1:38 main body
+why: 1 is int
+want: bool for and
+fix: the text at 1:38
+
+r-type-body-bool.mlt
+what: wrong-type
+where: 1:33 main body
+why: the body is int
+want: bool, the declared result type of main
+fix: the text at 1:33
+
+r-type-body.mlt
+what: wrong-type
+where: 1:32 main body
+why: the body is bool
+want: int, the declared result type of main
+fix: the text at 1:32
+
+r-type-ensures-result-int.mlt
+what: wrong-type
+where: 1:26 main ensures 1
+why: result is int
+want: bool for ensures
+fix: the text at 1:26
+
+r-type-ensures.mlt
+what: wrong-type
+where: 1:26 main ensures 1
+why: 1 is int
+want: bool for ensures
+fix: the text at 1:26
+
+r-type-equal-mixed.mlt
+what: wrong-type
+where: 1:38 main body
+why: true is bool
+want: int, the same type as the left side of =
+fix: the text at 1:38
+
+r-type-if-branches.mlt
+what: wrong-type
+where: 1:43 main body
+why: false is bool
+want: int, the same type as the other branch of if
+fix: the text at 1:43
+
+r-type-if-condition.mlt
+what: wrong-type
+where: 1:36 main body
+why: 1 is int
+want: bool for the condition of if
+fix: the text at 1:36
+
+r-type-in-skipped-and.mlt
+what: wrong-type
+where: 1:49 main body
+why: true is bool
+want: int for +
+fix: the text at 1:49
+
+r-type-in-skipped-branch.mlt
+what: wrong-type
+where: 1:46 main body
+why: true is bool
+want: int for +
+fix: the text at 1:46
+
+r-type-in-uncalled-function.mlt
+what: wrong-type
+where: 1:31 bad body
+why: the body is bool
+want: int, the declared result type of bad
+fix: the text at 1:31
+
+r-type-less-bool.mlt
+what: wrong-type
+where: 1:36 main body
+why: true is bool
+want: int for <
+fix: the text at 1:36
+
+r-type-let-use.mlt
+what: wrong-type
+where: 1:47 main body
+why: b is bool
+want: int for +
+fix: the text at 1:47
+
+r-type-loop-bound.mlt
+what: wrong-type
+where: 1:40 main body
+why: true is bool
+want: int for the first value of loop
+fix: the text at 1:40
+
+r-type-next.mlt
+what: wrong-type
+where: 1:58 main body
+why: true is bool
+want: int for accumulator a
+fix: the text at 1:58
+
+r-type-not-int.mlt
+what: wrong-type
+where: 1:38 main body
+why: 1 is int
+want: bool for not
+fix: the text at 1:38
+
+r-type-requires.mlt
+what: wrong-type
+where: 1:27 main requires 1
+why: 1 is int
+want: bool for requires
+fix: the text at 1:27
+
+r-unknown-clause.mlt
+what: bad-form
+where: 1:17 main conditions
+why: (assume true)
+want: (requires E) or (ensures E) before the body; the body is one expression, the last part of fn
+fix: the text at 1:17
+
+r-word-at-top.mlt
+what: bad-form
+where: 2:1
+why: 42
+want: (fn NAME ((PARAM TYPE) ...) TYPE (requires E)... (ensures E)... BODY)
+fix: the text at 2:1
+
+s-add-overflow-negative.mlt
+what: overflow
+where: 1:32 main body
+why: (+ -9223372036854775808 -1) = -9223372036854775809
+want: a result from -9223372036854775808 to 9223372036854775807
+fix: the expression at 1:32
+
+s-add-overflow.mlt
+what: overflow
+where: 1:32 main body
+why: (+ 9223372036854775807 1) = 9223372036854775808
+want: a result from -9223372036854775808 to 9223372036854775807
+fix: the expression at 1:32
+
+s-and-reaches-right.mlt
+what: divide-by-zero
+where: 1:46 main body
+why: (/ 1 0)
+want: a divisor that is not 0
+fix: the expression at 1:46
+
+s-div-overflow.mlt
+what: overflow
+where: 1:32 main body
+why: (/ -9223372036854775808 -1) = 9223372036854775808
+want: a result from -9223372036854775808 to 9223372036854775807
+fix: the expression at 1:32
+
+s-div-zero.mlt
+what: divide-by-zero
+where: 1:32 main body
+why: (/ 1 0)
+want: a divisor that is not 0
+fix: the expression at 1:32
+
+s-ensures-false-in-callee.mlt
+what: ensures-false
+where: 1:32 bad ensures 1, called from 2:32 main
+why: result = 1, x = 1
+want: (> result x)
+fix: the body of bad at 1:46, or ensures 1 of bad
+
+s-ensures-false.mlt
+what: ensures-false
+where: 1:26 main ensures 1
+why: result = 2
+want: (= result 1)
+fix: the body of main at 1:40, or ensures 1 of main
+
+s-if-reaches-chosen.mlt
+what: divide-by-zero
+where: 1:44 main body
+why: (/ 1 0)
+want: a divisor that is not 0
+fix: the expression at 1:44
+
+s-loop-overflow.mlt
+what: overflow
+where: 1:60 main body
+why: (* 1000000000000000000 1000) = 1000000000000000000000; a = 1000000000000000000
+want: a result from -9223372036854775808 to 9223372036854775807
+fix: the expression at 1:60
+
+s-main-requires-false.mlt
+what: requires-false
+where: 1:27 main requires 1
+why: the condition is false; it uses no names
+want: false
+fix: requires 1 of main
+
+s-mod-zero.mlt
+what: divide-by-zero
+where: 1:32 main body
+why: (% 1 0)
+want: a divisor that is not 0
+fix: the expression at 1:32
+
+s-mul-overflow-min-neg1.mlt
+what: overflow
+where: 1:32 main body
+why: (* -9223372036854775808 -1) = 9223372036854775808
+want: a result from -9223372036854775808 to 9223372036854775807
+fix: the expression at 1:32
+
+s-mul-overflow.mlt
+what: overflow
+where: 1:32 main body
+why: (* 4611686018427387904 2) = 9223372036854775808
+want: a result from -9223372036854775808 to 9223372036854775807
+fix: the expression at 1:32
+
+s-requires-false.mlt
+what: requires-false
+where: 1:34 half requires 1, called from 2:32 main
+why: x = 3
+want: (= (% x 2) 0)
+fix: the call at 2:32, or requires 1 of half
+
+s-second-ensures-false.mlt
+what: ensures-false
+where: 1:41 main ensures 2
+why: the condition is false; it uses no names
+want: false
+fix: the body of main at 1:48, or ensures 2 of main
+
+s-stop-inside-requires.mlt
+what: divide-by-zero
+where: 1:34 f requires 1, called from 2:32 main
+why: (/ 1 0); x = 0
+want: a divisor that is not 0
+fix: the expression at 1:34, or a requires of f that keeps such values out
+
+s-sub-overflow-max-minus-neg1.mlt
+what: overflow
+where: 1:32 main body
+why: (- 9223372036854775807 -1) = 9223372036854775808
+want: a result from -9223372036854775808 to 9223372036854775807
+fix: the expression at 1:32
+
+s-sub-overflow-zero-minus-min.mlt
+what: overflow
+where: 1:32 main body
+why: (- 0 -9223372036854775808) = 9223372036854775808
+want: a result from -9223372036854775808 to 9223372036854775807
+fix: the expression at 1:32
+
+s-sub-overflow.mlt
+what: overflow
+where: 1:32 main body
+why: (- -9223372036854775808 1) = -9223372036854775809
+want: a result from -9223372036854775808 to 9223372036854775807
+fix: the expression at 1:32

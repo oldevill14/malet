@@ -1,16 +1,17 @@
 # Malet language (ภาษาเมล็ด)
 
-**EN:** Malet is an experimental programming language meant to be read and written by AI agents. Its first compiler ("the seed") has no parent language: every byte of it was written by hand as hexadecimal numbers, and it turns Malet source text into a signed, runnable macOS ARM64 program. This repository holds the language rules, the conformance suite, the seed, and a full record of how the design and development went. Most documents are in Thai.
+**EN:** Malet, a project by oldevill, is an experimental programming language meant to be read and written by AI agents. Its first compiler ("the seed") has no parent language: every byte of it was written by hand as hexadecimal numbers, and it turns Malet source text into a signed, runnable macOS ARM64 program. This repository holds the language rules, the conformance suite, the seed, and a full record of how the design and development went. Most documents are in Thai.
 
 **TH:** Malet คือภาษาโปรแกรมทดลองที่ออกแบบให้ AI เป็นผู้อ่านและเขียน ตัวแปลรุ่นแรก (เรียกว่า "เมล็ด") ไม่มีภาษาแม่ ทุกไบต์เขียนด้วยมือเป็นตัวเลขฐานสิบหก และแปลโปรแกรม Malet เป็นโปรแกรมที่รันได้จริงบนแมคชิป ARM ที่เก็บโค้ดนี้มีข้อกำหนดของภาษา ชุดทดสอบกลาง ตัวเมล็ด และบันทึกขั้นตอนการออกแบบและพัฒนาทั้งหมด
 
 ## สถานะ (22 ธ.ค. 2026)
 
+- ตัวรันอ้างอิงออกรายงานข้อผิดสี่ส่วน (เกิดอะไร เพราะอะไร ที่ถูกเป็นอย่างไร แก้ที่ไหน) เมล็ดยังไม่ออก
 - แกนของภาษา (ส่วนคำนวณล้วน) มีข้อกำหนดแล้ว และเมล็ดรุ่นที่สี่ผ่านชุดทดสอบกลางครบ 196 จาก 196 กรณี
 - ยังเป็นงานทดลองอายุสองวัน ยังไม่มีข้อความ รายการ การอ่านเขียนไฟล์ หรือคำระดับธุรกิจ
 - โปรแกรมที่แปลได้รันบน macOS ARM64 เท่านั้น ทั้งที่หลักของภาษาคือ "ทุกอุปกรณ์" งานส่วนนั้นยังไม่เริ่ม
 - ขีดจำกัดของเมล็ดตอนนี้: โปรแกรมต้นทางไม่เกิน 1,023 ตัวอักษร โค้ดที่สร้างไม่เกิน 3,320 ไบต์
-- ไบต์ของเมล็ดเขียนโดยผู้ช่วย AI (Claude) ตามทิศทางของเจ้าของโครงการ ยังไม่มีผู้ตรวจคนที่สองอ่านระดับไบต์ หลักฐานความถูกต้องคือชุดทดสอบและการเทียบผลกับตัวรันอ้างอิง
+- โครงการของ **oldevill** ไบต์ของเมล็ดเขียนโดยผู้ช่วย AI (Claude) ตามทิศทางของเจ้าของโครงการ ยังไม่มีผู้ตรวจคนที่สองอ่านระดับไบต์ หลักฐานความถูกต้องคือชุดทดสอบและการเทียบผลกับตัวรันอ้างอิง
 
 ## ตัวอย่าง
 
@@ -51,7 +52,7 @@ python3 ../core/ref.py --suite ../core/conformance   # ตัวรันอ้�
 | `docs/03-core-spec.md` | ข้อกำหนดของแกนภาษา |
 | `docs/04-buddhist-principles.md` | หลักจากแนวคิดพุทธที่นำมาปรับภาษา |
 | `core/ref.py` | ตัวรันอ้างอิง เขียนด้วยไพธอน เป็นของชั่วคราวสำหรับเทียบผล ไม่อยู่ในสายของเมล็ด |
-| `core/conformance/` | ชุดทดสอบกลาง 196 กรณี (`.mlt`) และผลที่ถูกใน `expect.txt` |
+| `core/conformance/` | ชุดทดสอบกลาง 196 กรณี (`.mlt`) ผลที่ถูกใน `expect.txt` และรายงานข้อผิดที่ถูกใน `expect-report.txt` |
 | `seed/` | เมล็ดรุ่น 1 ถึง 4 เป็นไฟล์ `.hex` ที่เขียนด้วยมือ พร้อมสคริปต์สร้างและทดสอบ |
 | `seed/history/` | เมล็ดรุ่นที่สี่ตอนจบแต่ละขั้นของการโต |
 | `measure-01/` | การวัดเทียบหน้าตาสองแบบของภาษา (คู่มือ โจทย์ คำตอบของ AI หกตัว ตัวตรวจ) ไฟล์ในนี้ใช้นามสกุลเดิม `.ka` `.kb` เก็บไว้ตามที่วัด |
@@ -66,6 +67,6 @@ python3 ../core/ref.py --suite ../core/conformance   # ตัวรันอ้�
 
 เปิดให้ใช้ฟรีภายใต้ Apache License 2.0 ดูไฟล์ `LICENSE` ใช้ แก้ และเผยแพร่ต่อได้ตามเงื่อนไขในนั้น
 
-Copyright 2026 the Malet language authors
+Copyright 2026 oldevill
 
 ชื่อ Malet เป็นชื่อที่ใช้ไปก่อน ยังไม่ได้ตรวจเครื่องหมายการค้า ถ้าติดปัญหาจะเปลี่ยนชื่อภายหลัง
