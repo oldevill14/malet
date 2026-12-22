@@ -1,0 +1,12 @@
+(fn clamp ((x int) (lo int) (hi int)) int
+  (requires (<= lo hi))
+  (ensures (and (>= result lo) (<= result hi)))
+  (if (< x lo) lo (if (> x hi) hi x)))
+(fn score ((hits int) (misses int) (bonus bool)) int
+  (requires (>= hits 0))
+  (requires (>= misses 0))
+  (ensures (>= result 0))
+  (let base (- (* hits 10) (* misses 3))
+    (let extra (if bonus 25 0)
+      (clamp (+ base extra) 0 1000))))
+(fn main () int (ensures true) (+ (score 12 4 true) (score 3 20 false)))

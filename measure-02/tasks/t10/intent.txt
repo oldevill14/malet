@@ -1,0 +1,1 @@
+pct(part, whole) is part as a whole-number percentage of whole. grade(p) turns a percentage into 4 (80 and up), 3 (65 and up), 2 (50 and up) or 1. class_grade(passed, enrolled, late) grades the share of enrolled students who passed and were not late.

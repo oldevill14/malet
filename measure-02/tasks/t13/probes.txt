@@ -1,0 +1,4 @@
+main => value 1002
+int|(reduce_sum 1 2 1 2) => value 1001
+int|(lcm 4 6) => value 12
+int|(gcd 12 18) => value 6

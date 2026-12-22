@@ -1,0 +1,1 @@
+isqrt(n) is the largest r with r * r <= n, for n from 0 to 1000000. is_square(n) tells whether n is a perfect square. count_squares(lo, hi) counts the perfect squares from lo to hi.

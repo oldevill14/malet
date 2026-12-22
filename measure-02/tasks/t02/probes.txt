@@ -1,0 +1,4 @@
+main => value 8
+int|(spread 1 1 1) => value 0
+int|(mean3 10 20 33) => value 21
+int|(spread 0 0 9) => value 18

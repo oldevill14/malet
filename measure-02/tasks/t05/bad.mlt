@@ -1,0 +1,18 @@
+(fn is_leap ((y int)) bool
+  (requires (> y 0))
+  (ensures true)
+  (or (and (= (% y 4) 0) (!= (% y 100) 0)) (= (% y 400) 0)))
+(fn day_of_year ((y int) (m int) (d int)) int
+  (requires (> y 0))
+  (requires (and (>= m 1) (<= m 12)))
+  (requires (and (>= d 1) (<= d 31)))
+  (ensures (>= result 1))
+  (+ d (loop k 1 (- m 1) ((acc 0)) (next (+ acc (days_in_month y k))))))
+(fn days_in_month ((y int) (m int)) int
+  (requires (> y 0))
+  (requires (and (>= m 1) (<= m 12)))
+  (ensures (and (>= result 28) (<= result 31)))
+  (if (= m 2)
+    (if (is_leap y) 29 28)
+    (if (or (= m 4) (or (= m 6) (or (= m 9) (= m 11)))) 30 31)))
+(fn main () int (ensures true) (day_of_year 2024 3 1))

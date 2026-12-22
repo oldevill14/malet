@@ -1,0 +1,16 @@
+(fn pct ((part int) (whole int)) int
+  (requires (> whole 0))
+  (requires (and (>= part 0) (<= part whole)))
+  (ensures (and (>= result 0) (<= result 100)))
+  (/ (* part 100) whole))
+(fn grade ((p int)) int
+  (requires (and (>= p 0) (<= p 100)))
+  (ensures (and (>= result 1) (<= result 4)))
+  (if (>= p 80) 4 (if (>= p 65) 3 (if (>= p 50) 2 1))))
+(fn class_grade ((passed int) (enrolled int) (late int)) int
+  (requires (> enrolled 0))
+  (requires (and (>= passed 0) (<= passed enrolled)))
+  (requires (and (>= late 0) (<= late passed)))
+  (ensures (and (>= result 1) (<= result 4)))
+  (grade (pct (- passed late) enrolled)))
+(fn main () int (ensures true) (class_grade 27 30 3))

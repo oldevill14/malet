@@ -1,0 +1,1 @@
+gcd and lcm are the greatest common divisor and the least common multiple of two positive numbers. reduce_sum(n1, d1, n2, d2) adds the fractions n1/d1 and n2/d2, reduces the sum to lowest terms p/q, and gives p * 1000 + q.

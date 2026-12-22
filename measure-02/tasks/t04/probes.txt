@@ -1,0 +1,4 @@
+main => value 44
+int|(fib_sum_even 3) => value 2
+int|(fib_sum_even 0) => value 0
+int|(fib 10) => value 55

@@ -1,0 +1,4 @@
+main => value 893880
+int|(pow_mod 2 10 1000) => value 24
+int|(pow_mod 3 0 7) => value 1
+int|(pow_mod 10 300 999983) => value 81725

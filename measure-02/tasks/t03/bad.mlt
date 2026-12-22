@@ -1,0 +1,11 @@
+(fn tri ((n int)) int
+  (requires (>= n 0))
+  (ensures (= result (/ (* n (+ n 1)) 2)))
+  (loop i 1 n ((acc 0)) (next (+ acc i))))
+(fn count_tri_below ((limit int)) int
+  (requires (>= limit 0))
+  (ensures (>= result 0))
+  (loop k 1 limit ((count 0) (last count))
+    (let t (tri k)
+      (next (if (< t limit) (+ count 1) count) t))))
+(fn main () int (ensures true) (count_tri_below 30))

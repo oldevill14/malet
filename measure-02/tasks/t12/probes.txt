@@ -1,0 +1,4 @@
+main => value 111
+int|(collatz_steps 1) => value 0
+int|(collatz_steps 6) => value 8
+int|(collatz_next 7) => value 22

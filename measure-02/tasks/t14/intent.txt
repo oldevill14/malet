@@ -1,0 +1,1 @@
+is_prime(n) tells whether n is a prime number, for n from 0 to 10000. count_primes(lo, hi) counts the primes from lo to hi. twin_count(hi) counts the k from 2 to hi where both k and k + 2 are prime.

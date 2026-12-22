@@ -1,0 +1,1 @@
+digits(n) is how many decimal digits n has; digits(0) is 1. digit_sum(n) adds the digits of n. avg_digit_x100(n) is 100 times the average digit of n, as a whole number.

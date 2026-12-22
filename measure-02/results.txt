@@ -1,0 +1,33 @@
+measure-02: does the four-part report help an AI repair a program on the first try?
+Run 22 Dec 2026, 11:49-11:50 (Thailand time). Scored with: python3 score.py score out/<subject>
+
+Setup
+- 14 programs (12-22 lines, 2-5 functions), one mistake each: 10 rejected before running, 4 stop while running.
+- Each subject got the manual, what each program is meant to do, the broken program, and the tool output.
+  "short" subjects saw only the first line (reject / stop). "report" subjects saw the six-line report.
+- One attempt, no running. A repair passes only if main and three hidden probe calls give the expected outcome.
+
+Result (repairs passed out of 14)
+  subject   short   report
+  small     14      14
+  medium    14      14
+  large     14      14
+  total     42/42   42/42
+
+Reading
+- No difference: every subject repaired everything with or without the report. The tasks were too easy to
+  separate the two arms (same ceiling problem as measure-01).
+- This does not show the report is useless and does not show it helps. It shows that for one mistake in a
+  short program whose purpose is stated, the first line alone is enough for these models.
+
+Limits
+- One subject per model size per arm; one mistake per program; the purpose and the expected value of main
+  were given; programs are short.
+- 66 of the 84 answers are byte-identical to the reference fix. Expected for a one-edit repair with
+  "change as little as possible"; the no-peeking rule was enforced by instruction only.
+- The scorer checks values only. One answer (medium, short arm, t14) repaired a wrong ensures by replacing it
+  with (ensures true): it passes the probes but weakens the condition. A stricter scorer should fail that.
+
+What a sharper measurement needs
+- Longer programs (100+ lines), two or three mistakes at once, no statement of purpose beyond the conditions
+  in the code, several subjects per arm, and a scorer that rejects weakened conditions.

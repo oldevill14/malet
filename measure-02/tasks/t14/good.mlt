@@ -1,0 +1,19 @@
+(fn is_prime ((n int)) bool
+  (requires (>= n 0))
+  (requires (<= n 10000))
+  (ensures (or (not result) (>= n 2)))
+  (and (>= n 2)
+    (loop d 2 100 ((ok true))
+      (next (and ok (or (> (* d d) n) (!= (% n d) 0)))))))
+(fn count_primes ((lo int) (hi int)) int
+  (requires (>= lo 0))
+  (requires (<= hi 10000))
+  (ensures (>= result 0))
+  (loop k lo hi ((c 0)) (next (if (is_prime k) (+ c 1) c))))
+(fn twin_count ((hi int)) int
+  (requires (>= hi 2))
+  (requires (<= hi 9998))
+  (ensures (>= result 0))
+  (loop k 2 hi ((c 0))
+    (next (if (and (is_prime k) (is_prime (+ k 2))) (+ c 1) c))))
+(fn main () int (ensures true) (+ (count_primes 1 30) (twin_count 30)))

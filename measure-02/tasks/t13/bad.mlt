@@ -1,0 +1,20 @@
+(fn gcd ((a int) (b int)) int
+  (requires (and (> a 0) (> b 0)))
+  (ensures (> result 0))
+  (loop i 1 100 ((x a) (y b))
+    (next (if (= y 0) x y) (if (= y 0) 0 (% x y)))))
+(fn lcm ((a int) (b int)) int
+  (requires (and (> a 0) (> b 0)))
+  (requires (and (<= a 100000) (<= b 100000)))
+  (ensures (>= result a))
+  (let g (gcd a b) (* (/ a g) b)))
+(fn reduce_sum ((n1 int) (d1 int) (n2 int) (d2 int)) int
+  (requires (and (> n1 0) (> n2 0)))
+  (requires (and (> d1 0) (> d2 0)))
+  (requires (and (<= d1 1000) (<= d2 1000)))
+  (ensures (> result 0))
+  (let d (lcm d1 d2)
+    (let n (+ (* n1 (/ d d1)) (* n2 (/ d d2)))
+      (let g (gcd n d))
+        (+ (* (/ n g) 1000) (/ d g)))))
+(fn main () int (ensures true) (reduce_sum 1 6 1 3))

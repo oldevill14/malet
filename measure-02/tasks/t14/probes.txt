@@ -1,0 +1,4 @@
+main => value 15
+int|(count_primes 0 1) => value 0
+int|(twin_count 10) => value 2
+bool|(is_prime 97) => value true

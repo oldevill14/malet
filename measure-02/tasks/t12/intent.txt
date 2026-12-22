@@ -1,0 +1,1 @@
+collatz_next(n) is n / 2 when n is even and 3 * n + 1 when n is odd. collatz_steps(start) counts how many times collatz_next must be applied to reach 1, for start from 1 to 1000 (never more than 200 times).

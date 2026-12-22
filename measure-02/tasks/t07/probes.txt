@@ -1,0 +1,4 @@
+main => value 62
+int|(normalize 50 2 10 4) => value 100
+int|(normalize 5 5 5 5) => value 0
+int|(range3 3 9 -1) => value 10

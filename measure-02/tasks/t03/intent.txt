@@ -1,0 +1,1 @@
+tri(n) is 1 + 2 + ... + n. count_tri_below(limit) counts the k from 1 to limit whose tri(k) is smaller than limit.

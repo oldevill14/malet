@@ -1,0 +1,1 @@
+clamp(x, lo, hi) keeps x inside lo..hi. score(hits, misses, bonus) is 10 per hit minus 3 per miss, plus 25 when bonus is true, kept inside 0..1000.

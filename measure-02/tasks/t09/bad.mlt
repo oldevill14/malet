@@ -1,0 +1,12 @@
+(fn sum_range ((lo int) (hi int)) int
+  (requires (<= lo hi))
+  (ensures (= result (/ (* (+ lo hi) (+ (- hi lo) 1)) 2)))
+  (loop i lo hi ((acc 0)) (next (+ acc i))))
+(fn sum_odd_squares ((n int)) int
+  (requires (>= n 1))
+  (requires (<= n 1000))
+  (ensures (= result (/ (* n (- (* 4 (* n n)) 1)) 3)))
+  (loop k 1 n ((acc 0))
+    (let odd (+ (* 2 k) 1)
+      (next (+ acc (* odd odd))))))
+(fn main () int (ensures true) (+ (sum_range 3 9) (sum_odd_squares 5)))

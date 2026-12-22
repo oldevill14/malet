@@ -1,0 +1,15 @@
+(fn mul_mod ((a int) (b int) (m int)) int
+  (requires (> m 0))
+  (requires (<= m 1000000))
+  (requires (and (>= a 0) (< a m)))
+  (requires (and (>= b 0) (< b m)))
+  (ensures (and (>= result 0) (< result m)))
+  (% (* a b) m))
+(fn pow_mod ((base int) (e int) (m int)) int
+  (requires (> m 1))
+  (requires (<= m 1000000))
+  (requires (>= e 0))
+  (requires (>= base 0))
+  (ensures (and (>= result 0) (< result m)))
+  (% (loop i 1 e ((acc 1)) (next (* acc base))) m))
+(fn main () int (ensures true) (pow_mod 7 200 999983))

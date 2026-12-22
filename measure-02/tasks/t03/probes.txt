@@ -1,0 +1,4 @@
+main => value 7
+int|(count_tri_below 1) => value 0
+int|(count_tri_below 11) => value 4
+int|(tri 10) => value 55

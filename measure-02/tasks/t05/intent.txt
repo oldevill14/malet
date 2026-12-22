@@ -1,0 +1,1 @@
+is_leap(y) tells whether year y is a leap year. days_in_month(y, m) is the number of days of month m in year y. day_of_year(y, m, d) is the position of that date in its year (1 January is 1).

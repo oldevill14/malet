@@ -1,0 +1,12 @@
+(fn collatz_next ((n int)) int
+  (requires (>= n 1))
+  (ensures (>= result 1))
+  (if (= (% n 2) 0) (/ n 2) (+ (* 3 n) 1)))
+(fn collatz_steps ((start int)) int
+  (requires (>= start 1))
+  (requires (<= start 1000))
+  (ensures (>= result 0))
+  (loop i 1 200 ((steps 0) (cur start))
+    (let nx (collatz_next cur)
+      (next (if (= cur 1) steps (+ steps 1)) (if (= cur 1) 1 nx)))))
+(fn main () int (ensures true) (collatz_steps 27))

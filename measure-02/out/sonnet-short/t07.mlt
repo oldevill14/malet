@@ -1,0 +1,19 @@
+(fn max2 ((a int) (b int)) int
+  (ensures (and (>= result a) (>= result b)))
+  (if (> a b) a b))
+(fn min2 ((a int) (b int)) int
+  (ensures (and (<= result a) (<= result b)))
+  (if (< a b) a b))
+(fn clamp ((x int) (lo int) (hi int)) int
+  (requires (<= lo hi))
+  (ensures (and (>= result lo) (<= result hi)))
+  (max2 lo (min2 x hi)))
+(fn range3 ((a int) (b int) (c int)) int
+  (ensures (>= result 0))
+  (- (max2 a (max2 b c)) (min2 a (min2 b c))))
+(fn normalize ((x int) (a int) (b int) (c int)) int
+  (ensures (and (>= result 0) (<= result 100)))
+  (let lo (min2 a (min2 b c))
+    (let r (range3 a b c)
+      (if (= r 0) 0 (clamp (/ (* (- x lo) 100) r) 0 100)))))
+(fn main () int (ensures true) (normalize 7 2 10 4))

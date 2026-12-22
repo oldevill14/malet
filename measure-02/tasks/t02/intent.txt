@@ -1,0 +1,1 @@
+total adds three numbers. mean3 is their whole-number average. spread(a, b, c) is the average of the squared distances from mean3 (whole-number division by 3).

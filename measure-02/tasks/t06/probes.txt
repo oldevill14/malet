@@ -1,0 +1,4 @@
+main => value 4
+int|(isqrt 99) => value 9
+int|(count_squares 0 1) => value 2
+bool|(is_square 144) => value true

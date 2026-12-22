@@ -1,0 +1,16 @@
+(fn isqrt ((n int)) int
+  (requires (>= n 0))
+  (requires (<= n 1000000))
+  (ensures (<= (* result result) n))
+  (loop i 1 1000 ((r 0)) (next (if (<= (* i i) n) i r))))
+(fn is_square ((n int)) bool
+  (requires (>= n 0))
+  (requires (<= n 1000000))
+  (ensures true)
+  (let r (isqrt n) (= (* r r) n)))
+(fn count_squares ((lo int) (hi int)) int
+  (requires (>= lo 0))
+  (requires (<= hi 1000000))
+  (ensures (>= result 0))
+  (loop k lo hi ((c 0)) (next (if (is_square k) (+ c 1) c))))
+(fn main () int (ensures true) (count_squares 10 50))

@@ -1,0 +1,4 @@
+main => value 525
+int|(digits 0) => value 1
+int|(avg_digit_x100 5) => value 500
+int|(digits 1000) => value 4

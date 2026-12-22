@@ -1,0 +1,1 @@
+fib(n) is the n-th Fibonacci number (fib(0) = 0, fib(1) = 1). fib_sum_even(n) adds the even ones among fib(1) .. fib(n).

@@ -1,0 +1,4 @@
+main => value 4
+int|(class_grade 15 30 0) => value 2
+int|(class_grade 30 30 30) => value 1
+int|(pct 1 3) => value 33
