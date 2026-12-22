@@ -1,0 +1,10 @@
+fn collatz_steps(n: int) -> int
+  requires n >= 1
+  requires n <= 1000
+  ensures result >= 0 and result <= 178
+  loop i from 1 to 178 with steps = 0, x = n
+    let nx = if x % 2 == 0 then x / 2 else 3 * x + 1
+    next (if x == 1 then steps else steps + 1), (if x == 1 then x else nx)
+  end
+  return steps
+end

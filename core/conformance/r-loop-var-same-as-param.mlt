@@ -1,0 +1,2 @@
+(fn f ((i int)) int (ensures true) (loop i 1 2 ((a 0)) (next a)))
+(fn main () int (ensures true) 1)

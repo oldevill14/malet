@@ -1,0 +1,2 @@
+(fn sub ((a int) (b int)) int (ensures true) (- a b))
+(fn main () int (ensures true) (sub 10 3))

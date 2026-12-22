@@ -1,0 +1,12 @@
+(fn sum_divisors ((n int)) int
+  (requires (>= n 1))
+  (requires (<= n 10000))
+  (ensures (>= result 0))
+  (loop d 1 (- n 1) ((s 0))
+    (next (if (= (% n d) 0) (+ s d) s))))
+
+(fn is_perfect ((n int)) bool
+  (requires (>= n 1))
+  (requires (<= n 10000))
+  (ensures (or (not result) (>= n 6)))
+  (= (sum_divisors n) n))

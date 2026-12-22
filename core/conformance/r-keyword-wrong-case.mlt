@@ -1,0 +1,1 @@
+(Fn main () int (ensures true) 1)

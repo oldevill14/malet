@@ -1,0 +1,2 @@
+(fn pick ((c bool) (a int) (b int)) int (ensures true) (if c a b))
+(fn main () int (ensures true) (pick true 1 2))

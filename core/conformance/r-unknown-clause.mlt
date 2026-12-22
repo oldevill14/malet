@@ -1,0 +1,1 @@
+(fn main () int (assume true) (ensures true) 1)

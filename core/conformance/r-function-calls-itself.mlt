@@ -1,0 +1,2 @@
+(fn f ((x int)) int (ensures true) (f x))
+(fn main () int (ensures true) 1)

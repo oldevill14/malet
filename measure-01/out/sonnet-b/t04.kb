@@ -1,0 +1,10 @@
+fn fib(n: int) -> int
+  requires n >= 0
+  requires n <= 90
+  ensures result >= 0
+  ensures n >= 2 or result == n
+  loop i from 1 to n with a = 0, b = 1
+    next b, a + b
+  end
+  return a
+end

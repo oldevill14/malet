@@ -1,0 +1,6 @@
+(fn sum_even ((n int)) int
+  (requires (>= n 0))
+  (requires (<= n 1000000))
+  (ensures (= result (* (/ n 2) (+ (/ n 2) 1))))
+  (loop i 1 n ((acc 0))
+    (next (if (= (% i 2) 0) (+ acc i) acc))))

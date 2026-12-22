@@ -1,0 +1,2 @@
+(fn main () int (ensures true) 1)
+(fn other () int (ensures true) 2)

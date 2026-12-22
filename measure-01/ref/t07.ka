@@ -1,0 +1,4 @@
+(fn pow_mod ((b int) (e int) (m int)) int
+  (requires (>= m 2)) (requires (<= m 1000000000)) (requires (>= b 0)) (requires (< b m)) (requires (>= e 0)) (requires (<= e 1000))
+  (ensures (and (>= result 0) (< result m)))
+  (loop i 1 e ((acc 1)) (next (% (* acc b) m))))

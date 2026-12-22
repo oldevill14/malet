@@ -1,0 +1,10 @@
+fn sum_even(n: int) -> int
+  requires n >= 0
+  requires n <= 1000000
+  ensures result >= 0
+  ensures result == (n / 2) * (n / 2 + 1)
+  loop i from 1 to n with acc = 0
+    next (if i % 2 == 0 then acc + i else acc)
+  end
+  return acc
+end

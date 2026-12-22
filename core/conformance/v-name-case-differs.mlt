@@ -1,0 +1,1 @@
+(fn main () int (ensures true) (let x 1 (let X 2 (+ x X))))

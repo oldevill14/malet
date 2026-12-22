@@ -1,0 +1,1066 @@
+# seed04 — first reader of form A (../docs/03-core-spec.md). Reads a program as text on
+# standard input and writes a new program file "out". Stage 4 understands
+#   one or more (fn NAME ((P TYPE)...) TYPE (requires E)... (ensures E)... EXPR); the program starts at main ();
+#   TYPE = int or bool; EXPR = whole number, true, false, a name, (OP E E) with + - * / % < <= > >= = !=, (and E E), (or E E), (not E), (if E E E),
+#   (let NAME E E), (F E...) calling an earlier function; "result" inside ensures. Names and types are checked.
+#   Not yet: loop.
+# The output program prints "value N" or "value true/false" (exit 0), or "stop" (exit 1) when a result leaves
+# the 64-bit range, divides by zero, or a requires/ensures is false. Anything the seed cannot read: it prints "reject", exits 2, writes no file.
+# macOS, ARM64. Every byte was written by hand as numbers. "#" starts a comment.
+# shortcut: input under 1024 characters and output code up to 0xd00 bytes, else exit 3
+# with no file; system-call errors are ignored; output name is fixed ("out");
+# upgrade as the seed grows through the cases in ../core/conformance.
+
+# ---- file header: 9 commands, 440 bytes of commands ----
+00000000: cf fa ed fe 0c 00 00 01 00 00 00 00 02 00 00 00
+00000010: 09 00 00 00 b8 01 00 00 85 00 20 00 00 00 00 00
+
+# ---- segment __PAGEZERO ----
+00000020: 19 00 00 00 48 00 00 00 5f 5f 50 41 47 45 5a 45
+00000030: 52 4f 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00000040: 00 00 00 00 01 00 00 00 00 00 00 00 00 00 00 00
+00000050: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00000060: 00 00 00 00 00 00 00 00
+
+# ---- segment __TEXT (file 0..0x4000, read + execute): code and constants ----
+00000068: 19 00 00 00 48 00 00 00 5f 5f 54 45 58 54 00 00
+00000078: 00 00 00 00 00 00 00 00 00 00 00 00 01 00 00 00
+00000088: 00 40 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00000098: 00 40 00 00 00 00 00 00 05 00 00 00 05 00 00 00
+000000a8: 00 00 00 00 00 00 00 00
+
+# ---- segment __DATA (0x8000 bytes of zeroed working memory, read + write, nothing in the file) ----
+000000b0: 19 00 00 00 48 00 00 00 5f 5f 44 41 54 41 00 00
+000000c0: 00 00 00 00 00 00 00 00 00 40 00 00 01 00 00 00
+000000d0: 00 80 00 00 00 00 00 00 00 40 00 00 00 00 00 00
+000000e0: 00 00 00 00 00 00 00 00 03 00 00 00 03 00 00 00
+000000f0: 00 00 00 00 00 00 00 00
+
+# ---- segment __LINKEDIT (file 0x4000..0x4100; holds the signature) ----
+000000f8: 19 00 00 00 48 00 00 00 5f 5f 4c 49 4e 4b 45 44
+00000108: 49 54 00 00 00 00 00 00 00 c0 00 00 01 00 00 00
+00000118: 00 40 00 00 00 00 00 00 00 40 00 00 00 00 00 00
+00000128: 00 01 00 00 00 00 00 00 01 00 00 00 01 00 00 00
+00000138: 00 00 00 00 00 00 00 00
+
+# ---- system loader, macOS 11.0+, entry at 0x200, system library, signature location ----
+00000140: 0e 00 00 00 20 00 00 00 0c 00 00 00 2f 75 73 72
+00000150: 2f 6c 69 62 2f 64 79 6c 64 00 00 00 00 00 00 00
+00000160: 32 00 00 00 18 00 00 00 01 00 00 00 00 00 0b 00
+00000170: 00 00 0b 00 00 00 00 00
+00000178: 28 00 00 80 18 00 00 00 00 02 00 00 00 00 00 00
+00000188: 00 00 00 00 00 00 00 00
+00000190: 0c 00 00 00 38 00 00 00 18 00 00 00 02 00 00 00
+000001a0: 00 00 01 00 00 00 01 00 2f 75 73 72 2f 6c 69 62
+000001b0: 2f 6c 69 62 53 79 73 74 65 6d 2e 42 2e 64 79 6c
+000001c0: 69 62 00 00 00 00 00 00
+000001c8: 1d 00 00 00 10 00 00 00 00 40 00 00 00 01 00 00
+
+# ================= the program (ARM64 instructions, 4 bytes each) =================
+# D = working memory. D+0: page 0 of the output. D+0x1000: padding block for the hash.
+# D+0x2000: signature. D+0x3000: 0x3000 zero bytes. D+0x6000: input text.
+00000200: 14 f0 01 10   # adr  x20, D
+# read(0, D+0x6000, 1024)
+00000204: 00 00 80 d2   # mov  x0, #0
+00000208: 81 1a 40 91   # add  x1, x20, #0x6000
+0000020c: 02 80 80 d2   # mov  x2, #0x400
+00000210: 70 00 80 d2   # mov  x16, #3 (read)
+00000214: 01 10 00 d4   # svc  #0x80
+# (seed02's number reader was here)
+00000218: 7a 03 00 14   # b    0x1000 (read the program and write the output program)
+0000021c: 1f 20 03 d5   # nop (unused)
+00000220: 1f 20 03 d5   # nop (unused)
+00000224: 1f 20 03 d5   # nop (unused)
+00000228: 1f 20 03 d5   # nop (unused)
+0000022c: 1f 20 03 d5   # nop (unused)
+00000230: 1f 20 03 d5   # nop (unused)
+00000234: 1f 20 03 d5   # nop (unused)
+# copy the output's file header (0x190 bytes at 0x600) to D
+00000238: 46 1e 00 10   # adr  x6, 0x600
+0000023c: e7 03 14 aa   # mov  x7, x20
+00000240: 48 06 80 d2   # mov  x8, #50
+00000244: c9 84 40 f8   # ldr  x9, [x6], #8
+00000248: e9 84 00 f8   # str  x9, [x7], #8
+0000024c: 08 05 00 f1   # subs x8, x8, #1
+00000250: a1 ff ff 54   # b.ne 0x244
+# (seed02 wrote the output's two instructions here)
+00000254: 1f 20 03 d5   # nop (unused)
+00000258: 1f 20 03 d5   # nop (unused)
+0000025c: 1f 20 03 d5   # nop (unused)
+00000260: 1f 20 03 d5   # nop (unused)
+00000264: 1f 20 03 d5   # nop (unused)
+00000268: 1f 20 03 d5   # nop (unused)
+# padding block that SHA-256 needs after a 4096-byte message
+0000026c: 8a 06 40 91   # add  x10, x20, #0x1000
+00000270: 09 10 80 52   # mov  w9, #0x80
+00000274: 49 01 00 39   # strb w9, [x10]
+00000278: 49 f9 00 39   # strb w9, [x10, #62]
+# copy the signature template (0x100 bytes at 0x800) to D+0x2000
+0000027c: 26 2c 00 10   # adr  x6, 0x800
+00000280: 87 0a 40 91   # add  x7, x20, #0x2000
+00000284: 08 04 80 d2   # mov  x8, #32
+00000288: c9 84 40 f8   # ldr  x9, [x6], #8
+0000028c: e9 84 00 f8   # str  x9, [x7], #8
+00000290: 08 05 00 f1   # subs x8, x8, #1
+00000294: a1 ff ff 54   # b.ne 0x288
+# SHA-256 of page 0: 65 blocks of 64 bytes starting at D
+00000298: 46 13 00 10   # adr  x6, 0x500 (starting values)
+0000029c: c0 a8 40 4c   # ld1  {v0.4s, v1.4s}, [x6]
+000002a0: eb 03 14 aa   # mov  x11, x20
+000002a4: 2c 08 80 d2   # mov  x12, #65
+000002a8: cd 0a 00 10   # adr  x13, 0x400 (round constants)
+000002ac: 64 21 df 4c   # ld1  {v4.16b-v7.16b}, [x11], #64
+000002b0: 84 08 20 6e   # rev32 v4.16b, v4.16b
+000002b4: a5 08 20 6e   # rev32 v5.16b, v5.16b
+000002b8: c6 08 20 6e   # rev32 v6.16b, v6.16b
+000002bc: e7 08 20 6e   # rev32 v7.16b, v7.16b
+000002c0: 10 1c a0 4e   # mov  v16.16b, v0.16b
+000002c4: 31 1c a1 4e   # mov  v17.16b, v1.16b
+000002c8: 0e 02 80 d2   # mov  x14, #16
+000002cc: b2 79 df 4c   # ld1  {v18.4s}, [x13], #16
+000002d0: 52 86 a4 4e   # add  v18.4s, v18.4s, v4.4s
+000002d4: 02 1c a0 4e   # mov  v2.16b, v0.16b
+000002d8: 20 40 12 5e   # sha256h  q0, q1, v18.4s
+000002dc: 41 50 12 5e   # sha256h2 q1, q2, v18.4s
+000002e0: a4 28 28 5e   # sha256su0 v4.4s, v5.4s
+000002e4: c4 60 07 5e   # sha256su1 v4.4s, v6.4s, v7.4s
+000002e8: 93 1c a4 4e   # mov  v19.16b, v4.16b
+000002ec: a4 1c a5 4e   # mov  v4.16b, v5.16b
+000002f0: c5 1c a6 4e   # mov  v5.16b, v6.16b
+000002f4: e6 1c a7 4e   # mov  v6.16b, v7.16b
+000002f8: 67 1e b3 4e   # mov  v7.16b, v19.16b
+000002fc: ce 05 00 f1   # subs x14, x14, #1
+00000300: 61 fe ff 54   # b.ne 0x2cc
+00000304: 00 84 b0 4e   # add  v0.4s, v0.4s, v16.4s
+00000308: 21 84 b1 4e   # add  v1.4s, v1.4s, v17.4s
+0000030c: 8c 05 00 f1   # subs x12, x12, #1
+00000310: c1 fc ff 54   # b.ne 0x2a8
+# store the 32-byte result in the signature at D+0x2073
+00000314: 00 08 20 6e   # rev32 v0.16b, v0.16b
+00000318: 21 08 20 6e   # rev32 v1.16b, v1.16b
+0000031c: 87 0a 40 91   # add  x7, x20, #0x2000
+00000320: e7 cc 01 91   # add  x7, x7, #0x73
+00000324: e0 a0 00 4c   # st1  {v0.16b, v1.16b}, [x7]
+# open("out", write + create + truncate, mode 0755)
+00000328: c0 0f 00 10   # adr  x0, 0x520
+0000032c: 21 c0 80 d2   # mov  x1, #0x601
+00000330: a2 3d 80 d2   # mov  x2, #0x1ed
+00000334: b0 00 80 d2   # mov  x16, #5 (open)
+00000338: 01 10 00 d4   # svc  #0x80
+0000033c: f3 03 00 aa   # mov  x19, x0
+# write page 0, then 0x3000 zero bytes, then the signature
+00000340: e1 03 14 aa   # mov  x1, x20
+00000344: 02 00 82 d2   # mov  x2, #0x1000
+00000348: 90 00 80 d2   # mov  x16, #4 (write)
+0000034c: 01 10 00 d4   # svc  #0x80
+00000350: e0 03 13 aa   # mov  x0, x19
+00000354: 81 0e 40 91   # add  x1, x20, #0x3000
+00000358: 02 00 86 d2   # mov  x2, #0x3000
+0000035c: 90 00 80 d2   # mov  x16, #4 (write)
+00000360: 01 10 00 d4   # svc  #0x80
+00000364: e0 03 13 aa   # mov  x0, x19
+00000368: 81 0a 40 91   # add  x1, x20, #0x2000
+0000036c: 02 20 80 d2   # mov  x2, #0x100
+00000370: 90 00 80 d2   # mov  x16, #4 (write)
+00000374: 01 10 00 d4   # svc  #0x80
+# close the file and exit with 0
+00000378: e0 03 13 aa   # mov  x0, x19
+0000037c: d0 00 80 d2   # mov  x16, #6 (close)
+00000380: 01 10 00 d4   # svc  #0x80
+00000384: 00 00 80 d2   # mov  x0, #0
+00000388: 30 00 80 d2   # mov  x16, #1 (exit)
+0000038c: 01 10 00 d4   # svc  #0x80
+
+# ================= constants =================
+# SHA-256 round constants (64 numbers)
+00000400: 98 2f 8a 42 91 44 37 71 cf fb c0 b5 a5 db b5 e9
+00000410: 5b c2 56 39 f1 11 f1 59 a4 82 3f 92 d5 5e 1c ab
+00000420: 98 aa 07 d8 01 5b 83 12 be 85 31 24 c3 7d 0c 55
+00000430: 74 5d be 72 fe b1 de 80 a7 06 dc 9b 74 f1 9b c1
+00000440: c1 69 9b e4 86 47 be ef c6 9d c1 0f cc a1 0c 24
+00000450: 6f 2c e9 2d aa 84 74 4a dc a9 b0 5c da 88 f9 76
+00000460: 52 51 3e 98 6d c6 31 a8 c8 27 03 b0 c7 7f 59 bf
+00000470: f3 0b e0 c6 47 91 a7 d5 51 63 ca 06 67 29 29 14
+00000480: 85 0a b7 27 38 21 1b 2e fc 6d 2c 4d 13 0d 38 53
+00000490: 54 73 0a 65 bb 0a 6a 76 2e c9 c2 81 85 2c 72 92
+000004a0: a1 e8 bf a2 4b 66 1a a8 70 8b 4b c2 a3 51 6c c7
+000004b0: 19 e8 92 d1 24 06 99 d6 85 35 0e f4 70 a0 6a 10
+000004c0: 16 c1 a4 19 08 6c 37 1e 4c 77 48 27 b5 bc b0 34
+000004d0: b3 0c 1c 39 4a aa d8 4e 4f ca 9c 5b f3 6f 2e 68
+000004e0: ee 82 8f 74 6f 63 a5 78 14 78 c8 84 08 02 c7 8c
+000004f0: fa ff be 90 eb 6c 50 a4 f7 a3 f9 be f2 78 71 c6
+# SHA-256 starting values (8 numbers)
+00000500: 67 e6 09 6a 85 ae 67 bb 72 f3 6e 3c 3a f5 4f a5
+00000510: 7f 52 0e 51 8c 68 05 9b ab d9 83 1f 19 cd e0 5b
+# output file name "out"
+00000520: 6f 75 74 00
+
+
+# ---- template: file header of the output program (same bytes as seed01, 0x190 long) ----
+00000600: cf fa ed fe 0c 00 00 01 00 00 00 00 02 00 00 00
+00000610: 08 00 00 00 70 01 00 00 85 00 20 00 00 00 00 00
+00000620: 19 00 00 00 48 00 00 00 5f 5f 50 41 47 45 5a 45
+00000630: 52 4f 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00000640: 00 00 00 00 01 00 00 00 00 00 00 00 00 00 00 00
+00000650: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00000660: 00 00 00 00 00 00 00 00
+00000668: 19 00 00 00 48 00 00 00 5f 5f 54 45 58 54 00 00
+00000678: 00 00 00 00 00 00 00 00 00 00 00 00 01 00 00 00
+00000688: 00 40 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00000698: 00 40 00 00 00 00 00 00 05 00 00 00 05 00 00 00
+000006a8: 00 00 00 00 00 00 00 00
+000006b0: 19 00 00 00 48 00 00 00 5f 5f 4c 49 4e 4b 45 44
+000006c0: 49 54 00 00 00 00 00 00 00 40 00 00 01 00 00 00
+000006d0: 00 40 00 00 00 00 00 00 00 40 00 00 00 00 00 00
+000006e0: 00 01 00 00 00 00 00 00 01 00 00 00 01 00 00 00
+000006f0: 00 00 00 00 00 00 00 00
+000006f8: 0e 00 00 00 20 00 00 00 0c 00 00 00 2f 75 73 72
+00000708: 2f 6c 69 62 2f 64 79 6c 64 00 00 00 00 00 00 00
+00000718: 32 00 00 00 18 00 00 00 01 00 00 00 00 00 0b 00
+00000728: 00 00 0b 00 00 00 00 00
+00000730: 28 00 00 80 18 00 00 00 00 02 00 00 00 00 00 00
+00000740: 00 00 00 00 00 00 00 00
+00000748: 0c 00 00 00 38 00 00 00 18 00 00 00 02 00 00 00
+00000758: 00 00 01 00 00 00 01 00 2f 75 73 72 2f 6c 69 62
+00000768: 2f 6c 69 62 53 79 73 74 65 6d 2e 42 2e 64 79 6c
+00000778: 69 62 00 00 00 00 00 00
+00000780: 1d 00 00 00 10 00 00 00 00 40 00 00 00 01 00 00
+
+# ---- template: signature of the output program (0x100 long; page 0 hash left blank) ----
+00000800: fa de 0c c0 00 00 00 f3 00 00 00 01 00 00 00 00
+00000810: 00 00 00 14
+00000814: fa de 0c 02 00 00 00 df 00 02 04 00 00 02 00 02
+00000824: 00 00 00 5f 00 00 00 58 00 00 00 00 00 00 00 04
+00000834: 00 00 40 00 20 02 00 0c 00 00 00 00 00 00 00 00
+00000844: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00000854: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 40 00
+00000864: 00 00 00 00 00 00 00 01
+0000086c: 73 65 65 64 30 31 00
+00000893: ad 7f ac b2 58 6f c6 e9 66 c0 04 d7 d1 d1 6b 02
+000008a3: 4f 58 05 ff 7c b4 7c 7a 85 da bd 8b 48 89 2c a7
+000008b3: ad 7f ac b2 58 6f c6 e9 66 c0 04 d7 d1 d1 6b 02
+000008c3: 4f 58 05 ff 7c b4 7c 7a 85 da bd 8b 48 89 2c a7
+000008d3: ad 7f ac b2 58 6f c6 e9 66 c0 04 d7 d1 d1 6b 02
+000008e3: 4f 58 05 ff 7c b4 7c 7a 85 da bd 8b 48 89 2c a7
+
+
+
+# ================= translator (page 1): form A text -> instructions at D+0x300 =================
+# Registers of the seed while translating:
+#   x1 place in the input            x7 place for the next output instruction     x2 = 10
+#   x19 next free value slot (0 = result, then parameters, then lets)
+#   x24..x25 visible names, at D+0x2100, 32 bytes a row: name place, length, type, slot
+#   x29 row of the function being read, at D+0x1100, 48 bytes a row:
+#       name place, length, result type, parameter count, code place in D, parameter types (bit i)
+#       rows below x29 are the earlier functions
+#   w27 result type of the function   w12 type of the expression just read (0 int, 1 bool)
+#   x23 ensures seen   x21 place of the jump over the ensures code   x26 start of that code
+#   w28 = 1 while reading an ensures   x22 saved input place
+# Output program: 0x300 "bl main", 0x304 print; then one block per function:
+#   keep x29/x30, room for 128 values at [x29 + 8*slot], copy parameters from the caller's stack,
+#   requires checks, "b body", ensures checks, load result, return, body:, body, keep result, "b ensures".
+#   Expression values are in x0 (bool 0/1). x21 "print number", x22 "stop", x23 "print true/false".
+# shortcut: 112 name rows, 80 function rows and 128 value slots have no bounds check; the
+# 1023-character input limit keeps all three lower. Add checks when that limit is raised.
+00001000: 81 1a 40 91   # add  x1, x20, #0x6000 (input text)
+00001004: 3a 00 00 8b   # add  x26, x1, x0 (end of input)
+00001008: 1f 00 10 f1   # cmp  x0, #0x400
+0000100c: a2 17 00 54   # b.hs 0x1300 (too big)
+# every character must be 32..126, tab, line feed or carriage return
+00001010: e5 03 01 aa   # mov  x5, x1
+00001014: bf 00 1a eb   # cmp  x5, x26
+00001018: 82 01 00 54   # b.hs 0x1048
+0000101c: a4 14 40 38   # ldrb w4, [x5], #1
+00001020: 86 80 00 51   # sub  w6, w4, #32
+00001024: df 78 01 71   # cmp  w6, #94
+00001028: 69 ff ff 54   # b.ls 0x1014
+0000102c: 9f 24 00 71   # cmp  w4, #9
+00001030: 20 ff ff 54   # b.eq 0x1014
+00001034: 9f 28 00 71   # cmp  w4, #10
+00001038: e0 fe ff 54   # b.eq 0x1014
+0000103c: 9f 34 00 71   # cmp  w4, #13
+00001040: a0 fe ff 54   # b.eq 0x1014
+00001044: a7 00 00 14   # b    0x12e0 (reject)
+# copy the run-time part (63 words at 0x1c08) to D+0x200; function code starts at D+0x308
+00001048: 05 5e 00 10   # adr  x5, 0x1c08
+0000104c: 87 02 08 91   # add  x7, x20, #0x200
+00001050: e6 07 80 52   # mov  w6, #63
+00001054: dc 00 00 94   # bl   0x13c4 (copy words)
+00001058: 87 22 0c 91   # add  x7, x20, #0x308
+0000105c: 42 01 80 d2   # mov  x2, #10
+00001060: 98 0a 40 91   # add  x24, x20, #0x2000
+00001064: 18 03 04 91   # add  x24, x24, #0x100
+00001068: 9d 06 40 91   # add  x29, x20, #0x1000
+0000106c: bd 03 04 91   # add  x29, x29, #0x100
+# ---- next function, or the end of the input ----
+00001070: a7 00 00 94   # bl   0x130c (skip spaces)
+00001074: 64 10 00 34   # cbz  w4, 0x1280 (end: finish)
+00001078: 05 05 80 52   # mov  w5, #'('
+0000107c: be 00 00 94   # bl   0x1374 (expect character)
+00001080: 85 45 00 10   # adr  x5, 0x1930 "fn"
+00001084: c3 00 00 94   # bl   0x1390 (expect word)
+00001088: d4 00 00 94   # bl   0x13d8 (read the name)
+0000108c: f9 03 18 aa   # mov  x25, x24 (no names visible)
+00001090: eb 03 1d aa   # mov  x11, x29 (compare with the earlier functions)
+00001094: ef 00 00 94   # bl   0x1450 (is it a free, well-formed name?)
+00001098: b1 3f 00 a9   # stp  x17, x15, [x29] (row: name place, length)
+0000109c: e9 00 14 cb   # sub  x9, x7, x20
+000010a0: bf 7f 01 a9   # stp  xzr, xzr, [x29, #16] (result type, parameter count)
+000010a4: a9 7f 02 a9   # stp  x9, xzr, [x29, #32] (code place, parameter types)
+000010a8: 33 00 80 d2   # mov  x19, #1
+000010ac: 17 00 80 d2   # mov  x23, #0
+000010b0: 1c 00 80 52   # mov  w28, #0
+000010b4: 45 47 00 10   # adr  x5, 0x199c (start of a function, 4 words)
+000010b8: 86 00 80 52   # mov  w6, #4
+000010bc: c2 00 00 94   # bl   0x13c4
+000010c0: 05 05 80 52   # mov  w5, #'('
+000010c4: ac 00 00 94   # bl   0x1374
+# parameters: (NAME TYPE) ... )
+000010c8: 91 00 00 94   # bl   0x130c
+000010cc: 9f a4 00 71   # cmp  w4, #')'
+000010d0: 00 03 00 54   # b.eq 0x1130
+000010d4: 05 05 80 52   # mov  w5, #'('
+000010d8: a7 00 00 94   # bl   0x1374
+000010dc: bf 00 00 94   # bl   0x13d8 (read the name)
+000010e0: ab c3 00 91   # add  x11, x29, #48 (compare with earlier functions and this one)
+000010e4: db 00 00 94   # bl   0x1450
+000010e8: 31 3f 00 a9   # stp  x17, x15, [x25]
+000010ec: bb 00 00 94   # bl   0x13d8 (read the type word)
+000010f0: ce 00 00 94   # bl   0x1428 (word -> type in w12)
+000010f4: 2c 4f 01 a9   # stp  x12, x19, [x25, #16]
+000010f8: 39 83 00 91   # add  x25, x25, #32
+000010fc: a9 0f 40 f9   # ldr  x9, [x29, #24] (parameter count so far)
+00001100: 3f 01 01 f1   # cmp  x9, #64
+00001104: e2 0f 00 54   # b.hs 0x1300 (too big: more than 64 parameters)
+00001108: aa 17 40 f9   # ldr  x10, [x29, #40]
+0000110c: 83 21 c9 9a   # lsl  x3, x12, x9
+00001110: 4a 01 03 aa   # orr  x10, x10, x3
+00001114: aa 17 00 f9   # str  x10, [x29, #40]
+00001118: 29 05 00 91   # add  x9, x9, #1
+0000111c: a9 0f 00 f9   # str  x9, [x29, #24]
+00001120: 73 06 00 91   # add  x19, x19, #1
+00001124: 25 05 80 52   # mov  w5, #')'
+00001128: 93 00 00 94   # bl   0x1374
+0000112c: e7 ff ff 17   # b    0x10c8
+# after the parameters: code that copies parameter i (of n) from the caller's stack to slot i+1
+00001130: 21 04 00 91   # add  x1, x1, #1
+00001134: a9 0f 40 f9   # ldr  x9, [x29, #24] (n)
+00001138: 03 00 80 d2   # mov  x3, #0 (i)
+0000113c: 7f 00 09 eb   # cmp  x3, x9
+00001140: 82 01 00 54   # b.hs 0x1170
+00001144: 24 01 03 cb   # sub  x4, x9, x3
+00001148: 0a 28 bf 52   # mov  w10, #0xf9400000
+0000114c: 4a 25 80 72   # movk w10, #0x012a ("ldr x10, [x9]")
+00001150: 4a 2d 04 2a   # orr  w10, w10, w4, lsl #11 (offset 16 * (n - i))
+00001154: ea 44 00 b8   # str  w10, [x7], #4
+00001158: 63 04 00 91   # add  x3, x3, #1
+0000115c: 0a 20 bf 52   # mov  w10, #0xf9000000
+00001160: 4a 75 80 72   # movk w10, #0x03aa ("str x10, [x29]")
+00001164: 4a 29 03 2a   # orr  w10, w10, w3, lsl #10 (slot i + 1)
+00001168: ea 44 00 b8   # str  w10, [x7], #4
+0000116c: f4 ff ff 17   # b    0x113c
+# result type
+00001170: 9a 00 00 94   # bl   0x13d8
+00001174: ad 00 00 94   # bl   0x1428
+00001178: fb 03 0c 2a   # mov  w27, w12
+0000117c: ac 0b 00 f9   # str  x12, [x29, #16]
+# next part of the function: (requires E), (ensures E), or the body
+00001180: 63 00 00 94   # bl   0x130c
+00001184: 9f a0 00 71   # cmp  w4, #'('
+00001188: e1 04 00 54   # b.ne 0x1224 (body)
+0000118c: f6 03 01 aa   # mov  x22, x1
+00001190: 21 04 00 91   # add  x1, x1, #1
+00001194: 91 00 00 94   # bl   0x13d8 (read a word)
+00001198: 45 3e 00 10   # adr  x5, 0x1960
+0000119c: aa 00 40 f9   # ldr  x10, [x5] ("requires")
+000011a0: 3f 01 0a eb   # cmp  x9, x10
+000011a4: c0 00 00 54   # b.eq 0x11bc
+000011a8: aa 04 40 f9   # ldr  x10, [x5, #8] ("ensures")
+000011ac: 3f 01 0a eb   # cmp  x9, x10
+000011b0: a0 01 00 54   # b.eq 0x11e4
+000011b4: e1 03 16 aa   # mov  x1, x22 (neither: go back, it is the body)
+000011b8: 1b 00 00 14   # b    0x1224
+# (requires E): must come before every ensures; E must be bool; stop when false
+000011bc: 37 09 00 b5   # cbnz x23, 0x12e0
+000011c0: dc 00 00 94   # bl   0x1530 (expression)
+000011c4: 9f 05 00 71   # cmp  w12, #1
+000011c8: c1 08 00 54   # b.ne 0x12e0
+000011cc: 45 3e 00 10   # adr  x5, 0x1994 ("cbnz x0, +8", "br x22")
+000011d0: 46 00 80 52   # mov  w6, #2
+000011d4: 7c 00 00 94   # bl   0x13c4
+000011d8: 25 05 80 52   # mov  w5, #')'
+000011dc: 66 00 00 94   # bl   0x1374
+000011e0: e8 ff ff 17   # b    0x1180
+# (ensures E): before the first one leave room for "b body" and note where the checks start
+000011e4: 97 00 00 b5   # cbnz x23, 0x11f4
+000011e8: f5 03 07 aa   # mov  x21, x7
+000011ec: e7 10 00 91   # add  x7, x7, #4
+000011f0: fa 03 07 aa   # mov  x26, x7
+000011f4: f7 06 00 91   # add  x23, x23, #1
+000011f8: 3c 00 80 52   # mov  w28, #1
+000011fc: cd 00 00 94   # bl   0x1530 (expression; "result" is known here)
+00001200: 1c 00 80 52   # mov  w28, #0
+00001204: 9f 05 00 71   # cmp  w12, #1
+00001208: c1 06 00 54   # b.ne 0x12e0
+0000120c: 45 3c 00 10   # adr  x5, 0x1994
+00001210: 46 00 80 52   # mov  w6, #2
+00001214: 6c 00 00 94   # bl   0x13c4
+00001218: 25 05 80 52   # mov  w5, #')'
+0000121c: 56 00 00 94   # bl   0x1374
+00001220: d8 ff ff 17   # b    0x1180
+# body: needs at least one ensures. First finish the ensures code: load result and return.
+00001224: f7 05 00 b4   # cbz  x23, 0x12e0
+00001228: 25 3c 00 10   # adr  x5, 0x19ac (end of a function, 4 words)
+0000122c: 86 00 80 52   # mov  w6, #4
+00001230: 65 00 00 94   # bl   0x13c4
+00001234: e9 00 15 cb   # sub  x9, x7, x21
+00001238: 0a 80 a2 52   # mov  w10, #0x14000000 ("b")
+0000123c: 4a 09 49 2a   # orr  w10, w10, w9, lsr #2
+00001240: aa 02 00 b9   # str  w10, [x21] (the jump over the ensures code)
+00001244: bb 00 00 94   # bl   0x1530 (the body)
+00001248: 9f 01 1b 6b   # cmp  w12, w27
+0000124c: a1 04 00 54   # b.ne 0x12e0 (body type differs from the declared type)
+00001250: 0a 20 bf 52   # mov  w10, #0xf9000000
+00001254: 0a 74 80 72   # movk w10, #0x03a0 ("str x0, [x29]")
+00001258: ea 44 00 b8   # str  w10, [x7], #4
+0000125c: 49 03 07 cb   # sub  x9, x26, x7 (back to the ensures code)
+00001260: 29 6d 42 d3   # ubfx x9, x9, #2, #26
+00001264: 0a 80 a2 52   # mov  w10, #0x14000000 ("b")
+00001268: 4a 01 09 2a   # orr  w10, w10, w9
+0000126c: ea 44 00 b8   # str  w10, [x7], #4
+00001270: 25 05 80 52   # mov  w5, #')'
+00001274: 40 00 00 94   # bl   0x1374
+00001278: bd c3 00 91   # add  x29, x29, #48 (this function can now be called)
+0000127c: 7d ff ff 17   # b    0x1070
+# ---- finish: main must exist and take no parameters; write "bl main" and the print ----
+00001280: d1 37 00 10   # adr  x17, 0x1978 "main"
+00001284: 8f 00 80 d2   # mov  x15, #4
+00001288: 8d 06 40 91   # add  x13, x20, #0x1000
+0000128c: ad 01 04 91   # add  x13, x13, #0x100
+00001290: eb 03 1d aa   # mov  x11, x29
+00001294: 08 06 80 d2   # mov  x8, #48
+00001298: 94 00 00 94   # bl   0x14e8 (look up)
+0000129c: 2d 02 00 b4   # cbz  x13, 0x12e0 (no main)
+000012a0: a9 0d 40 f9   # ldr  x9, [x13, #24]
+000012a4: e9 01 00 b5   # cbnz x9, 0x12e0 (main with parameters)
+000012a8: a9 11 40 f9   # ldr  x9, [x13, #32] (code place of main)
+000012ac: 29 01 0c d1   # sub  x9, x9, #0x300
+000012b0: 29 6d 42 d3   # ubfx x9, x9, #2, #26
+000012b4: 0a 80 b2 52   # mov  w10, #0x94000000 ("bl")
+000012b8: 4a 01 09 2a   # orr  w10, w10, w9
+000012bc: 8a 02 03 b9   # str  w10, [x20, #0x300]
+000012c0: a9 09 40 f9   # ldr  x9, [x13, #16] (result type of main)
+000012c4: 45 36 00 10   # adr  x5, 0x198c ("br x21", then "br x23")
+000012c8: aa 78 69 b8   # ldr  w10, [x5, x9, lsl #2]
+000012cc: 8a 06 03 b9   # str  w10, [x20, #0x304]
+000012d0: 89 06 40 91   # add  x9, x20, #0x1000
+000012d4: ff 00 09 eb   # cmp  x7, x9
+000012d8: 48 01 00 54   # b.hi 0x1300 (output code does not fit in page 0)
+000012dc: d7 fb ff 17   # b    0x238 (back to the main path: header, signature, write)
+# reject: write "reject\n", exit 2
+000012e0: c1 32 00 10   # adr  x1, 0x1938
+000012e4: 20 00 80 d2   # mov  x0, #1
+000012e8: e2 00 80 d2   # mov  x2, #7
+000012ec: 90 00 80 d2   # mov  x16, #4 (write)
+000012f0: 01 10 00 d4   # svc  #0x80
+000012f4: 40 00 80 d2   # mov  x0, #2
+000012f8: 30 00 80 d2   # mov  x16, #1 (exit)
+000012fc: 01 10 00 d4   # svc  #0x80
+# too big: exit 3
+00001300: 60 00 80 d2   # mov  x0, #3
+00001304: 30 00 80 d2   # mov  x16, #1 (exit)
+00001308: 01 10 00 d4   # svc  #0x80
+# skip spaces: leaves x1 at the next character and that character in w4 (0 = end)
+0000130c: 24 00 40 39   # ldrb w4, [x1]
+00001310: 9f 80 00 71   # cmp  w4, #' '
+00001314: 00 01 00 54   # b.eq 0x1334
+00001318: 9f 24 00 71   # cmp  w4, #9
+0000131c: c0 00 00 54   # b.eq 0x1334
+00001320: 9f 28 00 71   # cmp  w4, #10
+00001324: 80 00 00 54   # b.eq 0x1334
+00001328: 9f 34 00 71   # cmp  w4, #13
+0000132c: 40 00 00 54   # b.eq 0x1334
+00001330: c0 03 5f d6   # ret
+00001334: 21 04 00 91   # add  x1, x1, #1
+00001338: f5 ff ff 17   # b    0x130c
+# does w6 end a word? (end, space, tab, line feed, carriage return, bracket) answer: "equal"
+0000133c: df 00 00 71   # cmp  w6, #0
+00001340: 80 01 00 54   # b.eq 0x1370
+00001344: df 80 00 71   # cmp  w6, #' '
+00001348: 40 01 00 54   # b.eq 0x1370
+0000134c: df 24 00 71   # cmp  w6, #9
+00001350: 00 01 00 54   # b.eq 0x1370
+00001354: df 28 00 71   # cmp  w6, #10
+00001358: c0 00 00 54   # b.eq 0x1370
+0000135c: df 34 00 71   # cmp  w6, #13
+00001360: 80 00 00 54   # b.eq 0x1370
+00001364: df a0 00 71   # cmp  w6, #'('
+00001368: 40 00 00 54   # b.eq 0x1370
+0000136c: df a4 00 71   # cmp  w6, #')'
+00001370: c0 03 5f d6   # ret
+# expect character w5
+00001374: fe 0f 1f f8   # str  x30, [sp, #-16]!
+00001378: e5 ff ff 97   # bl   0x130c
+0000137c: 9f 00 05 6b   # cmp  w4, w5
+00001380: 01 fb ff 54   # b.ne 0x12e0
+00001384: 21 04 00 91   # add  x1, x1, #1
+00001388: fe 07 41 f8   # ldr  x30, [sp], #16
+0000138c: c0 03 5f d6   # ret
+# expect the word at x5 (ends with a zero byte)
+00001390: fe 0f 1f f8   # str  x30, [sp, #-16]!
+00001394: de ff ff 97   # bl   0x130c
+00001398: a9 14 40 38   # ldrb w9, [x5], #1
+0000139c: a9 00 00 34   # cbz  w9, 0x13b0
+000013a0: 24 14 40 38   # ldrb w4, [x1], #1
+000013a4: 9f 00 09 6b   # cmp  w4, w9
+000013a8: 80 ff ff 54   # b.eq 0x1398
+000013ac: cd ff ff 17   # b    0x12e0
+000013b0: 26 00 40 39   # ldrb w6, [x1]
+000013b4: e2 ff ff 97   # bl   0x133c
+000013b8: 41 f9 ff 54   # b.ne 0x12e0
+000013bc: fe 07 41 f8   # ldr  x30, [sp], #16
+000013c0: c0 03 5f d6   # ret
+# copy w6 words from x5 to the output
+000013c4: a9 44 40 b8   # ldr  w9, [x5], #4
+000013c8: e9 44 00 b8   # str  w9, [x7], #4
+000013cc: c6 04 00 71   # subs w6, w6, #1
+000013d0: a1 ff ff 54   # b.ne 0x13c4
+000013d4: c0 03 5f d6   # ret
+# read a word: x17 = where it starts, x15 = its length, x9 = its characters packed
+# (first character in the lowest byte) when it has 8 or fewer, else 0
+000013d8: fe 0f 1f f8   # str  x30, [sp, #-16]!
+000013dc: cc ff ff 97   # bl   0x130c
+000013e0: 09 00 80 d2   # mov  x9, #0
+000013e4: 0a 00 80 d2   # mov  x10, #0 (bit position)
+000013e8: f1 03 01 aa   # mov  x17, x1
+000013ec: 26 00 40 39   # ldrb w6, [x1]
+000013f0: d3 ff ff 97   # bl   0x133c
+000013f4: 40 01 00 54   # b.eq 0x141c
+000013f8: 5f 01 01 f1   # cmp  x10, #64
+000013fc: c2 00 00 54   # b.hs 0x1414
+00001400: c6 20 ca 9a   # lsl  x6, x6, x10
+00001404: 29 01 06 aa   # orr  x9, x9, x6
+00001408: 4a 21 00 91   # add  x10, x10, #8
+0000140c: 21 04 00 91   # add  x1, x1, #1
+00001410: f7 ff ff 17   # b    0x13ec
+00001414: 09 00 80 d2   # mov  x9, #0 (longer than 8: not one of the known words)
+00001418: fc ff ff 17   # b    0x1408
+0000141c: 2f 00 11 cb   # sub  x15, x1, x17
+00001420: fe 07 41 f8   # ldr  x30, [sp], #16
+00001424: c0 03 5f d6   # ret
+# type word in x9 -> w12 (0 for "int", 1 for "bool")
+00001428: c5 28 00 10   # adr  x5, 0x1940
+0000142c: aa 00 40 f9   # ldr  x10, [x5] ("int")
+00001430: 0c 00 80 52   # mov  w12, #0
+00001434: 3f 01 0a eb   # cmp  x9, x10
+00001438: a0 00 00 54   # b.eq 0x144c
+0000143c: aa 04 40 f9   # ldr  x10, [x5, #8] ("bool")
+00001440: 2c 00 80 52   # mov  w12, #1
+00001444: 3f 01 0a eb   # cmp  x9, x10
+00001448: c1 f4 ff 54   # b.ne 0x12e0
+0000144c: c0 03 5f d6   # ret
+# check a new name (x17, x15, x9): letters, digits, '_', not starting with a digit, not a
+# reserved word, not a function in rows below x11, not already visible
+00001450: fe 0f 1f f8   # str  x30, [sp, #-16]!
+00001454: 6f f4 ff b4   # cbz  x15, 0x12e0
+00001458: 24 02 40 39   # ldrb w4, [x17]
+0000145c: 83 c0 00 51   # sub  w3, w4, #'0'
+00001460: 7f 24 00 71   # cmp  w3, #9
+00001464: e9 f3 ff 54   # b.ls 0x12e0 (starts with a digit)
+00001468: e5 03 11 aa   # mov  x5, x17
+0000146c: e6 03 0f aa   # mov  x6, x15
+00001470: a4 14 40 38   # ldrb w4, [x5], #1
+00001474: 9f 7c 01 71   # cmp  w4, #'_'
+00001478: 00 01 00 54   # b.eq 0x1498
+0000147c: 83 c0 00 51   # sub  w3, w4, #'0'
+00001480: 7f 24 00 71   # cmp  w3, #9
+00001484: a9 00 00 54   # b.ls 0x1498
+00001488: 83 00 1b 32   # orr  w3, w4, #0x20 (capital -> small)
+0000148c: 63 84 01 51   # sub  w3, w3, #'a'
+00001490: 7f 64 00 71   # cmp  w3, #25
+00001494: 68 f2 ff 54   # b.hi 0x12e0
+00001498: c6 04 00 f1   # subs x6, x6, #1
+0000149c: a1 fe ff 54   # b.ne 0x1470
+000014a0: 05 29 00 10   # adr  x5, 0x19c0 (reserved words; ends with 0)
+000014a4: a3 84 40 f8   # ldr  x3, [x5], #8
+000014a8: 83 00 00 b4   # cbz  x3, 0x14b8
+000014ac: 7f 00 09 eb   # cmp  x3, x9
+000014b0: 80 f1 ff 54   # b.eq 0x12e0
+000014b4: fc ff ff 17   # b    0x14a4
+000014b8: 8d 06 40 91   # add  x13, x20, #0x1000
+000014bc: ad 01 04 91   # add  x13, x13, #0x100
+000014c0: 08 06 80 d2   # mov  x8, #48
+000014c4: 09 00 00 94   # bl   0x14e8 (among the functions, up to x11)
+000014c8: cd f0 ff b5   # cbnz x13, 0x12e0
+000014cc: ed 03 18 aa   # mov  x13, x24
+000014d0: eb 03 19 aa   # mov  x11, x25
+000014d4: 08 04 80 d2   # mov  x8, #32
+000014d8: 04 00 00 94   # bl   0x14e8 (among the visible names)
+000014dc: 2d f0 ff b5   # cbnz x13, 0x12e0
+000014e0: fe 07 41 f8   # ldr  x30, [sp], #16
+000014e4: c0 03 5f d6   # ret
+# look a name (x17, x15) up in rows x13..x11, x8 bytes a row: x13 = its row, or 0
+000014e8: bf 01 0b eb   # cmp  x13, x11
+000014ec: e2 01 00 54   # b.hs 0x1528
+000014f0: a3 05 40 f9   # ldr  x3, [x13, #8]
+000014f4: 7f 00 0f eb   # cmp  x3, x15
+000014f8: 41 01 00 54   # b.ne 0x1520 (other length)
+000014fc: a5 01 40 f9   # ldr  x5, [x13]
+00001500: 06 00 80 d2   # mov  x6, #0
+00001504: df 00 0f eb   # cmp  x6, x15
+00001508: 22 01 00 54   # b.hs 0x152c (all characters equal: found)
+0000150c: a3 68 66 38   # ldrb w3, [x5, x6]
+00001510: 24 6a 66 38   # ldrb w4, [x17, x6]
+00001514: c6 04 00 91   # add  x6, x6, #1
+00001518: 7f 00 04 6b   # cmp  w3, w4
+0000151c: 40 ff ff 54   # b.eq 0x1504
+00001520: ad 01 08 8b   # add  x13, x13, x8
+00001524: f1 ff ff 17   # b    0x14e8
+00001528: 0d 00 80 d2   # mov  x13, #0
+0000152c: c0 03 5f d6   # ret
+# ---- expression: writes code that leaves the value in x0; returns its type in w12 ----
+00001530: fe 0f 1f f8   # str  x30, [sp, #-16]!
+00001534: 76 ff ff 97   # bl   0x130c
+00001538: 9f a0 00 71   # cmp  w4, #'('
+0000153c: 20 0c 00 54   # b.eq 0x16c0
+00001540: 9f b4 00 71   # cmp  w4, #'-'
+00001544: 80 00 00 54   # b.eq 0x1554
+00001548: 85 c0 00 51   # sub  w5, w4, #'0'
+0000154c: bf 24 00 71   # cmp  w5, #9
+00001550: e8 06 00 54   # b.hi 0x162c (not a number: a word)
+# a number: 0, or optional '-' then digits not starting with 0; x3 = size, w11 = 1 if '-'
+00001554: 03 00 80 d2   # mov  x3, #0
+00001558: 0b 00 80 52   # mov  w11, #0
+0000155c: 9f b4 00 71   # cmp  w4, #'-'
+00001560: 61 00 00 54   # b.ne 0x156c
+00001564: 2b 00 80 52   # mov  w11, #1
+00001568: 24 1c 40 38   # ldrb w4, [x1, #1]!
+0000156c: 85 c0 00 51   # sub  w5, w4, #'0'
+00001570: bf 24 00 71   # cmp  w5, #9
+00001574: 68 eb ff 54   # b.hi 0x12e0 (not a digit)
+00001578: c5 00 00 35   # cbnz w5, 0x1590
+0000157c: 2b eb ff 35   # cbnz w11, 0x12e0 ("-0" is not a number)
+00001580: 26 1c 40 38   # ldrb w6, [x1, #1]!
+00001584: 6e ff ff 97   # bl   0x133c
+00001588: c1 ea ff 54   # b.ne 0x12e0 (a digit after a leading 0)
+0000158c: 15 00 00 14   # b    0x15e0
+00001590: 69 7c c2 9b   # umulh x9, x3, x2
+00001594: 69 ea ff b5   # cbnz x9, 0x12e0 (too large)
+00001598: 63 7c 02 9b   # mul  x3, x3, x2
+0000159c: 63 00 05 ab   # adds x3, x3, x5
+000015a0: 02 ea ff 54   # b.cs 0x12e0 (too large)
+000015a4: 24 1c 40 38   # ldrb w4, [x1, #1]!
+000015a8: 85 c0 00 51   # sub  w5, w4, #'0'
+000015ac: bf 24 00 71   # cmp  w5, #9
+000015b0: 09 ff ff 54   # b.ls 0x1590
+000015b4: e6 03 04 2a   # mov  w6, w4
+000015b8: 61 ff ff 97   # bl   0x133c
+000015bc: 21 e9 ff 54   # b.ne 0x12e0 (the word goes on after the digits)
+000015c0: 09 00 f0 d2   # mov  x9, #0x8000000000000000
+000015c4: ab 00 00 34   # cbz  w11, 0x15d8
+000015c8: 7f 00 09 eb   # cmp  x3, x9
+000015cc: a8 e8 ff 54   # b.hi 0x12e0 (below the smallest number)
+000015d0: e3 03 03 cb   # neg  x3, x3
+000015d4: 03 00 00 14   # b    0x15e0
+000015d8: 7f 00 09 eb   # cmp  x3, x9
+000015dc: 22 e8 ff 54   # b.hs 0x12e0 (above the largest number)
+# write four instructions that put x3 into x0, 16 bits at a time
+000015e0: 69 3c 40 d3   # ubfx x9, x3, #0, #16
+000015e4: 0a 50 ba 52   # mov  w10, #0xd2800000 ("mov x0, #0")
+000015e8: 4a 15 09 2a   # orr  w10, w10, w9, lsl #5
+000015ec: ea 44 00 b8   # str  w10, [x7], #4
+000015f0: 69 7c 50 d3   # ubfx x9, x3, #16, #16
+000015f4: 0a 54 be 52   # mov  w10, #0xf2a00000 ("movk x0, #0, lsl #16")
+000015f8: 4a 15 09 2a   # orr  w10, w10, w9, lsl #5
+000015fc: ea 44 00 b8   # str  w10, [x7], #4
+00001600: 69 bc 60 d3   # ubfx x9, x3, #32, #16
+00001604: 0a 58 be 52   # mov  w10, #0xf2c00000 ("movk x0, #0, lsl #32")
+00001608: 4a 15 09 2a   # orr  w10, w10, w9, lsl #5
+0000160c: ea 44 00 b8   # str  w10, [x7], #4
+00001610: 69 fc 70 d3   # ubfx x9, x3, #48, #16
+00001614: 0a 5c be 52   # mov  w10, #0xf2e00000 ("movk x0, #0, lsl #48")
+00001618: 4a 15 09 2a   # orr  w10, w10, w9, lsl #5
+0000161c: ea 44 00 b8   # str  w10, [x7], #4
+00001620: 0c 00 80 52   # mov  w12, #0 (type int)
+00001624: fe 07 41 f8   # ldr  x30, [sp], #16
+00001628: c0 03 5f d6   # ret
+# a word: true, false, "result" inside ensures, or a visible name
+0000162c: 6b ff ff 97   # bl   0x13d8
+00001630: 05 19 00 10   # adr  x5, 0x1950
+00001634: aa 00 40 f9   # ldr  x10, [x5] ("true")
+00001638: 23 00 80 52   # mov  w3, #1
+0000163c: 3f 01 0a eb   # cmp  x9, x10
+00001640: a0 00 00 54   # b.eq 0x1654
+00001644: aa 04 40 f9   # ldr  x10, [x5, #8] ("false")
+00001648: 03 00 80 52   # mov  w3, #0
+0000164c: 3f 01 0a eb   # cmp  x9, x10
+00001650: e1 00 00 54   # b.ne 0x166c
+00001654: 0a 50 ba 52   # mov  w10, #0xd2800000 ("mov x0, #0")
+00001658: 4a 15 03 2a   # orr  w10, w10, w3, lsl #5
+0000165c: ea 44 00 b8   # str  w10, [x7], #4
+00001660: 2c 00 80 52   # mov  w12, #1 (type bool)
+00001664: fe 07 41 f8   # ldr  x30, [sp], #16
+00001668: c0 03 5f d6   # ret
+0000166c: 1c 01 00 34   # cbz  w28, 0x168c
+00001670: 05 18 00 10   # adr  x5, 0x1970
+00001674: aa 00 40 f9   # ldr  x10, [x5] ("result")
+00001678: 3f 01 0a eb   # cmp  x9, x10
+0000167c: 81 00 00 54   # b.ne 0x168c
+00001680: 03 00 80 52   # mov  w3, #0 (slot 0)
+00001684: ec 03 1b 2a   # mov  w12, w27
+00001688: 08 00 00 14   # b    0x16a8
+0000168c: ed 03 18 aa   # mov  x13, x24
+00001690: eb 03 19 aa   # mov  x11, x25
+00001694: 08 04 80 d2   # mov  x8, #32
+00001698: 94 ff ff 97   # bl   0x14e8 (look the name up)
+0000169c: 2d e2 ff b4   # cbz  x13, 0x12e0 (unknown name)
+000016a0: a3 0d 40 f9   # ldr  x3, [x13, #24] (slot)
+000016a4: ac 09 40 f9   # ldr  x12, [x13, #16] (type)
+000016a8: 0a 28 bf 52   # mov  w10, #0xf9400000
+000016ac: 0a 74 80 72   # movk w10, #0x03a0 ("ldr x0, [x29]")
+000016b0: 4a 29 03 2a   # orr  w10, w10, w3, lsl #10
+000016b4: ea 44 00 b8   # str  w10, [x7], #4
+000016b8: fe 07 41 f8   # ldr  x30, [sp], #16
+000016bc: c0 03 5f d6   # ret
+# ( WORD ... ): look WORD up in the table at 0x1a40 (16 bytes a row); not there: a call
+000016c0: 21 04 00 91   # add  x1, x1, #1
+000016c4: 45 ff ff 97   # bl   0x13d8
+000016c8: cd 1b 00 10   # adr  x13, 0x1a40
+000016cc: aa 01 40 f9   # ldr  x10, [x13]
+000016d0: 2a 0d 00 b4   # cbz  x10, 0x1874 (end of table)
+000016d4: 3f 01 0a eb   # cmp  x9, x10
+000016d8: 60 00 00 54   # b.eq 0x16e4
+000016dc: ad 41 00 91   # add  x13, x13, #16
+000016e0: fb ff ff 17   # b    0x16cc
+000016e4: ae 21 40 39   # ldrb w14, [x13, #8] (kind)
+000016e8: df 05 00 71   # cmp  w14, #1
+000016ec: 80 04 00 54   # b.eq 0x177c (and, or)
+000016f0: df 09 00 71   # cmp  w14, #2
+000016f4: 20 06 00 54   # b.eq 0x17b8 (not)
+000016f8: df 0d 00 71   # cmp  w14, #3
+000016fc: c0 06 00 54   # b.eq 0x17d4 (if)
+00001700: df 11 00 71   # cmp  w14, #4
+00001704: 60 09 00 54   # b.eq 0x1830 (let)
+# kind 0: (OP left right). Row: +9 argument type (2 = any, both the same), +10 result type,
+# +11 number of code words, +12 where the code is, counted from the table start
+00001708: ed 0f 1f f8   # str  x13, [sp, #-16]!
+0000170c: 89 ff ff 97   # bl   0x1530 (left)
+00001710: ed 03 40 f9   # ldr  x13, [sp]
+00001714: ae 25 40 39   # ldrb w14, [x13, #9]
+00001718: df 09 00 71   # cmp  w14, #2
+0000171c: 60 00 00 54   # b.eq 0x1728
+00001720: 9f 01 0e 6b   # cmp  w12, w14
+00001724: e1 dd ff 54   # b.ne 0x12e0 (wrong type on the left)
+00001728: ec 07 00 f9   # str  x12, [sp, #8] (remember the left type)
+0000172c: a5 12 00 10   # adr  x5, 0x1980 (keep left)
+00001730: 26 00 80 52   # mov  w6, #1
+00001734: 24 ff ff 97   # bl   0x13c4
+00001738: 7e ff ff 97   # bl   0x1530 (right)
+0000173c: ed 3b c1 a8   # ldp  x13, x14, [sp], #16
+00001740: 9f 01 0e 6b   # cmp  w12, w14
+00001744: e1 dc ff 54   # b.ne 0x12e0 (right type differs from left)
+00001748: e5 11 00 10   # adr  x5, 0x1984 (take left back into x1)
+0000174c: 26 00 80 52   # mov  w6, #1
+00001750: 1d ff ff 97   # bl   0x13c4
+00001754: a6 2d 40 39   # ldrb w6, [x13, #11]
+00001758: a5 0d 40 b9   # ldr  w5, [x13, #12]
+0000175c: 29 17 00 10   # adr  x9, 0x1a40
+00001760: 25 01 05 8b   # add  x5, x9, x5
+00001764: 18 ff ff 97   # bl   0x13c4 (the operation)
+00001768: ac 29 40 39   # ldrb w12, [x13, #10] (result type)
+# every bracket form ends here: expect ')' and return
+0000176c: 25 05 80 52   # mov  w5, #')'
+00001770: 01 ff ff 97   # bl   0x1374
+00001774: fe 07 41 f8   # ldr  x30, [sp], #16
+00001778: c0 03 5f d6   # ret
+# kind 1: (and A B) / (or A B): A, then a jump over B (cbz for and, cbnz for or; row +12)
+0000177c: ed 0f 1f f8   # str  x13, [sp, #-16]!
+00001780: 6c ff ff 97   # bl   0x1530 (A)
+00001784: 9f 05 00 71   # cmp  w12, #1
+00001788: c1 da ff 54   # b.ne 0x12e0
+0000178c: e7 07 00 f9   # str  x7, [sp, #8] (place of the jump)
+00001790: e7 10 00 91   # add  x7, x7, #4
+00001794: 67 ff ff 97   # bl   0x1530 (B)
+00001798: 9f 05 00 71   # cmp  w12, #1
+0000179c: 21 da ff 54   # b.ne 0x12e0
+000017a0: ed 3b c1 a8   # ldp  x13, x14, [sp], #16
+000017a4: aa 0d 40 b9   # ldr  w10, [x13, #12]
+000017a8: e9 00 0e cb   # sub  x9, x7, x14 (distance in bytes)
+000017ac: 4a 0d 09 2a   # orr  w10, w10, w9, lsl #3
+000017b0: ca 01 00 b9   # str  w10, [x14]
+000017b4: ee ff ff 17   # b    0x176c
+# kind 2: (not A)
+000017b8: 5e ff ff 97   # bl   0x1530
+000017bc: 9f 05 00 71   # cmp  w12, #1
+000017c0: 01 d9 ff 54   # b.ne 0x12e0
+000017c4: 25 0e 00 10   # adr  x5, 0x1988 ("eor x0, x0, #1")
+000017c8: 26 00 80 52   # mov  w6, #1
+000017cc: fe fe ff 97   # bl   0x13c4
+000017d0: e7 ff ff 17   # b    0x176c
+# kind 3: (if C A B): C, "cbz x0, else", A, "b end", else: B, end:
+000017d4: 57 ff ff 97   # bl   0x1530 (C)
+000017d8: 9f 05 00 71   # cmp  w12, #1
+000017dc: 21 d8 ff 54   # b.ne 0x12e0
+000017e0: e7 1f be a9   # stp  x7, x7, [sp, #-32]! (place of the first jump)
+000017e4: e7 10 00 91   # add  x7, x7, #4
+000017e8: 52 ff ff 97   # bl   0x1530 (A)
+000017ec: ec 1f 01 a9   # stp  x12, x7, [sp, #16] (type of A, place of the second jump)
+000017f0: e7 10 00 91   # add  x7, x7, #4
+000017f4: ee 03 40 f9   # ldr  x14, [sp]
+000017f8: e9 00 0e cb   # sub  x9, x7, x14
+000017fc: 0a 80 b6 52   # mov  w10, #0xb4000000 ("cbz x0")
+00001800: 4a 0d 09 2a   # orr  w10, w10, w9, lsl #3
+00001804: ca 01 00 b9   # str  w10, [x14]
+00001808: 4a ff ff 97   # bl   0x1530 (B)
+0000180c: ee 3f 41 a9   # ldp  x14, x15, [sp, #16]
+00001810: ff 83 00 91   # add  sp, sp, #32
+00001814: 9f 01 0e 6b   # cmp  w12, w14
+00001818: 41 d6 ff 54   # b.ne 0x12e0 (the two branches differ in type)
+0000181c: e9 00 0f cb   # sub  x9, x7, x15
+00001820: 0a 80 a2 52   # mov  w10, #0x14000000 ("b")
+00001824: 4a 09 49 2a   # orr  w10, w10, w9, lsr #2
+00001828: ea 01 00 b9   # str  w10, [x15]
+0000182c: d0 ff ff 17   # b    0x176c
+# kind 4: (let NAME E BODY): E, keep it in a new slot, NAME is visible only in BODY
+00001830: ea fe ff 97   # bl   0x13d8 (read the name)
+00001834: ab c3 00 91   # add  x11, x29, #48
+00001838: 06 ff ff 97   # bl   0x1450 (is it a free, well-formed name?)
+0000183c: f1 3f bf a9   # stp  x17, x15, [sp, #-16]!
+00001840: 3c ff ff 97   # bl   0x1530 (E)
+00001844: f1 3f c1 a8   # ldp  x17, x15, [sp], #16
+00001848: 0a 20 bf 52   # mov  w10, #0xf9000000
+0000184c: 0a 74 80 72   # movk w10, #0x03a0 ("str x0, [x29]")
+00001850: 4a 29 13 2a   # orr  w10, w10, w19, lsl #10 (slot)
+00001854: ea 44 00 b8   # str  w10, [x7], #4
+00001858: 31 3f 00 a9   # stp  x17, x15, [x25] (new row: name place, length)
+0000185c: 2c 4f 01 a9   # stp  x12, x19, [x25, #16] (type, slot)
+00001860: 39 83 00 91   # add  x25, x25, #32
+00001864: 73 06 00 91   # add  x19, x19, #1
+00001868: 32 ff ff 97   # bl   0x1530 (BODY; its type is the type of the let)
+0000186c: 39 83 00 d1   # sub  x25, x25, #32 (NAME is no longer visible)
+00001870: bf ff ff 17   # b    0x176c
+# (F E ...): a call of an earlier function. Each argument is pushed; after the call they are dropped.
+00001874: 8d 06 40 91   # add  x13, x20, #0x1000
+00001878: ad 01 04 91   # add  x13, x13, #0x100
+0000187c: eb 03 1d aa   # mov  x11, x29
+00001880: 08 06 80 d2   # mov  x8, #48
+00001884: 19 ff ff 97   # bl   0x14e8
+00001888: cd d2 ff b4   # cbz  x13, 0x12e0 (no such function yet)
+0000188c: ed 7f bf a9   # stp  x13, xzr, [sp, #-16]! (row, arguments read so far)
+00001890: 9f fe ff 97   # bl   0x130c
+00001894: 9f a4 00 71   # cmp  w4, #')'
+00001898: 40 02 00 54   # b.eq 0x18e0
+0000189c: ed 3b 40 a9   # ldp  x13, x14, [sp]
+000018a0: a9 0d 40 f9   # ldr  x9, [x13, #24]
+000018a4: df 01 09 eb   # cmp  x14, x9
+000018a8: c2 d1 ff 54   # b.hs 0x12e0 (too many arguments)
+000018ac: 21 ff ff 97   # bl   0x1530 (argument)
+000018b0: ed 3b 40 a9   # ldp  x13, x14, [sp]
+000018b4: aa 15 40 f9   # ldr  x10, [x13, #40]
+000018b8: 4a 25 ce 9a   # lsr  x10, x10, x14
+000018bc: 4a 01 00 12   # and  w10, w10, #1 (type of this parameter)
+000018c0: 9f 01 0a 6b   # cmp  w12, w10
+000018c4: e1 d0 ff 54   # b.ne 0x12e0
+000018c8: c5 05 00 10   # adr  x5, 0x1980 (push)
+000018cc: 26 00 80 52   # mov  w6, #1
+000018d0: bd fe ff 97   # bl   0x13c4
+000018d4: ce 05 00 91   # add  x14, x14, #1
+000018d8: ee 07 00 f9   # str  x14, [sp, #8]
+000018dc: ed ff ff 17   # b    0x1890
+000018e0: ed 3b c1 a8   # ldp  x13, x14, [sp], #16
+000018e4: a9 0d 40 f9   # ldr  x9, [x13, #24]
+000018e8: df 01 09 eb   # cmp  x14, x9
+000018ec: a1 cf ff 54   # b.ne 0x12e0 (too few arguments)
+000018f0: aa 11 40 f9   # ldr  x10, [x13, #32] (code place of the function)
+000018f4: 4a 01 14 8b   # add  x10, x10, x20
+000018f8: 4a 01 07 cb   # sub  x10, x10, x7
+000018fc: 4a 6d 42 d3   # ubfx x10, x10, #2, #26
+00001900: 03 80 b2 52   # mov  w3, #0x94000000 ("bl")
+00001904: 63 00 0a 2a   # orr  w3, w3, w10
+00001908: e3 44 00 b8   # str  w3, [x7], #4
+0000190c: 03 20 b2 52   # mov  w3, #0x91000000
+00001910: e3 7f 80 72   # movk w3, #0x03ff ("add sp, sp, #0")
+00001914: 63 38 09 2a   # orr  w3, w3, w9, lsl #14 (16 bytes an argument)
+00001918: e3 44 00 b8   # str  w3, [x7], #4
+0000191c: ac 09 40 f9   # ldr  x12, [x13, #16] (result type)
+00001920: 93 ff ff 17   # b    0x176c
+# ---- words (packed in 8 bytes) and the reject message ----
+00001930: 66 6e 00 00 00 00 00 00    # "fn"
+00001938: 72 65 6a 65 63 74 0a 00    # "reject\n"
+00001940: 69 6e 74 00 00 00 00 00    # "int"
+00001948: 62 6f 6f 6c 00 00 00 00    # "bool"
+00001950: 74 72 75 65 00 00 00 00    # "true"
+00001958: 66 61 6c 73 65 00 00 00    # "false"
+00001960: 72 65 71 75 69 72 65 73    # "requires"
+00001968: 65 6e 73 75 72 65 73 00    # "ensures"
+00001970: 72 65 73 75 6c 74 00 00    # "result"
+00001978: 6d 61 69 6e 00 00 00 00    # "main"
+# ---- small pieces of output code ----
+00001980: e0 0f 1f f8   # str  x0, [sp, #-16]!
+00001984: e1 07 41 f8   # ldr  x1, [sp], #16
+00001988: 00 00 40 d2   # eor  x0, x0, #1
+0000198c: a0 02 1f d6   # br   x21 (print the number)
+00001990: e0 02 1f d6   # br   x23 (print true/false)
+00001994: 40 00 00 b5   # cbnz x0, +8
+00001998: c0 02 1f d6   # br   x22 (stop: the condition is false)
+0000199c: fd 7b bf a9   # start of a function: stp x29, x30, [sp, #-16]!
+000019a0: e9 03 00 91   #   mov  x9, sp (the arguments are above this)
+000019a4: ff 03 10 d1   #   sub  sp, sp, #0x400 (room for 128 values)
+000019a8: fd 03 00 91   #   mov  x29, sp
+000019ac: a0 03 40 f9   # end of a function: ldr x0, [x29] (result)
+000019b0: ff 03 10 91   #   add  sp, sp, #0x400
+000019b4: fd 7b c1 a8   #   ldp  x29, x30, [sp], #16
+000019b8: c0 03 5f d6   #   ret
+# ---- reserved words: a name may not be one of these; ends with 0 ----
+000019c0: 66 6e 00 00 00 00 00 00    # fn
+000019c8: 72 65 71 75 69 72 65 73    # requires
+000019d0: 65 6e 73 75 72 65 73 00    # ensures
+000019d8: 6c 65 74 00 00 00 00 00    # let
+000019e0: 6c 6f 6f 70 00 00 00 00    # loop
+000019e8: 6e 65 78 74 00 00 00 00    # next
+000019f0: 69 66 00 00 00 00 00 00    # if
+000019f8: 61 6e 64 00 00 00 00 00    # and
+00001a00: 6f 72 00 00 00 00 00 00    # or
+00001a08: 6e 6f 74 00 00 00 00 00    # not
+00001a10: 74 72 75 65 00 00 00 00    # true
+00001a18: 66 61 6c 73 65 00 00 00    # false
+00001a20: 72 65 73 75 6c 74 00 00    # result
+00001a28: 69 6e 74 00 00 00 00 00    # int
+00001a30: 62 6f 6f 6c 00 00 00 00    # bool
+00001a38: 00 00 00 00 00 00 00 00    # end
+# ---- table of bracket words: 8 bytes word, kind, argument type, result type, code words,
+# 4 bytes code place counted from 0x1a40 (and/or: the jump instruction instead) ----
+00001a40: 2b 00 00 00 00 00 00 00 00 00 00 03 40 01 00 00   # +
+00001a50: 2d 00 00 00 00 00 00 00 00 00 00 03 4c 01 00 00   # -
+00001a60: 2a 00 00 00 00 00 00 00 00 00 00 05 58 01 00 00   # *
+00001a70: 2f 00 00 00 00 00 00 00 00 00 00 07 6c 01 00 00   # /
+00001a80: 25 00 00 00 00 00 00 00 00 00 00 04 88 01 00 00   # %
+00001a90: 3c 00 00 00 00 00 00 00 00 00 01 02 98 01 00 00   # <
+00001aa0: 3c 3d 00 00 00 00 00 00 00 00 01 02 a0 01 00 00   # <=
+00001ab0: 3e 00 00 00 00 00 00 00 00 00 01 02 a8 01 00 00   # >
+00001ac0: 3e 3d 00 00 00 00 00 00 00 00 01 02 b0 01 00 00   # >=
+00001ad0: 3d 00 00 00 00 00 00 00 00 02 01 02 b8 01 00 00   # =
+00001ae0: 21 3d 00 00 00 00 00 00 00 02 01 02 c0 01 00 00   # !=
+00001af0: 61 6e 64 00 00 00 00 00 01 01 01 00 00 00 00 b4   # and ("cbz x0")
+00001b00: 6f 72 00 00 00 00 00 00 01 01 01 00 00 00 00 b5   # or ("cbnz x0")
+00001b10: 6e 6f 74 00 00 00 00 00 02 01 01 00 00 00 00 00   # not
+00001b20: 69 66 00 00 00 00 00 00 03 00 00 00 00 00 00 00   # if
+00001b30: 6c 65 74 00 00 00 00 00 04 00 00 00 00 00 00 00   # let
+00001b40: 00 00 00 00 00 00 00 00                           # end of table (room for 3 more rows)
+# ---- output code of each operation: left is in x1, right in x0, result goes to x0 ----
+00001b80: 20 00 00 ab   # +  adds x0, x1, x0
+00001b84: 47 00 00 54   #    b.vc +8
+00001b88: c0 02 1f d6   #    br   x22 (stop)
+00001b8c: 20 00 00 eb   # -  subs x0, x1, x0
+00001b90: 47 00 00 54   #    b.vc +8
+00001b94: c0 02 1f d6   #    br   x22 (stop)
+00001b98: 22 7c 40 9b   # *  smulh x2, x1, x0
+00001b9c: 20 7c 00 9b   #    mul  x0, x1, x0
+00001ba0: 5f fc 80 eb   #    cmp  x2, x0, asr #63
+00001ba4: 40 00 00 54   #    b.eq +8
+00001ba8: c0 02 1f d6   #    br   x22 (stop)
+00001bac: 40 00 00 b5   # /  cbnz x0, +8
+00001bb0: c0 02 1f d6   #    br   x22 (stop: divide by zero)
+00001bb4: e3 03 01 eb   #    negs x3, x1 (overflow flag only when x1 is the smallest number)
+00001bb8: 00 68 41 ba   #    ccmn x0, #1, #0, vs (then "equal" only when x0 is -1)
+00001bbc: 41 00 00 54   #    b.ne +8
+00001bc0: c0 02 1f d6   #    br   x22 (stop)
+00001bc4: 20 0c c0 9a   #    sdiv x0, x1, x0
+00001bc8: 40 00 00 b5   # %  cbnz x0, +8
+00001bcc: c0 02 1f d6   #    br   x22 (stop: divide by zero)
+00001bd0: 22 0c c0 9a   #    sdiv x2, x1, x0
+00001bd4: 40 84 00 9b   #    msub x0, x2, x0, x1 (a - b * (a / b))
+00001bd8: 3f 00 00 eb   # <  cmp  x1, x0
+00001bdc: e0 a7 9f 9a   #    cset x0, lt
+00001be0: 3f 00 00 eb   # <= cmp  x1, x0
+00001be4: e0 c7 9f 9a   #    cset x0, le
+00001be8: 3f 00 00 eb   # >  cmp  x1, x0
+00001bec: e0 d7 9f 9a   #    cset x0, gt
+00001bf0: 3f 00 00 eb   # >= cmp  x1, x0
+00001bf4: e0 b7 9f 9a   #    cset x0, ge
+00001bf8: 3f 00 00 eb   # =  cmp  x1, x0
+00001bfc: e0 17 9f 9a   #    cset x0, eq
+00001c00: 3f 00 00 eb   # != cmp  x1, x0
+00001c04: e0 07 9f 9a   #    cset x0, ne
+# ---- run-time part of the output program; sits at 0x200 there (addresses below are the output's) ----
+00001c08: 95 00 00 10   # 200: adr  x21, 0x210
+00001c0c: 36 04 00 10   # 204: adr  x22, 0x288
+00001c10: 97 05 00 10   # 208: adr  x23, 0x2b8
+00001c14: 3d 00 00 14   # 20c: b    0x300 ("bl main", then print)
+# print "value N\n" for the number in x0, exit 0. Text is built backwards on the stack.
+00001c18: ff c3 00 d1   # 210: sub  sp, sp, #48
+00001c1c: e9 c3 00 91   # 214: add  x9, sp, #48
+00001c20: 4a 01 80 52   # 218: mov  w10, #10
+00001c24: 2a fd 1f 38   # 21c: strb w10, [x9, #-1]!
+00001c28: 4a 01 80 d2   # 220: mov  x10, #10
+00001c2c: 1f 00 00 f1   # 224: cmp  x0, #0
+00001c30: 0c a4 80 da   # 228: cneg x12, x0, lt
+00001c34: 8d 09 ca 9a   # 22c: udiv x13, x12, x10
+00001c38: ae b1 0a 9b   # 230: msub x14, x13, x10, x12
+00001c3c: ce c1 00 11   # 234: add  w14, w14, #'0'
+00001c40: 2e fd 1f 38   # 238: strb w14, [x9, #-1]!
+00001c44: ec 03 0d aa   # 23c: mov  x12, x13
+00001c48: 6c ff ff b5   # 240: cbnz x12, 0x22c
+00001c4c: 60 00 f8 b6   # 244: tbz  x0, #63, 0x250
+00001c50: ae 05 80 52   # 248: mov  w14, #'-'
+00001c54: 2e fd 1f 38   # 24c: strb w14, [x9, #-1]!
+00001c58: cf 02 00 10   # 250: adr  x15, 0x2a8 "value "
+00001c5c: ee 01 40 b9   # 254: ldr  w14, [x15]
+00001c60: ed 09 40 79   # 258: ldrh w13, [x15, #4]
+00001c64: 2d ed 1f 78   # 25c: strh w13, [x9, #-2]!
+00001c68: 2e cd 1f b8   # 260: str  w14, [x9, #-4]!
+00001c6c: e2 c3 00 91   # 264: add  x2, sp, #48
+00001c70: 42 00 09 cb   # 268: sub  x2, x2, x9
+00001c74: e1 03 09 aa   # 26c: mov  x1, x9
+00001c78: 20 00 80 d2   # 270: mov  x0, #1
+00001c7c: 90 00 80 d2   # 274: mov  x16, #4 (write)
+00001c80: 01 10 00 d4   # 278: svc  #0x80
+00001c84: 00 00 80 d2   # 27c: mov  x0, #0
+00001c88: 30 00 80 d2   # 280: mov  x16, #1 (exit)
+00001c8c: 01 10 00 d4   # 284: svc  #0x80
+# stop: print "stop\n", exit 1
+00001c90: 41 01 00 10   # 288: adr  x1, 0x2b0
+00001c94: 20 00 80 d2   # 28c: mov  x0, #1
+00001c98: a2 00 80 d2   # 290: mov  x2, #5
+00001c9c: 90 00 80 d2   # 294: mov  x16, #4 (write)
+00001ca0: 01 10 00 d4   # 298: svc  #0x80
+00001ca4: 20 00 80 d2   # 29c: mov  x0, #1
+00001ca8: 30 00 80 d2   # 2a0: mov  x16, #1 (exit)
+00001cac: 01 10 00 d4   # 2a4: svc  #0x80
+00001cb0: 76 61 6c 75 65 20 00 00    # 2a8: "value "
+00001cb8: 73 74 6f 70 0a 00 00 00    # 2b0: "stop\n"
+# print "value true\n" or "value false\n" for x0, exit 0
+00001cc0: 61 01 00 10   # 2b8: adr  x1, 0x2e4
+00001cc4: 62 01 80 d2   # 2bc: mov  x2, #11
+00001cc8: 60 00 00 b5   # 2c0: cbnz x0, 0x2cc
+00001ccc: 61 01 00 10   # 2c4: adr  x1, 0x2f0
+00001cd0: 82 01 80 d2   # 2c8: mov  x2, #12
+00001cd4: 20 00 80 d2   # 2cc: mov  x0, #1
+00001cd8: 90 00 80 d2   # 2d0: mov  x16, #4 (write)
+00001cdc: 01 10 00 d4   # 2d4: svc  #0x80
+00001ce0: 00 00 80 d2   # 2d8: mov  x0, #0
+00001ce4: 30 00 80 d2   # 2dc: mov  x16, #1 (exit)
+00001ce8: 01 10 00 d4   # 2e0: svc  #0x80
+00001cec: 76 61 6c 75 65 20 74 72 75 65 0a 00    # 2e4: "value true\n"
+00001cf8: 76 61 6c 75 65 20 66 61 6c 73 65 0a    # 2f0: "value false\n"
+
+# ---- signature of seed04 itself (big-endian numbers) ----
+00004000: fa de 0c c0 00 00 00 f3 00 00 00 01 00 00 00 00
+00004010: 00 00 00 14
+00004014: fa de 0c 02 00 00 00 df 00 02 04 00 00 02 00 02
+00004024: 00 00 00 5f 00 00 00 58 00 00 00 00 00 00 00 04
+00004034: 00 00 40 00 20 02 00 0c 00 00 00 00 00 00 00 00
+00004044: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00004054: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 40 00
+00004064: 00 00 00 00 00 00 00 01
+0000406c: 73 65 65 64 30 34 00
+# SHA-256 of page 0 of this file, then of three all-zero pages
+00004073: c3 4e 9c d0 23 2c 63 10 1c b9 76 f4 09 2f 47 1b
+00004083: 6c 74 93 12 b2 a3 b5 5e f8 6e dd 07 04 d0 70 79
+00004093: f6 d5 e7 73 90 70 8a 48 60 ca fb f5 05 17 84 f0
+000040a3: 44 cb db 83 ec d2 b4 bb fe b3 08 72 c7 11 4c 47
+000040b3: ad 7f ac b2 58 6f c6 e9 66 c0 04 d7 d1 d1 6b 02
+000040c3: 4f 58 05 ff 7c b4 7c 7a 85 da bd 8b 48 89 2c a7
+000040d3: ad 7f ac b2 58 6f c6 e9 66 c0 04 d7 d1 d1 6b 02
+000040e3: 4f 58 05 ff 7c b4 7c 7a 85 da bd 8b 48 89 2c a7
+000040ff: 00

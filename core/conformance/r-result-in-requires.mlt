@@ -1,0 +1,2 @@
+(fn f ((x int)) int (requires (= result 1)) (ensures true) x)
+(fn main () int (ensures true) 1)

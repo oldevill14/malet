@@ -1,0 +1,8 @@
+(fn gcd ((a int) (b int)) int
+  (requires (>= a 1))
+  (requires (<= a 1000000))
+  (requires (>= b 1))
+  (requires (<= b 1000000))
+  (ensures (and (>= result 1) (and (= (% a result) 0) (= (% b result) 0))))
+  (loop i 1 40 ((x a) (y b))
+    (next (if (= y 0) x y) (if (= y 0) 0 (% x y)))))

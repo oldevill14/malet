@@ -1,0 +1,1 @@
+(fn main () bool (ensures true) (and true (= (/ 1 0) 1)))

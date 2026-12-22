@@ -1,0 +1,2 @@
+(fn f ((x int)) int (requires (= (/ 1 x) 1)) (ensures true) x)
+(fn main () int (ensures true) (f 0))

@@ -1,0 +1,6 @@
+(fn digit_sum ((n int)) int
+  (requires (>= n 0))
+  (requires (<= n 1000000000000000000))
+  (ensures (and (>= result 0) (<= result 162)))
+  (loop i 1 19 ((s 0) (r n))
+    (next (+ s (% r 10)) (/ r 10))))

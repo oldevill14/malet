@@ -1,0 +1,2 @@
+(fn f ((x int)) int (requires (> x 0)) (requires (< x 10)) (ensures (> result 0)) (ensures (< result 100)) (* x x))
+(fn main () int (ensures true) (f 5))

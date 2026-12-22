@@ -1,0 +1,9 @@
+fn is_prime(n: int) -> bool
+  requires n >= 0
+  requires n <= 100000
+  ensures not result or n >= 2
+  loop d from 2 to 317 with ok = n >= 2
+    next ok and not (d * d <= n and n % d == 0)
+  end
+  return ok
+end

@@ -1,0 +1,8 @@
+(fn collatz_steps ((n int)) int
+  (requires (>= n 1))
+  (requires (<= n 1000))
+  (ensures (and (>= result 0) (<= result 178)))
+  (loop i 1 178 ((c 0) (x n))
+    (next
+      (if (= x 1) c (+ c 1))
+      (if (= x 1) 1 (if (= (% x 2) 0) (/ x 2) (+ (* 3 x) 1))))))

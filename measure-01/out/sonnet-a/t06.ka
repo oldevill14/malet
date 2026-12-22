@@ -1,0 +1,8 @@
+(fn is_prime ((n int)) bool
+  (requires (>= n 0))
+  (requires (<= n 100000))
+  (ensures (or (not result) (>= n 2)))
+  (if (< n 2)
+    false
+    (loop d 2 316 ((ok true))
+      (next (and ok (or (> (* d d) n) (not (= (% n d) 0))))))))

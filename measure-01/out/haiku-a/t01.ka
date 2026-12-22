@@ -1,0 +1,5 @@
+(fn max3 ((a int) (b int) (c int)) int
+  (ensures (>= result a))
+  (ensures (>= result b))
+  (ensures (>= result c))
+  (if (>= a b) (if (>= a c) a c) (if (>= b c) b c)))

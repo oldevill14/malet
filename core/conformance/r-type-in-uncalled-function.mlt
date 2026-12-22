@@ -1,0 +1,2 @@
+(fn bad () int (ensures true) true)
+(fn main () int (ensures true) 1)

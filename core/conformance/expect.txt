@@ -1,0 +1,196 @@
+r-call-too-few.mlt reject
+r-call-too-many.mlt reject
+r-call-wrong-type.mlt reject
+r-comment.mlt reject
+r-control-char.mlt reject
+r-empty-file.mlt reject
+r-empty-list.mlt reject
+r-ensures-before-requires.mlt reject
+r-equal-double-sign.mlt reject
+r-extra-paren.mlt reject
+r-function-calls-itself.mlt reject
+r-function-defined-later.mlt reject
+r-function-name-keyword.mlt reject
+r-function-name-reserved.mlt reject
+r-function-twice.mlt reject
+r-function-unknown.mlt reject
+r-function-used-as-value.mlt reject
+r-if-without-else.mlt reject
+r-if-wrong-case.mlt reject
+r-keyword-wrong-case.mlt reject
+r-let-name-leaks.mlt reject
+r-let-redefines-param.mlt reject
+r-let-redefines.mlt reject
+r-let-value-sees-itself.mlt reject
+r-let-without-body.mlt reject
+r-list-as-head.mlt reject
+r-loop-acc-leaks.mlt reject
+r-loop-acc-not-pair.mlt reject
+r-loop-acc-same-as-function.mlt reject
+r-loop-acc-same-as-var.mlt reject
+r-loop-acc-twice.mlt reject
+r-loop-bound-sees-var.mlt reject
+r-loop-init-sees-acc.mlt reject
+r-loop-missing-step.mlt reject
+r-loop-no-acc.mlt reject
+r-loop-var-leaks.mlt reject
+r-loop-var-redefines.mlt reject
+r-loop-var-same-as-param.mlt reject
+r-main-with-param.mlt reject
+r-minus-as-value.mlt reject
+r-missing-paren.mlt reject
+r-name-reserved.mlt reject
+r-name-same-as-function.mlt reject
+r-name-same-as-own-function.mlt reject
+r-name-starts-with-digit.mlt reject
+r-name-unknown.mlt reject
+r-name-with-dash.mlt reject
+r-next-in-let-value.mlt reject
+r-next-inside-if.mlt reject
+r-next-inside-operator.mlt reject
+r-next-outside-loop.mlt reject
+r-next-too-few.mlt reject
+r-next-too-many.mlt reject
+r-no-body.mlt reject
+r-no-ensures.mlt reject
+r-no-main.mlt reject
+r-non-ascii.mlt reject
+r-not-fn-at-top.mlt reject
+r-not-two-parts.mlt reject
+r-number-fraction.mlt reject
+r-number-hex.mlt reject
+r-number-leading-zero.mlt reject
+r-number-minus-zero.mlt reject
+r-number-plus-sign.mlt reject
+r-number-too-big.mlt reject
+r-number-too-small.mlt reject
+r-only-spaces.mlt reject
+r-operator-as-value.mlt reject
+r-operator-one-part.mlt reject
+r-operator-three-parts.mlt reject
+r-param-name-reserved.mlt reject
+r-param-not-pair.mlt reject
+r-param-same-as-function.mlt reject
+r-param-twice.mlt reject
+r-param-type-unknown.mlt reject
+r-params-missing.mlt reject
+r-reject-beats-stop.mlt reject
+r-requires-only.mlt reject
+r-requires-sees-only-params.mlt reject
+r-result-in-body.mlt reject
+r-result-in-requires.mlt reject
+r-return-type-unknown.mlt reject
+r-step-not-next.mlt reject
+r-two-bodies.mlt reject
+r-type-add-bool.mlt reject
+r-type-and-int.mlt reject
+r-type-body-bool.mlt reject
+r-type-body.mlt reject
+r-type-ensures-result-int.mlt reject
+r-type-ensures.mlt reject
+r-type-equal-mixed.mlt reject
+r-type-if-branches.mlt reject
+r-type-if-condition.mlt reject
+r-type-in-skipped-and.mlt reject
+r-type-in-skipped-branch.mlt reject
+r-type-in-uncalled-function.mlt reject
+r-type-less-bool.mlt reject
+r-type-let-use.mlt reject
+r-type-loop-bound.mlt reject
+r-type-next.mlt reject
+r-type-not-int.mlt reject
+r-type-requires.mlt reject
+r-unknown-clause.mlt reject
+r-word-at-top.mlt reject
+s-add-overflow-negative.mlt stop
+s-add-overflow.mlt stop
+s-and-reaches-right.mlt stop
+s-div-overflow.mlt stop
+s-div-zero.mlt stop
+s-ensures-false-in-callee.mlt stop
+s-ensures-false.mlt stop
+s-if-reaches-chosen.mlt stop
+s-loop-overflow.mlt stop
+s-main-requires-false.mlt stop
+s-mod-zero.mlt stop
+s-mul-overflow-min-neg1.mlt stop
+s-mul-overflow.mlt stop
+s-requires-false.mlt stop
+s-second-ensures-false.mlt stop
+s-stop-inside-requires.mlt stop
+s-sub-overflow-max-minus-neg1.mlt stop
+s-sub-overflow-zero-minus-min.mlt stop
+s-sub-overflow.mlt stop
+v-add-to-max.mlt value 9223372036854775807
+v-add.mlt value 5
+v-and-skips-right.mlt value false
+v-and.mlt value false
+v-call-bool-param.mlt value 1
+v-call-chain.mlt value 12
+v-call-no-params.mlt value 4
+v-call-param-order.mlt value 7
+v-call.mlt value 42
+v-div-both.mlt value 3
+v-div-neg.mlt value -3
+v-div-negdiv.mlt value -3
+v-div-pos.mlt value 3
+v-ensures-calls-function.mlt value 8
+v-ensures-result-bool.mlt value true
+v-ensures-result.mlt value 5
+v-eq-bool.mlt value false
+v-eq-int.mlt value true
+v-ge.mlt value false
+v-gt.mlt value false
+v-if-bool.mlt value false
+v-if-else.mlt value 20
+v-if-skips-other.mlt value 1
+v-if-then.mlt value 10
+v-layout-no-spaces-at-parens.mlt value 6
+v-layout-tabs-newlines.mlt value 3
+v-le.mlt value true
+v-let-nested.mlt value 6
+v-let-same-name-apart.mlt value 3
+v-let.mlt value 10
+v-lit-false.mlt value false
+v-lit-int.mlt value 42
+v-lit-max.mlt value 9223372036854775807
+v-lit-min.mlt value -9223372036854775808
+v-lit-neg.mlt value -7
+v-lit-true.mlt value true
+v-lit-zero.mlt value 0
+v-loop-bool-acc.mlt value false
+v-loop-bounds-and-init-see-outer.mlt value 13
+v-loop-bounds-read-once.mlt value 9
+v-loop-let-in-step.mlt value 2
+v-loop-let-two-deep.mlt value 2
+v-loop-negative-range.mlt value 0
+v-loop-nested.mlt value 10
+v-loop-next-uses-old-values.mlt value 2
+v-loop-no-rounds.mlt value 7
+v-loop-one-round.mlt value 3
+v-loop-same-names-apart.mlt value 9
+v-loop-sum.mlt value 55
+v-loop-two-acc.mlt value 55
+v-loop-var-reaches-max.mlt value 2
+v-lt.mlt value true
+v-main-not-last.mlt value 1
+v-mod-both.mlt value -1
+v-mod-min-neg1.mlt value 0
+v-mod-neg.mlt value -1
+v-mod-negdiv.mlt value 1
+v-mod-pos.mlt value 1
+v-mul.mlt value -24
+v-name-case-differs.mlt value 3
+v-name-differs-by-case-from-reserved.mlt value true
+v-name-same-as-later-function.mlt value 1
+v-name-underscore.mlt value 1
+v-ne-bool.mlt value true
+v-ne-int.mlt value false
+v-nested.mlt value 14
+v-not.mlt value true
+v-or-skips-right.mlt value true
+v-or.mlt value true
+v-requires-true.mlt value 5
+v-sub-to-min.mlt value -9223372036854775808
+v-sub.mlt value -3
+v-two-requires-two-ensures.mlt value 25

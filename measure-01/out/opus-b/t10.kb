@@ -1,0 +1,17 @@
+fn sum_divisors(n: int) -> int
+  requires n >= 1
+  requires n <= 10000
+  ensures result >= 0
+  ensures n == 1 or result >= 1
+  loop d from 1 to n - 1 with s = 0
+    next (if n % d == 0 then s + d else s)
+  end
+  return s
+end
+
+fn is_perfect(n: int) -> bool
+  requires n >= 1
+  requires n <= 10000
+  ensures result == (sum_divisors(n) == n)
+  return sum_divisors(n) == n
+end

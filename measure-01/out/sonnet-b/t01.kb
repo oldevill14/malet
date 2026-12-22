@@ -1,0 +1,9 @@
+fn max3(a: int, b: int, c: int) -> int
+  ensures result >= a
+  ensures result >= b
+  ensures result >= c
+  ensures result == a or result == b or result == c
+  let ab = if a > b then a else b
+  let m = if ab > c then ab else c
+  return m
+end

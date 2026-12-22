@@ -1,0 +1,2 @@
+(fn k () int (ensures true) 4)
+(fn main () int (ensures true) (k))

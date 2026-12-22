@@ -1,0 +1,2 @@
+(fn double ((x int)) int (ensures (= result (* x 2))) (+ x x))
+(fn main () int (ensures true) (double 1 2))

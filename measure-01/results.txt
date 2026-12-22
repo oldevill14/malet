@@ -1,0 +1,72 @@
+== haiku-a
+t01 PASS 170 chars
+t02 PASS 196 chars
+t03 PASS 146 chars
+t04 PASS 144 chars
+t05 PASS 309 chars
+t06 PASS 231 chars
+t07 PASS 285 chars
+t08 PASS 182 chars
+t09 PASS 265 chars
+t10 PASS 326 chars
+TOTAL 10/10 passed, 2254 chars
+== haiku-b
+t01 PASS 176 chars
+t02 PASS 195 chars
+t03 PASS 161 chars
+t04 PASS 159 chars
+t05 PASS 263 chars
+t06 PASS 210 chars
+t07 PASS 282 chars
+t08 PASS 193 chars
+t09 PASS 277 chars
+t10 PASS 341 chars
+TOTAL 10/10 passed, 2257 chars
+== sonnet-a
+t01 PASS 166 chars
+t02 PASS 196 chars
+t03 PASS 146 chars
+t04 PASS 144 chars
+t05 PASS 288 chars
+t06 PASS 234 chars
+t07 PASS 283 chars
+t08 PASS 204 chars
+t09 PASS 261 chars
+t10 PASS 319 chars
+TOTAL 10/10 passed, 2241 chars
+== sonnet-b
+t01 PASS 241 chars
+t02 PASS 213 chars
+t03 PASS 193 chars
+t04 PASS 191 chars
+t05 PASS 315 chars
+t06 PASS 246 chars
+t07 PASS 316 chars
+t08 PASS 249 chars
+t09 PASS 317 chars
+t10 PASS 373 chars
+TOTAL 10/10 passed, 2654 chars
+== opus-a
+t01 PASS 227 chars
+t02 PASS 196 chars
+t03 PASS 172 chars
+t04 PASS 181 chars
+t05 PASS 310 chars
+t06 PASS 257 chars
+t07 PASS 324 chars
+t08 PASS 284 chars
+t09 PASS 314 chars
+t10 PASS 401 chars
+TOTAL 10/10 passed, 2666 chars
+== opus-b
+t01 PASS 231 chars
+t02 PASS 237 chars
+t03 PASS 197 chars
+t04 PASS 254 chars
+t05 PASS 315 chars
+t06 PASS 270 chars
+t07 PASS 352 chars
+t08 PASS 247 chars
+t09 PASS 365 chars
+t10 PASS 373 chars
+TOTAL 10/10 passed, 2841 chars

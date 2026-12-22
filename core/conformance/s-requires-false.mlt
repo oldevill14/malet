@@ -1,0 +1,2 @@
+(fn half ((x int)) int (requires (= (% x 2) 0)) (ensures (= (* result 2) x)) (/ x 2))
+(fn main () int (ensures true) (half 3))
