@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (let m (mput (mput (mput (empty (map int int)) 5 50) 1 10) 3 30) (+ (+ (* 100 (mkey m 0)) (* 10 (mkey m 1))) (mkey m 2))))

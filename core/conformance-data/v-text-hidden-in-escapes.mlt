@@ -1,0 +1,1 @@
+(fn main () int (ensures true) (len "\c2\80\c2\9f\c2\ad\d8\9c\e1\a0\8e\e2\80\8b\e2\80\8f\e2\80\a8\e2\80\ae\e2\81\a0\e2\81\af\ef\bb\bf\ef\bf\b9\ef\bf\bb\f3\a0\80\80\f3\a0\81\bf"))

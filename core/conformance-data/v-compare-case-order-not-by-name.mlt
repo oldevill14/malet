@@ -1,0 +1,3 @@
+(data Z (Zebra) (Apple))
+(fn main () int (ensures true)
+  (compare (Apple) (Zebra)))

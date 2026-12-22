@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (let ก 1 1))

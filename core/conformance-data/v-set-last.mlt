@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (at (set (push (push (push "" 10) 20) 30) 2 99) 2))

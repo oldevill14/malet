@@ -1,0 +1,2 @@
+(fn main () bool (ensures true)
+  (at (push (push (empty (seq bool)) true) false) 1))

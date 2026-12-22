@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (let a (push "" 10) (let b (set a 0 7) (let c (push a 2) (+ (at c 0) (at c 1))))))

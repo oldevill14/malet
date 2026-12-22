@@ -1,0 +1,6 @@
+(fn parse ((q seq)) (res int) (ensures true)
+  (if (= (len q) 1) (Ok (at q 0)) (Err int (Fault (code 1) (what "not one byte\0a")))))
+(fn main ((input raw)) seq (ensures true)
+  (check q input true
+    (match (parse q) ((Ok n) (push "" n)) ((Err f) (refuse (get f what))))
+    (refuse "never")))

@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (let q (loop i 1 9 ((q (empty (seq bool)))) (next (push q true))) (if (at q 9) 1 0)))

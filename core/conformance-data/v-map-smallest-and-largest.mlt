@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (mkey (mput (mput (empty (map int bool)) 9223372036854775807 true) -9223372036854775808 true) 0))

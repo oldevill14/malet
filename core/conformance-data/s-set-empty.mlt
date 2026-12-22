@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (len (set "" 0 0)))

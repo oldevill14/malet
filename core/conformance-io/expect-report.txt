@@ -30,7 +30,7 @@ r-character-before-text.mlt
 what: bad-character
 where: 2:1
 why: byte value 1
-want: only ASCII 32..126, tab, line feed, carriage return
+want: only ASCII 32..126, tab, line feed, carriage return, and inside a text also UTF-8 characters above 127
 fix: the text at 2:1
 
 r-check-branches-differ.mlt
@@ -65,14 +65,14 @@ r-check-name-in-bad.mlt
 what: unknown-name
 where: 1:65 main body
 why: s is not visible here
-want: a parameter of this function, or a let/loop name whose form encloses this place
+want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
 fix: the text at 1:65
 
 r-check-name-in-value.mlt
 what: unknown-name
 where: 1:52 main body
 why: s is not visible here
-want: a parameter of this function, or a let/loop name whose form encloses this place
+want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
 fix: the text at 1:52
 
 r-check-name-is-function.mlt
@@ -93,7 +93,7 @@ r-check-name-leaks.mlt
 what: unknown-name
 where: 1:80 main body
 why: s is not visible here
-want: a parameter of this function, or a let/loop name whose form encloses this place
+want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
 fix: the text at 1:80
 
 r-check-name-visible.mlt
@@ -121,7 +121,7 @@ r-done-in-next.mlt
 what: bad-form
 where: 1:58 main body
 why: done cannot start an expression
-want: an operator, if, let, loop, check, len, at, push, or a function call
+want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, a case, or a function call
 fix: the text at 1:58
 
 r-done-inside-if.mlt
@@ -135,7 +135,7 @@ r-done-outside-loop.mlt
 what: bad-form
 where: 1:32 main body
 why: done cannot start an expression
-want: an operator, if, let, loop, check, len, at, push, or a function call
+want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, a case, or a function call
 fix: the text at 1:32
 
 r-done-step-not-next.mlt
@@ -163,14 +163,14 @@ r-equal-raw.mlt
 what: wrong-type
 where: 1:50 main body
 why: input is raw
-want: int or bool for =
+want: int or bool for =; other types without raw are compared as (= (compare A B) 0)
 fix: the text at 1:50
 
 r-equal-seq.mlt
 what: wrong-type
 where: 1:36 main body
 why: "a" is seq
-want: int or bool for =
+want: int or bool for =; other types without raw are compared as (= (compare A B) 0)
 fix: the text at 1:36
 
 r-function-named-len.mlt
@@ -191,7 +191,7 @@ r-len-of-int.mlt
 what: wrong-type
 where: 1:37 main body
 why: 1 is int
-want: seq for len
+want: seq, (seq T) or (map K V) for len
 fix: the text at 1:37
 
 r-less-seq.mlt
@@ -331,14 +331,14 @@ r-not-equal-seq.mlt
 what: wrong-type
 where: 1:37 main body
 why: "a" is seq
-want: int or bool for !=
+want: int or bool for !=; other types without raw are compared as (!= (compare A B) 0)
 fix: the text at 1:37
 
 r-param-type-text.mlt
-what: bad-form
+what: unknown-type
 where: 1:11 f parameters
-why: text
-want: the type int, bool, seq or raw
+why: text is not a type declared before this place
+want: int, bool, seq, raw, a data type declared earlier, (seq TYPE), (map TYPE TYPE), (opt TYPE) or (res TYPE)
 fix: the text at 1:11
 
 r-push-bool.mlt
@@ -366,7 +366,7 @@ r-quote-inside-word.mlt
 what: unknown-name
 where: 1:37 main body
 why: a"b is not visible here
-want: a parameter of this function, or a let/loop name whose form encloses this place
+want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
 fix: the text at 1:37
 
 r-raw-as-output.mlt
@@ -387,21 +387,21 @@ r-raw-at.mlt
 what: wrong-type
 where: 1:56 main body
 why: input is raw
-want: seq for at
+want: seq, (seq T) or (map K V) for at
 fix: the text at 1:56
 
 r-raw-len.mlt
 what: wrong-type
 where: 1:57 main body
 why: input is raw
-want: seq for len
+want: seq, (seq T) or (map K V) for len
 fix: the text at 1:57
 
 r-raw-push.mlt
 what: wrong-type
 where: 1:49 main body
 why: input is raw
-want: seq for push
+want: seq or (seq T) for push
 fix: the text at 1:49
 
 r-refuse-count.mlt
@@ -415,63 +415,63 @@ r-refuse-in-argument.mlt
 what: bad-form
 where: 1:49 main body
 why: refuse is not in the last place of the body of a main that takes raw
-want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let or check
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, check or match
 fix: the text at 1:49
 
 r-refuse-in-done.mlt
 what: bad-form
 where: 1:75 main body
 why: refuse is not in the last place of the body of a main that takes raw
-want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let or check
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, check or match
 fix: the text at 1:75
 
 r-refuse-in-ensures.mlt
 what: bad-form
 where: 1:45 main ensures 1
 why: refuse is not in the last place of the body of a main that takes raw
-want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let or check
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, check or match
 fix: the text at 1:45
 
 r-refuse-in-if-condition.mlt
 what: bad-form
 where: 1:47 main body
 why: refuse is not in the last place of the body of a main that takes raw
-want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let or check
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, check or match
 fix: the text at 1:47
 
 r-refuse-in-let-value.mlt
 what: bad-form
 where: 1:50 main body
 why: refuse is not in the last place of the body of a main that takes raw
-want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let or check
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, check or match
 fix: the text at 1:50
 
 r-refuse-in-loop.mlt
 what: bad-form
 where: 1:70 main body
 why: refuse is not in the last place of the body of a main that takes raw
-want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let or check
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, check or match
 fix: the text at 1:70
 
 r-refuse-in-other-function.mlt
 what: bad-form
 where: 1:36 g body
 why: refuse is not in the last place of the body of a main that takes raw
-want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let or check
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, check or match
 fix: the text at 1:36
 
 r-refuse-in-refuse.mlt
 what: bad-form
 where: 1:51 main body
 why: refuse is not in the last place of the body of a main that takes raw
-want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let or check
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, check or match
 fix: the text at 1:51
 
 r-refuse-in-value-main.mlt
 what: bad-form
 where: 1:37 main body
 why: refuse is not in the last place of the body of a main that takes raw
-want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let or check
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, check or match
 fix: the text at 1:37
 
 r-refuse-int.mlt
@@ -485,7 +485,7 @@ r-refuse-main-seq-param.mlt
 what: bad-form
 where: 1:39 main body
 why: refuse is not in the last place of the body of a main that takes raw
-want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let or check
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, check or match
 fix: the text at 1:39
 
 r-refuse-raw.mlt
@@ -534,119 +534,119 @@ r-text-backslash-at-close.mlt
 what: bad-text
 where: 1:38
 why: the text opened at 1:37 contains \")
-want: " then characters 32..126 except " and \, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+want: " then characters 32..126 except " and \, visible characters above 127, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
 fix: the text at 1:38
 
 r-text-before-brackets.mlt
 what: bad-text
 where: 1:40
 why: the text opened at 1:37 is followed directly by x
-want: " then characters 32..126 except " and \, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+want: " then characters 32..126 except " and \, visible characters above 127, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
 fix: the text at 1:40
 
 r-text-delete-inside.mlt
 what: bad-character
 where: 1:38
 why: byte value 127
-want: only ASCII 32..126, tab, line feed, carriage return
+want: only ASCII 32..126, tab, line feed, carriage return, and inside a text also UTF-8 characters above 127
 fix: the text at 1:38
 
 r-text-escape-letter-n.mlt
 what: bad-text
 where: 1:38
 why: the text opened at 1:37 contains \n"
-want: " then characters 32..126 except " and \, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+want: " then characters 32..126 except " and \, visible characters above 127, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
 fix: the text at 1:38
 
 r-text-escape-of-direct.mlt
 what: bad-text
 where: 1:38
 why: the text opened at 1:37 contains \41, but byte 65 is written as itself
-want: " then characters 32..126 except " and \, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+want: " then characters 32..126 except " and \, visible characters above 127, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
 fix: the text at 1:38
 
 r-text-escape-of-space.mlt
 what: bad-text
 where: 1:38
 why: the text opened at 1:37 contains \20, but byte 32 is written as itself
-want: " then characters 32..126 except " and \, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+want: " then characters 32..126 except " and \, visible characters above 127, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
 fix: the text at 1:38
 
 r-text-escape-of-tilde.mlt
 what: bad-text
 where: 1:38
 why: the text opened at 1:37 contains \7e, but byte 126 is written as itself
-want: " then characters 32..126 except " and \, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+want: " then characters 32..126 except " and \, visible characters above 127, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
 fix: the text at 1:38
 
 r-text-escape-one-digit.mlt
 what: bad-text
 where: 1:38
 why: the text opened at 1:37 contains \a"
-want: " then characters 32..126 except " and \, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+want: " then characters 32..126 except " and \, visible characters above 127, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
 fix: the text at 1:38
 
 r-text-escape-upper-case.mlt
 what: bad-text
 where: 1:39
 why: the text opened at 1:37 contains \0A
-want: " then characters 32..126 except " and \, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+want: " then characters 32..126 except " and \, visible characters above 127, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
 fix: the text at 1:39
 
 r-text-line-end-inside.mlt
 what: bad-text
 where: 1:40
 why: the text opened at 1:37 contains byte 10 itself
-want: " then characters 32..126 except " and \, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+want: " then characters 32..126 except " and \, visible characters above 127, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
 fix: the text at 1:40
 
 r-text-not-closed.mlt
 what: bad-text
 where: 1:37
 why: the text opened at 1:37 is never closed
-want: " then characters 32..126 except " and \, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+want: " then characters 32..126 except " and \, visible characters above 127, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
 fix: the text at 1:37
 
 r-text-not-closed-in-line.mlt
 what: bad-text
 where: 1:42
 why: the text opened at 1:37 contains byte 10 itself
-want: " then characters 32..126 except " and \, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+want: " then characters 32..126 except " and \, visible characters above 127, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
 fix: the text at 1:42
 
 r-text-tab-inside.mlt
 what: bad-text
 where: 1:40
 why: the text opened at 1:37 contains byte 9 itself
-want: " then characters 32..126 except " and \, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+want: " then characters 32..126 except " and \, visible characters above 127, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
 fix: the text at 1:40
 
-r-text-thai-inside.mlt
-what: bad-character
+r-text-thai-escaped.mlt
+what: bad-text
 where: 1:38
-why: byte value 224
-want: only ASCII 32..126, tab, line feed, carriage return
+why: the text opened at 1:37 contains \e0\b8\81, but these bytes are the character ก, which is written as itself
+want: " then characters 32..126 except " and \, visible characters above 127, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
 fix: the text at 1:38
 
 r-text-then-text.mlt
 what: bad-text
 where: 1:40
 why: the text opened at 1:37 is followed directly by "
-want: " then characters 32..126 except " and \, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+want: " then characters 32..126 except " and \, visible characters above 127, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
 fix: the text at 1:40
 
 r-text-then-word.mlt
 what: bad-text
 where: 1:40
 why: the text opened at 1:37 is followed directly by x
-want: " then characters 32..126 except " and \, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+want: " then characters 32..126 except " and \, visible characters above 127, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
 fix: the text at 1:40
 
 r-text-touches-word.mlt
 what: unknown-function
 where: 1:33 main body
 why: len"a" is not a function declared before this one
-want: a function declared earlier in the file
+want: a function or case declared earlier in the file
 fix: the text at 1:33
 
 s-at-below.mlt

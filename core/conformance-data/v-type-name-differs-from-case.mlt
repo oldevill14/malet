@@ -1,0 +1,3 @@
+(data Money (Baht (satang int)))
+(fn main () int (ensures true)
+  (get (Baht (satang 7)) satang))

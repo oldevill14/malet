@@ -1,0 +1,3 @@
+(data Rank (Rank (amount int) (no int)))
+(fn main () int (ensures true)
+  (let m (mput (mput (mput (empty (map Rank bool)) (Rank (amount 900) (no 1)) true) (Rank (amount 250) (no 7)) true) (Rank (amount 250) (no 9)) true) (get (mkey m 0) amount)))

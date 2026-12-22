@@ -1,0 +1,3 @@
+(data Line (Line (qty int) (requires (> qty 0))))
+(fn main () int (ensures true)
+  (get (Line (qty 0)) qty))

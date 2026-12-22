@@ -1,0 +1,4 @@
+(fn twice ((n int)) int (ensures true) (* n 2))
+(data Box (Box (twice int) (requires (= (twice twice) 12))))
+(fn main () int (ensures true)
+  (get (Box (twice 6)) twice))

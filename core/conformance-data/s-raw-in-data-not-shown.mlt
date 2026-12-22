@@ -1,0 +1,3 @@
+(data Req (Req (body raw)))
+(fn f ((r Req)) seq (requires (match r ((Req _) false))) (ensures true) "")
+(fn main ((input raw)) seq (ensures true) (f (Req (body input))))

@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (muldiv (at "" 0) 1 0 down))

@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (mkey (empty (map int int)) 0))

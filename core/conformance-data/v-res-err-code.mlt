@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (match (Err int (Fault (code 2) (what "no file"))) ((Ok n) n) ((Err f) (get f code))))

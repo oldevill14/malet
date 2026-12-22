@@ -1,0 +1,4 @@
+(data A (A (n int)))
+(data B (B (n int)))
+(fn main () int (ensures true)
+  (compare (A (n 1)) (B (n 1))))

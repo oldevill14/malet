@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (let z 0 (muldiv 1 2 z half_even)))

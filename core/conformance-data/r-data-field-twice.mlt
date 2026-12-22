@@ -1,0 +1,3 @@
+(data A (A (n int) (n int)))
+(fn main () int (ensures true)
+  1)

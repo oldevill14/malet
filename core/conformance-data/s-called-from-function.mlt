@@ -1,0 +1,4 @@
+(data Pos (Pos (n int) (requires (> n 0))))
+(fn make ((k int)) Pos (ensures true) (Pos (n k)))
+(fn main () int (ensures true)
+  (get (make -1) n))

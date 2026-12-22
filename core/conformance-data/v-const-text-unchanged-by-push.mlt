@@ -1,0 +1,2 @@
+(const WORD "abc")
+(fn main () int (ensures true) (+ (* 10 (len WORD)) (len (push WORD 1))))

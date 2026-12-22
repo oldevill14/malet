@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (compare 9223372036854775807 -9223372036854775808))

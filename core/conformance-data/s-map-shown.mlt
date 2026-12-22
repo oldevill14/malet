@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (let m (mput (empty (map seq seq)) "a" "bc") (len (at m 1))))

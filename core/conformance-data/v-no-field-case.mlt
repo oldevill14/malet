@@ -1,0 +1,3 @@
+(data Unit (Unit))
+(fn main () int (ensures true)
+  (match (Unit) ((Unit) 1)))

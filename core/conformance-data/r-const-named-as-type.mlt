@@ -1,0 +1,3 @@
+(data P (Q))
+(const P 1)
+(fn main () int (ensures true) P)

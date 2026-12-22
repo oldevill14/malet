@@ -1,0 +1,2 @@
+(const LIMIT 5)
+(fn main () int (ensures true) (+ LIMIT 7))

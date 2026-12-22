@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (let a (push (push (empty (seq bool)) true) false) (let b (push a true) (let c (push a false) (+ (len a) (if (at c 2) 10 0))))))

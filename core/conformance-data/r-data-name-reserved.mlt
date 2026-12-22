@@ -1,0 +1,3 @@
+(data map (A))
+(fn main () int (ensures true)
+  1)

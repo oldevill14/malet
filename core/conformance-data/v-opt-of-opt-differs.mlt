@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (match (Some (None int)) ((Some a) (match a ((Some b) b) ((None) 1))) ((None) 0)))

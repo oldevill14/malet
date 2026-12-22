@@ -1,0 +1,4 @@
+(fn even ((n int)) bool (ensures true) (= (% n 2) 0))
+(data Pair (Pair (n int) (requires (even n))))
+(fn main () int (ensures true)
+  (get (Pair (n 4)) n))

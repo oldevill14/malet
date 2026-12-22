@@ -1,0 +1,3 @@
+(data Even (Even (n int) (requires (let h (/ n 2) (= (* h 2) n)))))
+(fn main () int (ensures true)
+  (get (Even (n 4)) n))

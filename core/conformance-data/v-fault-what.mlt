@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (len (get (Fault (code 404) (what "none")) what)))

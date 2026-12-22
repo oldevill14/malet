@@ -1,0 +1,3 @@
+(fn half ((n int)) (opt int) (ensures true) (if (= (% n 2) 0) (Some (/ n 2)) (None int)))
+(fn main () int (ensures true)
+  (match (half 12) ((Some h) h) ((None) -1)))

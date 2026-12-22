@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (match (Ok 5) ((Ok n) (+ n (+ n 1))) ((Err f) (get f code))))

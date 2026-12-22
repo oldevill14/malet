@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (let up 5 (muldiv up 1 1 up)))

@@ -1,0 +1,3 @@
+(fn f ((n int)) int (ensures true) (/ (let Z n Z) 0))
+(const Z 9)
+(fn main () int (ensures true) (f 6))

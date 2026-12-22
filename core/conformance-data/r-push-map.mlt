@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (len (push (empty (map int int)) 1)))

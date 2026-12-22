@@ -1,0 +1,4 @@
+(data In (In (n int)))
+(data Out (Out (in In)))
+(fn main () int (ensures true)
+  (get (get (Out (in (In (n 5)))) in) n))

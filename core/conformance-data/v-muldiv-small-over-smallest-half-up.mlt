@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (muldiv -4611686018427387904 1 -9223372036854775808 half_up))

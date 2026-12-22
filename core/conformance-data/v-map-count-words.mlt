@@ -1,0 +1,4 @@
+(fn add ((m (map seq int)) (w seq)) (map seq int) (ensures (>= (len result) (len m)))
+  (mput m w (match (mget m w) ((Some n) (+ n 1)) ((None) 1))))
+(fn main () int (ensures true)
+  (at (add (add (add (add (empty (map seq int)) "to") "be") "to") "to") 1))

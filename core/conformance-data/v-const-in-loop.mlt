@@ -1,0 +1,2 @@
+(const N 3)
+(fn main () int (ensures true) (loop i 1 N ((acc 0)) (next (+ acc i))))

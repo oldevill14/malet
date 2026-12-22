@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (compare (mput (empty (map int int)) 1 11) (mput (mput (empty (map int int)) 1 10) 2 20)))

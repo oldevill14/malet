@@ -1,0 +1,1791 @@
+r-brackets-data-form.mlt
+what: unbalanced-brackets
+where: 1:1
+why: the ( here is not closed before 2:1
+want: one ) for every (
+fix: add 2 ) to data P at 1:1, somewhere before 2:1
+
+r-brackets-extra-then-missing.mlt
+what: unbalanced-brackets
+where: 1:31
+why: ) with no ( before it
+want: one ) for every (
+fix: the text at 1:31
+
+r-brackets-form-without-name.mlt
+what: unbalanced-brackets
+where: 1:1
+why: the ( here is not closed before 2:1
+want: one ) for every (
+fix: add 1 ) to the form at 1:1, somewhere before 2:1
+
+r-brackets-in-text-not-counted.mlt
+what: unbalanced-brackets
+where: 1:1
+why: the ( here is not closed before 2:1
+want: one ) for every (
+fix: add 1 ) to fn f at 1:1, somewhere before 2:1
+
+r-brackets-last-form.mlt
+what: unbalanced-brackets
+where: 2:1
+why: the ( here is not closed before the end of the file
+want: one ) for every (
+fix: add 3 ) to fn main at 2:1, somewhere before the end of the file
+
+r-brackets-middle-form.mlt
+what: unbalanced-brackets
+where: 2:1
+why: the ( here is not closed before 4:1
+want: one ) for every (
+fix: add 2 ) to fn f at 2:1, somewhere before 4:1
+
+r-brackets-missing-then-extra.mlt
+what: unbalanced-brackets
+where: 1:1
+why: the ( here is not closed before 2:1
+want: one ) for every (
+fix: add 1 ) to fn f at 1:1, somewhere before 2:1
+
+r-brackets-odd-layout-then-missing.mlt
+what: unbalanced-brackets
+where: 5:1
+why: the ( here is not closed before the end of the file
+want: one ) for every (
+fix: add 2 ) to fn main at 5:1, somewhere before the end of the file
+
+r-case-declared-later.mlt
+what: unknown-function
+where: 2:9 main body
+why: Line is not a function or case declared before this place
+want: a function or case declared earlier in the file
+fix: the text at 2:9
+
+r-case-named-as-const.mlt
+what: name-in-use
+where: 2:10 P
+why: Q is the name of a constant
+want: a name that no visible value and no earlier function, type, case or constant has
+fix: rename Q at 2:10 and every use of it
+
+r-case-without-brackets.mlt
+what: unknown-name
+where: 3:10 main body
+why: Cash is a case, not a value by itself
+want: (Cash)
+fix: write (Cash) at 3:10
+
+r-column-counts-characters.mlt
+what: wrong-type
+where: 2:18 main body
+why: true is bool
+want: int for +
+fix: the text at 2:18
+
+r-compare-count.mlt
+what: wrong-count
+where: 2:3 main body
+why: compare has 1 parts after it
+want: 2 parts after compare: (compare A B)
+fix: the text at 2:3
+
+r-compare-raw.mlt
+what: wrong-type
+where: 1:61 main body
+why: input is raw
+want: a type with no raw inside for compare
+fix: the text at 1:61
+
+r-compare-raw-inside.mlt
+what: wrong-type
+where: 1:61 main body
+why: (Some input) is (opt raw), which has raw inside
+want: a type with no raw inside for compare
+fix: the text at 1:61
+
+r-compare-same-fields-other-type.mlt
+what: wrong-type
+where: 4:22 main body
+why: (B (n 1)) is B
+want: A, the same type as the left side of compare
+fix: the text at 4:22
+
+r-compare-types-differ.mlt
+what: wrong-type
+where: 2:14 main body
+why: true is bool
+want: int, the same type as the left side of compare
+fix: the text at 2:14
+
+r-const-as-type.mlt
+what: unknown-type
+where: 2:11 f parameters
+why: A is not a type declared before this place
+want: int, bool, seq, raw, a data type declared earlier, (seq TYPE), (map TYPE TYPE), (opt TYPE) or (res TYPE)
+fix: the text at 2:11
+
+r-const-bad-number.mlt
+what: bad-number
+where: 1:10 A
+why: 007
+want: 0, or digits not starting with 0, with an optional - in front
+fix: the text at 1:10
+
+r-const-called.mlt
+what: unknown-function
+where: 2:33 main body
+why: A is a value, not a function
+want: a function or case declared earlier in the file
+fix: the text at 2:33
+
+r-const-expression.mlt
+what: bad-form
+where: 1:10 A
+why: (+ 1 2) is not a literal
+want: a number, true, false or a text as the value of a constant
+fix: the text at 1:10
+
+r-const-inside-function.mlt
+what: bad-form
+where: 1:32 main body
+why: const cannot start an expression
+want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, a case, or a function call
+fix: the text at 1:32
+
+r-const-name-reserved.mlt
+what: bad-name
+where: 1:8
+why: try is a reserved word
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename try at 1:8 and every use of it
+
+r-const-named-as-case.mlt
+what: name-in-use
+where: 2:8
+why: Q is the name of a type or a case
+want: a name that no visible value and no earlier function, type or case has
+fix: rename Q at 2:8 and every use of it
+
+r-const-named-as-function.mlt
+what: name-in-use
+where: 2:8
+why: a is the name of this function or an earlier one
+want: a name that no visible value and no earlier function has
+fix: rename a at 2:8 and every use of it
+
+r-const-named-as-type.mlt
+what: name-in-use
+where: 2:8
+why: P is the name of a type or a case
+want: a name that no visible value and no earlier function, type or case has
+fix: rename P at 2:8 and every use of it
+
+r-const-of-const.mlt
+what: bad-form
+where: 2:10 B
+why: A is not a literal
+want: a number, true, false or a text as the value of a constant
+fix: the text at 2:10
+
+r-const-only.mlt
+what: no-main
+where: 1:1
+why: no function is named main
+want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY)
+fix: add a main function
+
+r-const-twice.mlt
+what: name-in-use
+where: 2:8
+why: A is the name of a constant
+want: a name that no visible value and no earlier function, type, case or constant has
+fix: rename A at 2:8 and every use of it
+
+r-const-used-before.mlt
+what: unknown-name
+where: 1:32 main body
+why: LIMIT is a constant declared later; only earlier constants can be used
+want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+fix: the text at 1:32
+
+r-const-with-type.mlt
+what: bad-form
+where: 1:1
+why: (const A int 1)
+want: (const NAME LITERAL)
+fix: the text at 1:1
+
+r-const-without-value.mlt
+what: bad-form
+where: 1:1
+why: (const A)
+want: (const NAME LITERAL)
+fix: the text at 1:1
+
+r-const-wrong-type.mlt
+what: wrong-type
+where: 2:35 main body
+why: A is seq
+want: int for +
+fix: the text at 2:35
+
+r-data-case-name-reserved.mlt
+what: bad-name
+where: 1:12 Pay
+why: Some is a reserved word
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename Some at 1:12 and every use of it
+
+r-data-case-of-other-type.mlt
+what: name-in-use
+where: 2:10 C
+why: B is the name of a type or a case
+want: a name that no visible value and no earlier function, type or case has
+fix: rename B at 2:10 and every use of it
+
+r-data-case-twice.mlt
+what: name-in-use
+where: 1:14 A
+why: B is the name of a type or a case
+want: a name that no visible value and no earlier function, type or case has
+fix: rename B at 1:14 and every use of it
+
+r-data-case-without-brackets.mlt
+what: bad-form
+where: 1:11 Pay
+why: Cash
+want: (CASE (FIELD TYPE) ... (requires E) ...)
+fix: the text at 1:11
+
+r-data-field-after-requires.mlt
+what: bad-form
+where: 1:39 A case A
+why: a field after a requires
+want: every field before the first requires
+fix: move (m int) at 1:39 before the first requires
+
+r-data-field-name-reserved.mlt
+what: bad-name
+where: 1:17 Pay case Pay
+why: len is a reserved word
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename len at 1:17 and every use of it
+
+r-data-field-twice.mlt
+what: name-in-use
+where: 1:21 A case A
+why: n is already visible here
+want: a name that no visible value and no earlier function has
+fix: rename n at 1:21 and every use of it
+
+r-data-field-without-type.mlt
+what: bad-form
+where: 1:12 A case A
+why: n
+want: (FIELD TYPE) or (requires E) in a case
+fix: the text at 1:12
+
+r-data-holds-itself.mlt
+what: unknown-type
+where: 1:37 Tree case Tree
+why: Tree is the type being declared; a type cannot hold itself
+want: int, bool, seq, raw, a data type declared earlier, (seq TYPE), (map TYPE TYPE), (opt TYPE) or (res TYPE)
+fix: the text at 1:37
+
+r-data-many-cases-share-type-name.mlt
+what: name-in-use
+where: 1:10 A
+why: A is the name of a type or a case
+want: a name that no visible value and no earlier function, type or case has
+fix: rename A at 1:10 and every use of it
+
+r-data-name-reserved.mlt
+what: bad-name
+where: 1:7
+why: map is a reserved word
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename map at 1:7 and every use of it
+
+r-data-named-as-function.mlt
+what: name-in-use
+where: 2:7
+why: f is the name of this function or an earlier one
+want: a name that no visible value and no earlier function has
+fix: rename f at 2:7 and every use of it
+
+r-data-no-case.mlt
+what: bad-form
+where: 1:1
+why: (data Pay)
+want: (data NAME CASE ...) with at least one case (CASE (FIELD TYPE) ... (requires E) ...)
+fix: the text at 1:1
+
+r-data-only.mlt
+what: no-main
+where: 1:1
+why: no function is named main
+want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY)
+fix: add a main function
+
+r-data-requires-int.mlt
+what: wrong-type
+where: 1:30 A case A requires 1
+why: n is int
+want: bool for requires
+fix: the text at 1:30
+
+r-data-requires-later-function.mlt
+what: unknown-function
+where: 1:31 A case A requires 1
+why: ok is this function or is declared later; only earlier functions can be called
+want: a function or case declared earlier in the file
+fix: the text at 1:31
+
+r-data-requires-let-is-field.mlt
+what: name-in-use
+where: 1:35 A case A requires 1
+why: n is already visible here
+want: a name that no visible value and no earlier function has
+fix: rename n at 1:35 and every use of it
+
+r-data-requires-makes-itself.mlt
+what: unknown-function
+where: 1:39 A case A requires 1
+why: A is not a function or case declared before this place
+want: a function or case declared earlier in the file
+fix: the text at 1:39
+
+r-data-requires-other-case.mlt
+what: unknown-name
+where: 1:45 A case C requires 1
+why: n is not visible here
+want: a field of this case, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+fix: the text at 1:45
+
+r-data-type-later.mlt
+what: unknown-type
+where: 1:15 A case A
+why: B is declared later; only earlier types can be used
+want: int, bool, seq, raw, a data type declared earlier, (seq TYPE), (map TYPE TYPE), (opt TYPE) or (res TYPE)
+fix: the text at 1:15
+
+r-data-type-twice.mlt
+what: name-in-use
+where: 2:7
+why: A is the name of a type or a case
+want: a name that no visible value and no earlier function, type or case has
+fix: rename A at 2:7 and every use of it
+
+r-empty-count.mlt
+what: wrong-count
+where: 2:8 main body
+why: empty has 0 parts after it
+want: 1 parts after empty: (empty TYPE)
+fix: the text at 2:8
+
+r-empty-opt.mlt
+what: wrong-type
+where: 2:15 main body
+why: (opt int) has no empty value
+want: (empty (seq TYPE)) or (empty (map TYPE TYPE))
+fix: the text at 2:15
+
+r-empty-seq.mlt
+what: bad-form
+where: 2:8 main body
+why: (empty seq)
+want: a text of no characters, the one way to write the empty row of int
+fix: write "" at 2:8
+
+r-empty-seq-int.mlt
+what: bad-form
+where: 2:8 main body
+why: (empty (seq int))
+want: a text of no characters, the one way to write the empty row of int
+fix: write "" at 2:8
+
+r-empty-value.mlt
+what: bad-form
+where: 2:15 main body
+why: 5
+want: int, bool, seq, raw, a data type declared earlier, (seq TYPE), (map TYPE TYPE), (opt TYPE) or (res TYPE)
+fix: the text at 2:15
+
+r-equal-data.mlt
+what: wrong-type
+where: 3:10 main body
+why: (A) is A
+want: int or bool for =; other types without raw are compared as (= (compare A B) 0)
+fix: the text at 3:10
+
+r-err-text.mlt
+what: wrong-type
+where: 2:19 main body
+why: "no file" is seq
+want: Fault for Err
+fix: the text at 2:19
+
+r-err-without-type.mlt
+what: wrong-count
+where: 2:10 main body
+why: Err has 1 parts after it
+want: 2 parts after Err: (Err TYPE FAULT)
+fix: the text at 2:10
+
+r-fault-declared-again.mlt
+what: name-in-use
+where: 1:7
+why: Fault is the name of a type or a case
+want: a name that no visible value and no earlier function, type or case has
+fix: rename Fault at 1:7 and every use of it
+
+r-field-extra.mlt
+what: bad-field
+where: 3:32 main body
+why: tax is not a field of Line
+want: every field of Line once, in the declared order
+fix: write (Line (qty E) (price E)) at 3:8
+
+r-field-missing-all.mlt
+what: bad-field
+where: 3:8 main body
+why: qty is missing
+want: every field of Line once, in the declared order
+fix: write (Line (qty E) (price E)) at 3:8
+
+r-field-missing-first.mlt
+what: bad-field
+where: 3:14 main body
+why: price is written where qty must be
+want: every field of Line once, in the declared order
+fix: write (Line (qty E) (price E)) at 3:8
+
+r-field-missing-last.mlt
+what: bad-field
+where: 3:8 main body
+why: price is missing
+want: every field of Line once, in the declared order
+fix: write (Line (qty E) (price E)) at 3:8
+
+r-field-named-as-const.mlt
+what: name-in-use
+where: 2:13 P case P
+why: n is the name of a constant
+want: a name that no visible value and no earlier function, type, case or constant has
+fix: rename n at 2:13 and every use of it
+
+r-field-named-as-type-of-value.mlt
+what: wrong-type
+where: 6:6 main body
+why: (Other (qty 1) (price 1)) is Other
+want: Line for parameter l of f
+fix: the text at 6:6
+
+r-field-names-before-types.mlt
+what: bad-field
+where: 3:25 main body
+why: cost is not a field of Line
+want: every field of Line once, in the declared order
+fix: write (Line (qty E) (price E)) at 3:8
+
+r-field-order.mlt
+what: bad-field
+where: 3:14 main body
+why: price is written where qty must be
+want: every field of Line once, in the declared order
+fix: write (Line (qty E) (price E)) at 3:8
+
+r-field-twice.mlt
+what: bad-field
+where: 3:22 main body
+why: qty is written twice
+want: every field of Line once, in the declared order
+fix: write (Line (qty E) (price E)) at 3:8
+
+r-field-unknown.mlt
+what: bad-field
+where: 3:14 main body
+why: count is not a field of Line
+want: every field of Line once, in the declared order
+fix: write (Line (qty E) (price E)) at 3:8
+
+r-field-without-value.mlt
+what: bad-form
+where: 3:14 main body
+why: (qty) is not (FIELD E)
+want: every field of Line once, in the declared order
+fix: write (Line (qty E) (price E)) at 3:8
+
+r-field-wrong-type.mlt
+what: wrong-type
+where: 3:19 main body
+why: true is bool
+want: int for field qty of Line
+fix: the text at 3:19
+
+r-fields-without-names.mlt
+what: bad-form
+where: 3:14 main body
+why: 2 is not (FIELD E)
+want: every field of Line once, in the declared order
+fix: write (Line (qty E) (price E)) at 3:8
+
+r-function-named-as-case.mlt
+what: name-in-use
+where: 2:5
+why: B is the name of a type or a case
+want: a name that no visible value and no earlier function, type or case has
+fix: rename B at 2:5 and every use of it
+
+r-function-named-as-const.mlt
+what: name-in-use
+where: 2:5
+why: a is the name of a constant
+want: a name that no visible value and no earlier function, type, case or constant has
+fix: rename a at 2:5 and every use of it
+
+r-get-count.mlt
+what: wrong-count
+where: 3:3 main body
+why: get has 1 parts after it
+want: 2 parts after get: (get E FIELD)
+fix: the text at 3:3
+
+r-get-field-in-brackets.mlt
+what: bad-field
+where: 3:33 main body
+why: (qty) is not a field of Line
+want: one of the fields of Line: qty, price
+fix: the text at 3:33
+
+r-get-many-cases.mlt
+what: wrong-type
+where: 3:8 main body
+why: (Credit (days 3)) is Pay, a type with 3 cases
+want: a data type with one case for get; match opens the others
+fix: the text at 3:8
+
+r-get-of-int.mlt
+what: wrong-type
+where: 2:8 main body
+why: 5 is int
+want: a data type with one case for get
+fix: the text at 2:8
+
+r-get-of-opt.mlt
+what: wrong-type
+where: 2:8 main body
+why: (Some 5) is (opt int), a type with 2 cases
+want: a data type with one case for get; match opens the others
+fix: the text at 2:8
+
+r-get-unknown-field.mlt
+what: bad-field
+where: 3:33 main body
+why: count is not a field of Line
+want: one of the fields of Line: qty, price
+fix: the text at 3:33
+
+r-hex-above-highest.mlt
+what: bad-number
+where: 1:32 main body
+why: 0x8000000000000000
+want: a whole number from -9223372036854775808 to 9223372036854775807, which is 0x7fffffffffffffff
+fix: the text at 1:32
+
+r-hex-leading-zero.mlt
+what: bad-number
+where: 1:32 main body
+why: 0x0a
+want: 0x0, or 0x and digits 0-9 a-f not starting with 0, with no sign in front
+fix: the text at 1:32
+
+r-hex-negative.mlt
+what: bad-number
+where: 1:32 main body
+why: -0x1
+want: 0x0, or 0x and digits 0-9 a-f not starting with 0, with no sign in front
+fix: the text at 1:32
+
+r-hex-no-digits.mlt
+what: bad-number
+where: 1:32 main body
+why: 0x
+want: 0x0, or 0x and digits 0-9 a-f not starting with 0, with no sign in front
+fix: the text at 1:32
+
+r-hex-other-letter.mlt
+what: bad-number
+where: 1:32 main body
+why: 0x1g
+want: 0x0, or 0x and digits 0-9 a-f not starting with 0, with no sign in front
+fix: the text at 1:32
+
+r-hex-plus.mlt
+what: bad-number
+where: 1:32 main body
+why: +0x1
+want: 0x0, or 0x and digits 0-9 a-f not starting with 0, with no sign in front
+fix: the text at 1:32
+
+r-hex-two-zeros.mlt
+what: bad-number
+where: 1:32 main body
+why: 0x00
+want: 0x0, or 0x and digits 0-9 a-f not starting with 0, with no sign in front
+fix: the text at 1:32
+
+r-hex-upper-case-digit.mlt
+what: bad-number
+where: 1:32 main body
+why: 0x1F
+want: 0x0, or 0x and digits 0-9 a-f not starting with 0, with no sign in front
+fix: the text at 1:32
+
+r-hex-upper-case-x.mlt
+what: bad-number
+where: 1:32 main body
+why: 0X1f
+want: 0x0, or 0x and digits 0-9 a-f not starting with 0, with no sign in front
+fix: the text at 1:32
+
+r-hex-very-long.mlt
+what: bad-number
+where: 1:32 main body
+why: 0x1111111111111111111111111111111111111111
+want: a whole number from -9223372036854775808 to 9223372036854775807, which is 0x7fffffffffffffff
+fix: the text at 1:32
+
+r-hidden-outside-text.mlt
+what: bad-character
+where: 1:32
+why: byte value 226
+want: only ASCII 32..126, tab, line feed, carriage return, and inside a text also UTF-8 characters above 127
+fix: the text at 1:32
+
+r-let-named-as-case.mlt
+what: name-in-use
+where: 3:8 main body
+why: B is the name of a type or a case
+want: a name that no visible value and no earlier function, type or case has
+fix: rename B at 3:8 and every use of it
+
+r-let-named-as-const.mlt
+what: name-in-use
+where: 2:37 main body
+why: n is the name of a constant
+want: a name that no visible value and no earlier function, type, case or constant has
+fix: rename n at 2:37 and every use of it
+
+r-main-returns-data.mlt
+what: no-main
+where: 2:1
+why: main has no parameters and returns A
+want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY)
+fix: the text at 2:1
+
+r-map-equal.mlt
+what: wrong-type
+where: 2:10 main body
+why: (mput (mput (mput (empty (map int int))  is (map int int)
+want: int or bool for =; other types without raw are compared as (= (compare A B) 0)
+fix: the text at 2:10
+
+r-map-get-is-opt.mlt
+what: wrong-type
+where: 2:6 main body
+why: (mget (mput (mput (mput (empty (map int  is (opt int)
+want: int for +
+fix: the text at 2:6
+
+r-map-get-of-row.mlt
+what: wrong-type
+where: 2:16 main body
+why: "abc" is seq
+want: (map K V) for mget
+fix: the text at 2:16
+
+r-map-get-wrong-key.mlt
+what: wrong-type
+where: 2:74 main body
+why: "a" is seq
+want: int for the key of mget
+fix: the text at 2:74
+
+r-map-key-index-bool.mlt
+what: wrong-type
+where: 2:67 main body
+why: true is bool
+want: int for mkey
+fix: the text at 2:67
+
+r-map-key-raw.mlt
+what: wrong-type
+where: 1:16 f parameters
+why: the key type raw has raw inside
+want: a key type with no raw inside, so that keys can be compared
+fix: the text at 1:16
+
+r-map-key-raw-inside.mlt
+what: wrong-type
+where: 2:16 f parameters
+why: the key type (opt In) has raw inside
+want: a key type with no raw inside, so that keys can be compared
+fix: the text at 2:16
+
+r-map-put-count.mlt
+what: wrong-count
+where: 2:8 main body
+why: mput has 2 parts after it
+want: 3 parts after mput: (mput M K V)
+fix: the text at 2:8
+
+r-map-put-wrong-value.mlt
+what: wrong-type
+where: 2:74 main body
+why: true is bool
+want: int for the value of mput
+fix: the text at 2:74
+
+r-map-type-count.mlt
+what: wrong-count
+where: 1:11 f parameters
+why: map has 1 types after it
+want: (map TYPE TYPE)
+fix: the text at 1:11
+
+r-match-as-step.mlt
+what: bad-form
+where: 2:23 main body
+why: (match (Some 1) ((Some n) (next n)) ((No
+want: the loop step: (next E ...), possibly inside (let NAME E STEP) or (done C E STEP)
+fix: the text at 2:23
+
+r-match-bind-in-other-case.mlt
+what: unknown-name
+where: 2:40 main body
+why: n is not visible here
+want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+fix: the text at 2:40
+
+r-match-bind-is-function.mlt
+what: name-in-use
+where: 2:26 main body
+why: main is the name of this function or an earlier one
+want: a name that no visible value and no earlier function has
+fix: rename main at 2:26 and every use of it
+
+r-match-bind-leaks.mlt
+what: unknown-name
+where: 2:47 main body
+why: n is not visible here
+want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+fix: the text at 2:47
+
+r-match-bind-reserved.mlt
+what: bad-name
+where: 2:26 main body
+why: get is a reserved word
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename get at 2:26 and every use of it
+
+r-match-bind-too-few.mlt
+what: wrong-count
+where: 4:38 main body
+why: Line has 1 names after it
+want: 2 names, one per field of Line; _ for a value that is not used
+fix: the text at 4:38
+
+r-match-bind-too-many.mlt
+what: wrong-count
+where: 2:33 main body
+why: None has 1 names after it
+want: 0 names, one per field of None; _ for a value that is not used
+fix: the text at 2:33
+
+r-match-bind-twice.mlt
+what: name-in-use
+where: 4:46 main body
+why: n is already visible here
+want: a name that no visible value and no earlier function has
+fix: rename n at 4:46 and every use of it
+
+r-match-bind-visible.mlt
+what: name-in-use
+where: 2:35 main body
+why: n is already visible here
+want: a name that no visible value and no earlier function has
+fix: rename n at 2:35 and every use of it
+
+r-match-case-without-brackets.mlt
+what: bad-form
+where: 2:32 main body
+why: (None 0) is not ((CASE BIND ...) E)
+want: every case of (opt int) once, in the declared order, and no other
+fix: write (match E ((Some _) E) ((None) E)) at 2:3
+
+r-match-else-word.mlt
+what: bad-form
+where: 3:28 main body
+why: (_ 1) is not ((CASE BIND ...) E)
+want: every case of Pay once, in the declared order, and no other
+fix: write (match E ((Cash) E) ((Card _) E) ((Credit _) E)) at 3:3
+
+r-match-extra.mlt
+what: missing-case
+where: 2:43 main body
+why: Err is not a case of (opt int)
+want: every case of (opt int) once, in the declared order, and no other
+fix: write (match E ((Some _) E) ((None) E)) at 2:3
+
+r-match-missing-last.mlt
+what: missing-case
+where: 3:3 main body
+why: Credit is missing
+want: every case of Pay once, in the declared order, and no other
+fix: write (match E ((Cash) E) ((Card _) E) ((Credit _) E)) at 3:3
+
+r-match-missing-middle.mlt
+what: missing-case
+where: 3:28 main body
+why: Credit is written where Card must be
+want: every case of Pay once, in the declared order, and no other
+fix: write (match E ((Cash) E) ((Card _) E) ((Credit _) E)) at 3:3
+
+r-match-no-case.mlt
+what: missing-case
+where: 2:3 main body
+why: Some is missing
+want: every case of (opt int) once, in the declared order, and no other
+fix: write (match E ((Some _) E) ((None) E)) at 2:3
+
+r-match-of-int.mlt
+what: wrong-type
+where: 2:10 main body
+why: 5 is int
+want: a data type, (opt T) or (res T) for match
+fix: the text at 2:10
+
+r-match-of-seq.mlt
+what: wrong-type
+where: 2:10 main body
+why: "a" is seq
+want: a data type, (opt T) or (res T) for match
+fix: the text at 2:10
+
+r-match-order.mlt
+what: missing-case
+where: 2:19 main body
+why: None is written where Some must be
+want: every case of (opt int) once, in the declared order, and no other
+fix: write (match E ((Some _) E) ((None) E)) at 2:3
+
+r-match-other-cases.mlt
+what: missing-case
+where: 3:28 main body
+why: _ is not a case of Pay
+want: every case of Pay once, in the declared order, and no other
+fix: write (match E ((Cash) E) ((Card _) E) ((Credit _) E)) at 3:3
+
+r-match-twice.mlt
+what: missing-case
+where: 2:32 main body
+why: Some is written twice
+want: every case of (opt int) once, in the declared order, and no other
+fix: write (match E ((Some _) E) ((None) E)) at 2:3
+
+r-match-types-differ.mlt
+what: wrong-type
+where: 2:40 main body
+why: false is bool
+want: int, the same type as the first case of match
+fix: the text at 2:40
+
+r-match-unused-is-not-a-name.mlt
+what: unknown-name
+where: 2:29 main body
+why: _ is not visible here
+want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+fix: the text at 2:29
+
+r-muldiv-bool.mlt
+what: wrong-type
+where: 2:13 main body
+why: true is bool
+want: int for muldiv
+fix: the text at 2:13
+
+r-muldiv-no-rounding.mlt
+what: wrong-count
+where: 2:3 main body
+why: muldiv has 3 parts after it
+want: 4 parts after muldiv: (muldiv A B C ROUND)
+fix: the text at 2:3
+
+r-muldiv-unknown-rounding.mlt
+what: bad-form
+where: 2:17 main body
+why: nearest
+want: down, up, half_up or half_even as the last part of muldiv
+fix: the text at 2:17
+
+r-nested-equal-seq.mlt
+what: wrong-type
+where: 2:10 main body
+why: "a" is seq
+want: int or bool for =; other types without raw are compared as (= (compare A B) 0)
+fix: the text at 2:10
+
+r-next-in-match.mlt
+what: bad-form
+where: 2:55 main body
+why: next cannot start an expression
+want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, a case, or a function call
+fix: the text at 2:55
+
+r-no-field-case-with-value.mlt
+what: bad-form
+where: 3:16 main body
+why: 5 is not (FIELD E)
+want: every field of Unit once, in the declared order
+fix: write (Unit) at 3:10
+
+r-none-with-value.mlt
+what: bad-form
+where: 2:16 main body
+why: 5
+want: int, bool, seq, raw, a data type declared earlier, (seq TYPE), (map TYPE TYPE), (opt TYPE) or (res TYPE)
+fix: the text at 2:16
+
+r-none-without-brackets.mlt
+what: unknown-name
+where: 2:10 main body
+why: None is a case, not a value by itself
+want: (None TYPE)
+fix: write (None TYPE) at 2:10
+
+r-none-without-type.mlt
+what: wrong-count
+where: 2:10 main body
+why: None has 0 parts after it
+want: 1 parts after None: (None TYPE)
+fix: the text at 2:10
+
+r-not-utf-8-before-other-errors.mlt
+what: bad-character
+where: 2:16
+why: byte value 255
+want: only ASCII 32..126, tab, line feed, carriage return, and inside a text also UTF-8 characters above 127
+fix: the text at 2:16
+
+r-not-utf-8-cut-character.mlt
+what: bad-character
+where: 2:9
+why: byte value 224
+want: only ASCII 32..126, tab, line feed, carriage return, and inside a text also UTF-8 characters above 127
+fix: the text at 2:9
+
+r-not-utf-8-in-text.mlt
+what: bad-character
+where: 2:10
+why: byte value 255
+want: only ASCII 32..126, tab, line feed, carriage return, and inside a text also UTF-8 characters above 127
+fix: the text at 2:10
+
+r-opt-is-not-its-value.mlt
+what: wrong-type
+where: 2:6 main body
+why: (Some 1) is (opt int)
+want: int for +
+fix: the text at 2:6
+
+r-opt-type-count.mlt
+what: wrong-count
+where: 1:11 f parameters
+why: opt has 2 types after it
+want: (opt TYPE)
+fix: the text at 1:11
+
+r-opt-type-word-alone.mlt
+what: bad-form
+where: 1:11 f parameters
+why: opt
+want: int, bool, seq, raw, a data type declared earlier, (seq TYPE), (map TYPE TYPE), (opt TYPE) or (res TYPE)
+fix: the text at 1:11
+
+r-opt-types-differ.mlt
+what: wrong-type
+where: 2:28 main body
+why: (None bool) is (opt bool)
+want: (opt int), the same type as the other branch of if
+fix: the text at 2:28
+
+r-parameter-named-as-const.mlt
+what: name-in-use
+where: 2:9 f parameters
+why: n is the name of a constant
+want: a name that no visible value and no earlier function, type, case or constant has
+fix: rename n at 2:9 and every use of it
+
+r-parameter-named-as-type.mlt
+what: name-in-use
+where: 2:9 f parameters
+why: A is the name of a type or a case
+want: a name that no visible value and no earlier function, type or case has
+fix: rename A at 2:9 and every use of it
+
+r-push-map.mlt
+what: wrong-type
+where: 2:14 main body
+why: (empty (map int int)) is (map int int)
+want: seq or (seq T) for push
+fix: the text at 2:14
+
+r-push-row-of-other.mlt
+what: wrong-type
+where: 2:32 main body
+why: (empty (seq bool)) is (seq bool)
+want: seq for push
+fix: the text at 2:32
+
+r-push-wrong-element.mlt
+what: wrong-type
+where: 2:33 main body
+why: 1 is int
+want: bool for push
+fix: the text at 2:33
+
+r-raw-deep-in-key.mlt
+what: wrong-type
+where: 4:49 main body
+why: the key type C has raw inside
+want: a key type with no raw inside, so that keys can be compared
+fix: the text at 4:49
+
+r-refuse-in-match-not-tail.mlt
+what: bad-form
+where: 1:87 main body
+why: refuse is not in the last place of the body of a main that takes raw
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, check or match
+fix: the text at 1:87
+
+r-refuse-in-match-value.mlt
+what: bad-form
+where: 1:56 main body
+why: refuse is not in the last place of the body of a main that takes raw
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, check or match
+fix: the text at 1:56
+
+r-requires-as-field.mlt
+what: bad-form
+where: 3:11 main body
+why: (n 1 2) is not (FIELD E)
+want: every field of A once, in the declared order
+fix: write (A (n E)) at 3:8
+
+r-reserved-get.mlt
+what: bad-name
+where: 2:8 main body
+why: get is a reserved word
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename get at 2:8 and every use of it
+
+r-reserved-muldiv.mlt
+what: bad-name
+where: 1:5
+why: muldiv is a reserved word
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename muldiv at 1:5 and every use of it
+
+r-round-word-as-form.mlt
+what: unknown-function
+where: 2:4 main body
+why: down is not a function declared before this one
+want: a function or case declared earlier in the file
+fix: the text at 2:4
+
+r-row-types-differ.mlt
+what: wrong-type
+where: 2:20 main body
+why: (empty (seq bool)) is (seq bool)
+want: seq, the same type as the other branch of if
+fix: the text at 2:20
+
+r-seq-int.mlt
+what: bad-form
+where: 1:11 f parameters
+why: (seq int)
+want: seq, the one way to write a row of int; the empty one is ""
+fix: write seq at 1:11
+
+r-seq-type-count.mlt
+what: wrong-count
+where: 1:11 f parameters
+why: seq has 2 types after it
+want: (seq TYPE)
+fix: the text at 1:11
+
+r-seq-type-empty-brackets.mlt
+what: wrong-count
+where: 1:11 f parameters
+why: seq has 0 types after it
+want: (seq TYPE)
+fix: the text at 1:11
+
+r-set-count.mlt
+what: wrong-count
+where: 2:8 main body
+why: set has 2 parts after it
+want: 3 parts after set: (set E I V)
+fix: the text at 2:8
+
+r-set-element-bool.mlt
+what: wrong-type
+where: 2:21 main body
+why: true is bool
+want: int for set
+fix: the text at 2:21
+
+r-set-index-bool.mlt
+what: wrong-type
+where: 2:19 main body
+why: true is bool
+want: int for set
+fix: the text at 2:19
+
+r-set-map.mlt
+what: wrong-type
+where: 2:13 main body
+why: (empty (map int int)) is (map int int)
+want: seq or (seq T) for set
+fix: the text at 2:13
+
+r-set-raw.mlt
+what: wrong-type
+where: 1:48 main body
+why: input is raw
+want: seq or (seq T) for set
+fix: the text at 1:48
+
+r-some-count.mlt
+what: wrong-count
+where: 2:10 main body
+why: Some has 2 parts after it
+want: 1 parts after Some: (Some E)
+fix: the text at 2:10
+
+r-text-escapes-spell-later-character.mlt
+what: bad-text
+where: 2:12
+why: the text opened at 2:8 contains \e0\b8\81, but these bytes are the character ก, which is written as itself
+want: " then characters 32..126 except " and \, visible characters above 127, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+fix: the text at 2:12
+
+r-text-four-byte-in-escapes.mlt
+what: bad-text
+where: 2:9
+why: the text opened at 2:8 contains \f0\9f\98\80, but these bytes are the character 😀, which is written as itself
+want: " then characters 32..126 except " and \, visible characters above 127, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+fix: the text at 2:9
+
+r-text-hidden-009f.mlt
+what: bad-text
+where: 1:39
+why: the text opened at 1:37 contains the hidden character U+009F itself
+want: " then characters 32..126 except " and \, visible characters above 127, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+fix: write \c2\9f at 1:39
+
+r-text-hidden-00ad.mlt
+what: bad-text
+where: 1:39
+why: the text opened at 1:37 contains the hidden character U+00AD itself
+want: " then characters 32..126 except " and \, visible characters above 127, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+fix: write \c2\ad at 1:39
+
+r-text-hidden-061c.mlt
+what: bad-text
+where: 1:39
+why: the text opened at 1:37 contains the hidden character U+061C itself
+want: " then characters 32..126 except " and \, visible characters above 127, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+fix: write \d8\9c at 1:39
+
+r-text-hidden-180e.mlt
+what: bad-text
+where: 1:39
+why: the text opened at 1:37 contains the hidden character U+180E itself
+want: " then characters 32..126 except " and \, visible characters above 127, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+fix: write \e1\a0\8e at 1:39
+
+r-text-hidden-200b.mlt
+what: bad-text
+where: 1:39
+why: the text opened at 1:37 contains the hidden character U+200B itself
+want: " then characters 32..126 except " and \, visible characters above 127, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+fix: write \e2\80\8b at 1:39
+
+r-text-hidden-200f.mlt
+what: bad-text
+where: 1:39
+why: the text opened at 1:37 contains the hidden character U+200F itself
+want: " then characters 32..126 except " and \, visible characters above 127, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+fix: write \e2\80\8f at 1:39
+
+r-text-hidden-2028.mlt
+what: bad-text
+where: 1:39
+why: the text opened at 1:37 contains the hidden character U+2028 itself
+want: " then characters 32..126 except " and \, visible characters above 127, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+fix: write \e2\80\a8 at 1:39
+
+r-text-hidden-202e.mlt
+what: bad-text
+where: 1:39
+why: the text opened at 1:37 contains the hidden character U+202E itself
+want: " then characters 32..126 except " and \, visible characters above 127, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+fix: write \e2\80\ae at 1:39
+
+r-text-hidden-2060.mlt
+what: bad-text
+where: 1:39
+why: the text opened at 1:37 contains the hidden character U+2060 itself
+want: " then characters 32..126 except " and \, visible characters above 127, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+fix: write \e2\81\a0 at 1:39
+
+r-text-hidden-206f.mlt
+what: bad-text
+where: 1:39
+why: the text opened at 1:37 contains the hidden character U+206F itself
+want: " then characters 32..126 except " and \, visible characters above 127, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+fix: write \e2\81\af at 1:39
+
+r-text-hidden-after-text.mlt
+what: bad-text
+where: 1:40
+why: the text opened at 1:37 is followed directly by U+202E
+want: " then characters 32..126 except " and \, visible characters above 127, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+fix: the text at 1:40
+
+r-text-hidden-e0000.mlt
+what: bad-text
+where: 1:39
+why: the text opened at 1:37 contains the hidden character U+E0000 itself
+want: " then characters 32..126 except " and \, visible characters above 127, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+fix: write \f3\a0\80\80 at 1:39
+
+r-text-hidden-e007f.mlt
+what: bad-text
+where: 1:39
+why: the text opened at 1:37 contains the hidden character U+E007F itself
+want: " then characters 32..126 except " and \, visible characters above 127, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+fix: write \f3\a0\81\bf at 1:39
+
+r-text-hidden-feff.mlt
+what: bad-text
+where: 1:39
+why: the text opened at 1:37 contains the hidden character U+FEFF itself
+want: " then characters 32..126 except " and \, visible characters above 127, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+fix: write \ef\bb\bf at 1:39
+
+r-text-hidden-fff9.mlt
+what: bad-text
+where: 1:39
+why: the text opened at 1:37 contains the hidden character U+FFF9 itself
+want: " then characters 32..126 except " and \, visible characters above 127, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+fix: write \ef\bf\b9 at 1:39
+
+r-text-hidden-fffb.mlt
+what: bad-text
+where: 1:39
+why: the text opened at 1:37 contains the hidden character U+FFFB itself
+want: " then characters 32..126 except " and \, visible characters above 127, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+fix: write \ef\bf\bb at 1:39
+
+r-text-lowest-hidden-character.mlt
+what: bad-text
+where: 2:9
+why: the text opened at 2:8 contains the hidden character U+0080 itself
+want: " then characters 32..126 except " and \, visible characters above 127, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+fix: write \c2\80 at 2:9
+
+r-text-thai-in-escapes.mlt
+what: bad-text
+where: 2:10
+why: the text opened at 2:8 contains \e0\b8\81, but these bytes are the character ก, which is written as itself
+want: " then characters 32..126 except " and \, visible characters above 127, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+fix: the text at 2:10
+
+r-text-two-byte-in-escapes.mlt
+what: bad-text
+where: 2:9
+why: the text opened at 2:8 contains \c3\a9, but these bytes are the character é, which is written as itself
+want: " then characters 32..126 except " and \, visible characters above 127, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+fix: the text at 2:9
+
+r-text-visible-after-hidden-in-escapes.mlt
+what: bad-text
+where: 1:44
+why: the text opened at 1:37 contains \c2\a9, but these bytes are the character ©, which is written as itself
+want: " then characters 32..126 except " and \, visible characters above 127, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+fix: the text at 1:44
+
+r-thai-after-text.mlt
+what: bad-text
+where: 2:11
+why: the text opened at 2:8 is followed directly by ก
+want: " then characters 32..126 except " and \, visible characters above 127, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+fix: the text at 2:11
+
+r-thai-as-name.mlt
+what: bad-character
+where: 2:8
+why: byte value 224
+want: only ASCII 32..126, tab, line feed, carriage return, and inside a text also UTF-8 characters above 127
+fix: the text at 2:8
+
+r-thai-inside-name.mlt
+what: bad-character
+where: 2:9
+why: byte value 224
+want: only ASCII 32..126, tab, line feed, carriage return, and inside a text also UTF-8 characters above 127
+fix: the text at 2:9
+
+r-try-as-loop-step.mlt
+what: bad-form
+where: 3:54 main body
+why: (try a (half 2) (next a))
+want: the loop step: (next E ...), possibly inside (let NAME E STEP) or (done C E STEP)
+fix: the text at 3:54
+
+r-try-body-not-res.mlt
+what: wrong-type
+where: 3:48 main body
+why: a is int
+want: (res T) for the body of try
+fix: the text at 3:48
+
+r-try-name-in-use.mlt
+what: name-in-use
+where: 3:47 f body
+why: a is already visible here
+want: a name that no visible value and no earlier function has
+fix: rename a at 3:47 and every use of it
+
+r-try-name-in-value.mlt
+what: unknown-name
+where: 3:48 f body
+why: a is not visible here
+want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+fix: the text at 3:48
+
+r-try-name-reserved.mlt
+what: bad-name
+where: 3:40 f body
+why: len is a reserved word
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename len at 3:40 and every use of it
+
+r-try-of-int.mlt
+what: wrong-type
+where: 1:39 main body
+why: 1 is int
+want: (res T) for try
+fix: the text at 1:39
+
+r-try-of-opt.mlt
+what: wrong-type
+where: 1:42 f body
+why: (Some 1) is (opt int)
+want: (res T) for try
+fix: the text at 1:42
+
+r-try-refuse-in-body.mlt
+what: bad-form
+where: 3:55 main body
+why: refuse is not in the last place of the body of a main that takes raw
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, check or match
+fix: the text at 3:55
+
+r-try-without-name.mlt
+what: wrong-count
+where: 3:35 f body
+why: try has 2 parts after it
+want: 3 parts after try: (try NAME E BODY)
+fix: the text at 3:35
+
+r-type-as-call.mlt
+what: unknown-function
+where: 3:11 main body
+why: Pay is a type; its values are made by its cases
+want: (Cash) or (Card (last4 E)) or (Credit (days E))
+fix: the text at 3:11
+
+r-type-is-a-case.mlt
+what: unknown-type
+where: 2:11 f parameters
+why: Cash is a case of the type Pay, not a type
+want: int, bool, seq, raw, a data type declared earlier, (seq TYPE), (map TYPE TYPE), (opt TYPE) or (res TYPE)
+fix: the text at 2:11
+
+r-type-is-a-number.mlt
+what: bad-form
+where: 1:15 A case A
+why: 5
+want: int, bool, seq, raw, a data type declared earlier, (seq TYPE), (map TYPE TYPE), (opt TYPE) or (res TYPE)
+fix: the text at 1:15
+
+r-type-named-as-const.mlt
+what: name-in-use
+where: 2:7
+why: P is the name of a constant
+want: a name that no visible value and no earlier function, type, case or constant has
+fix: rename P at 2:7 and every use of it
+
+r-type-word-unknown.mlt
+what: bad-form
+where: 1:11 f parameters
+why: (list int)
+want: int, bool, seq, raw, a data type declared earlier, (seq TYPE), (map TYPE TYPE), (opt TYPE) or (res TYPE)
+fix: the text at 1:11
+
+r-with-many-cases.mlt
+what: wrong-type
+where: 3:16 main body
+why: (Credit (days 1)) is Pay, a type with 3 cases
+want: a data type with one case for with; match opens the others
+fix: the text at 3:16
+
+r-with-no-field.mlt
+what: wrong-count
+where: 3:8 main body
+why: with has 1 parts after it
+want: (with E (FIELD V) ...)
+fix: the text at 3:8
+
+r-with-order.mlt
+what: bad-field
+where: 3:49 main body
+why: qty is written after price
+want: fields of Line, each at most once, in the declared order: qty, price
+fix: write (with E (qty E) (price E)) at 3:8
+
+r-with-part-not-field.mlt
+what: bad-form
+where: 3:39 main body
+why: qty is not (FIELD E)
+want: fields of Line, each at most once, in the declared order: qty, price
+fix: the text at 3:39
+
+r-with-twice.mlt
+what: bad-field
+where: 3:47 main body
+why: qty is written twice
+want: fields of Line, each at most once, in the declared order: qty, price
+fix: write (with E (qty E)) at 3:8
+
+r-with-unknown-field.mlt
+what: bad-field
+where: 3:39 main body
+why: count is not a field of Line
+want: fields of Line, each at most once, in the declared order: qty, price
+fix: the text at 3:39
+
+r-with-wrong-type.mlt
+what: wrong-type
+where: 3:44 main body
+why: "" is seq
+want: int for field qty of Line
+fix: the text at 3:44
+
+s-called-from-function.mlt
+what: data-invalid
+where: 1:34 Pos requires 1, called from 2:39 make, called from 4:8 main
+why: n = -1
+want: (> n 0)
+fix: the value made at 2:39, or requires 1 of Pos
+
+s-const-in-data-why.mlt
+what: data-invalid
+where: 2:30 P requires 1, called from 3:37 main
+why: TOP = 5, n = 6
+want: (<= n TOP)
+fix: the value made at 3:37, or requires 1 of P
+
+s-const-in-why.mlt
+what: requires-false
+where: 2:31 f requires 1, called from 3:32 main
+why: TOP = 5, n = 6
+want: (<= n TOP)
+fix: the call at 3:32, or requires 1 of f
+
+s-const-later-same-name-not-shown.mlt
+what: divide-by-zero
+where: 1:36 f body, called from 3:32 main
+why: (/ 6 0); n = 6
+want: a divisor that is not 0
+fix: the expression at 1:36, or a requires of f that keeps such values out
+
+s-data-requires-calls-function-that-stops.mlt
+what: divide-by-zero
+where: 1:39 part body, called from 2:33 Q, called from 3:37 main
+why: (/ 10 0); n = 0
+want: a divisor that is not 0
+fix: the expression at 1:39, or a requires of part that keeps such values out
+
+s-field-name-is-not-a-value.mlt
+what: overflow
+where: 4:48 main body
+why: (* 500 9223372036854775807) = 4611686018427387903500; l = (Line (qty 2) (price 500))
+want: a result from -9223372036854775808 to 9223372036854775807
+fix: the expression at 4:48
+
+s-fields-before-requires.mlt
+what: divide-by-zero
+where: 4:29 main body
+why: (/ 1 0)
+want: a divisor that is not 0
+fix: the expression at 4:29
+
+s-fields-left-to-right.mlt
+what: divide-by-zero
+where: 4:19 main body
+why: (/ 1 0)
+want: a divisor that is not 0
+fix: the expression at 4:19
+
+s-map-at-below.mlt
+what: index-outside
+where: 2:3 main body
+why: index -1, len 3
+want: an index from 0 to len - 1
+fix: the expression at 2:3
+
+s-map-at-len.mlt
+what: index-outside
+where: 2:68 main body
+why: index 3, len 3; m = len 3: (1 10) (3 30) (5 50)
+want: an index from 0 to len - 1
+fix: the expression at 2:68
+
+s-map-key-at-len.mlt
+what: index-outside
+where: 2:3 main body
+why: index 3, len 3
+want: an index from 0 to len - 1
+fix: the expression at 2:3
+
+s-map-key-of-empty.mlt
+what: index-outside
+where: 2:3 main body
+why: index 0, len 0
+want: an index from 0 to len - 1
+fix: the expression at 2:3
+
+s-map-shown.mlt
+what: index-outside
+where: 2:53 main body
+why: index 1, len 1; m = len 1: ((len 1: 97) (len 2: 98 99))
+want: an index from 0 to len - 1
+fix: the expression at 2:53
+
+s-match-shows-bound.mlt
+what: divide-by-zero
+where: 2:29 main body
+why: (/ 8 0); n = 8
+want: a divisor that is not 0
+fix: the expression at 2:29
+
+s-match-value-first.mlt
+what: index-outside
+where: 2:16 main body
+why: index 0, len 0
+want: an index from 0 to len - 1
+fix: the expression at 2:16
+
+s-muldiv-by-zero.mlt
+what: divide-by-zero
+where: 2:12 main body
+why: (muldiv 1 2 0 half_even); z = 0
+want: a divisor that is not 0
+fix: the expression at 2:12
+
+s-muldiv-overflow.mlt
+what: overflow
+where: 2:3 main body
+why: (muldiv 9223372036854775807 2 1 down) = 18446744073709551614
+want: a result from -9223372036854775808 to 9223372036854775807
+fix: the expression at 2:3
+
+s-muldiv-parts-before-check.mlt
+what: index-outside
+where: 2:11 main body
+why: index 0, len 0
+want: an index from 0 to len - 1
+fix: the expression at 2:11
+
+s-muldiv-rounds-out-of-range.mlt
+what: overflow
+where: 2:3 main body
+why: (muldiv 6148914691236517205 3 2 up) = 9223372036854775808
+want: a result from -9223372036854775808 to 9223372036854775807
+fix: the expression at 2:3
+
+s-muldiv-smallest-over-minus-one.mlt
+what: overflow
+where: 2:3 main body
+why: (muldiv -9223372036854775808 1 -1 down) = 9223372036854775808
+want: a result from -9223372036854775808 to 9223372036854775807
+fix: the expression at 2:3
+
+s-raw-in-data-not-shown.mlt
+what: requires-false
+where: 2:31 f requires 1, called from 3:43 main
+why: r = (Req (body (raw len 5)))
+want: (match r ((Req _) false))
+fix: the call at 3:43, or requires 1 of f
+
+s-requires-calls-function.mlt
+what: data-invalid
+where: 2:36 Pair requires 1, called from 4:8 main
+why: n = 3
+want: (even n)
+fix: the value made at 4:8, or requires 1 of Pair
+
+s-requires-example.mlt
+what: data-invalid
+where: 2:13 Line requires 1, called from 3:37 main
+why: qty = 0
+want: (> qty 0)
+fix: the value made at 3:37, or requires 1 of Line
+
+s-requires-first-false.mlt
+what: data-invalid
+where: 1:38 Line requires 1, called from 3:8 main
+why: qty = 0
+want: (> qty 0)
+fix: the value made at 3:8, or requires 1 of Line
+
+s-requires-in-many-cases.mlt
+what: data-invalid
+where: 1:46 Card requires 1, called from 3:10 main
+why: last4 = len 3: 49 50 51
+want: (= (len last4) 4)
+fix: the value made at 3:10, or requires 1 of Card
+
+s-requires-overflows.mlt
+what: overflow
+where: 1:37 Big requires 1, called from 3:8 main
+why: (+ 9223372036854775807 1) = 9223372036854775808; n = 9223372036854775807
+want: a result from -9223372036854775808 to 9223372036854775807
+fix: the expression at 1:37
+
+s-requires-second-false.mlt
+what: data-invalid
+where: 2:34 Line requires 2, called from 4:8 main
+why: price = -1
+want: (>= price 0)
+fix: the value made at 4:8, or requires 2 of Line
+
+s-requires-text-not-ascii.mlt
+what: data-invalid
+where: 1:34 Tag requires 1, called from 3:13 main
+why: t = len 3: 224 184 129
+want: (= (compare t "ก\0a") 0)
+fix: the value made at 3:13, or requires 1 of Tag
+
+s-row-at-shows-values.mlt
+what: index-outside
+where: 2:58 main body
+why: index 2, len 2; q = len 2: true false
+want: an index from 0 to len - 1
+fix: the expression at 2:58
+
+s-row-of-data-shown.mlt
+what: index-outside
+where: 4:68 main body
+why: index 1, len 1; q = len 1: (Line (qty 2) (price 500))
+want: an index from 0 to len - 1
+fix: the expression at 4:68
+
+s-set-at-len.mlt
+what: index-outside
+where: 2:8 main body
+why: index 3, len 3
+want: an index from 0 to len - 1
+fix: the expression at 2:8
+
+s-set-below.mlt
+what: index-outside
+where: 2:8 main body
+why: index -1, len 3
+want: an index from 0 to len - 1
+fix: the expression at 2:8
+
+s-set-empty.mlt
+what: index-outside
+where: 2:8 main body
+why: index 0, len 0
+want: an index from 0 to len - 1
+fix: the expression at 2:8
+
+s-set-parts-before-check.mlt
+what: divide-by-zero
+where: 2:21 main body
+why: (/ 1 0)
+want: a divisor that is not 0
+fix: the expression at 2:21
+
+s-shown-more-than-eight.mlt
+what: index-outside
+where: 2:73 main body
+why: index 9, len 9; q = len 9: true true true true true true true true ...
+want: an index from 0 to len - 1
+fix: the expression at 2:73
+
+s-shown-nested.mlt
+what: requires-false
+where: 4:31 f requires 1, called from 6:65 main
+why: o = (Out (mids (len 1: (Mid ...))) (mid (Mid (in (In ...)) (gap (Some ...)))) (m (len 1: (3 (In ...)))) (none (None)))
+want: (= (len (get o mids)) 0)
+fix: the call at 6:65, or requires 1 of f
+
+s-shown-res.mlt
+what: requires-false
+where: 1:51 f requires 1, called from 3:3 main
+why: q = (Err (Fault (code 2) (what (len 2: 110 111)))), r = (Ok 5)
+want: (= (compare r q) 0)
+fix: the call at 3:3, or requires 1 of f
+
+s-try-stop-in-body.mlt
+what: divide-by-zero
+where: 4:57 main body
+why: (/ 1 0); a = 1
+want: a divisor that is not 0
+fix: the expression at 4:57
+
+s-with-breaks-requires.mlt
+what: data-invalid
+where: 2:34 Line requires 2, called from 4:8 main
+why: price = -5
+want: (>= price 0)
+fix: the value made at 4:8, or requires 2 of Line
+
+s-with-checks-first-broken.mlt
+what: data-invalid
+where: 2:13 Line requires 1, called from 4:8 main
+why: qty = 0
+want: (> qty 0)
+fix: the value made at 4:8, or requires 1 of Line
+
+s-with-checks-shared-condition.mlt
+what: data-invalid
+where: 1:48 Span requires 1, called from 3:8 main
+why: from = 6, to = 5
+want: (<= from to)
+fix: the value made at 3:8, or requires 1 of Span
+
+s-with-value-first.mlt
+what: divide-by-zero
+where: 4:25 main body
+why: (/ 1 0)
+want: a divisor that is not 0
+fix: the expression at 4:25

@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (let q (loop i 0 9 ((q "")) (next (push q 0))) (let r (loop i 0 9 ((r q)) (next (set r i (* i i)))) (loop i 0 9 ((s 0)) (next (+ s (at r i)))))))

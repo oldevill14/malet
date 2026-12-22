@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (compare (set "abc" 1 122) "azc"))

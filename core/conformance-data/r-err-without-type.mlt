@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (match (Err (Fault (code 1) (what ""))) ((Ok n) n) ((Err f) 0)))

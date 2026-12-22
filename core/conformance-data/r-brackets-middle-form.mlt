@@ -1,0 +1,5 @@
+(const A 1)
+(fn f () int (ensures true)
+  (+ 1 (* 2 3)
+(fn g () int (ensures true) 2)
+(fn main () int (ensures true) (f))

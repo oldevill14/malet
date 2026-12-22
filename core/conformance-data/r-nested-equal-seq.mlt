@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (if (= "a" "b") 1 0))

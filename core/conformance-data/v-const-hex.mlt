@@ -1,0 +1,2 @@
+(const MASK 0xff)
+(fn main () int (ensures true) (band MASK -1))

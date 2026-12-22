@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (compare (Ok 9) (Err int (Fault (code 0) (what "")))))

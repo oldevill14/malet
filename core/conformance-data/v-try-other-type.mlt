@@ -1,0 +1,4 @@
+(fn half ((n int)) (res int) (ensures true)
+  (if (= (% n 2) 0) (Ok (/ n 2)) (Err int (Fault (code n) (what "odd")))))
+(fn word ((n int)) (res seq) (ensures true) (try a (half n) (Ok (push "x" a))))
+(fn main () int (ensures true) (match (word 4) ((Ok s) (len s)) ((Err f) (get f code))))

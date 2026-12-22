@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (let get 1 1))

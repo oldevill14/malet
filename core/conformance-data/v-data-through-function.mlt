@@ -1,0 +1,5 @@
+(data Line (Line (qty int) (price int)
+  (requires (> qty 0)) (requires (>= price 0))))
+(fn cost ((l Line)) int (ensures true) (* (get l qty) (get l price)))
+(fn main () int (ensures true)
+  (cost (Line (qty 2) (price 500))))

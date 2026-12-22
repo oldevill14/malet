@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (compare (push (empty (seq seq)) "b") (push (push (empty (seq seq)) "a") "z")))

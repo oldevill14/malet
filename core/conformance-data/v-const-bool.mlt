@@ -1,0 +1,2 @@
+(const ON true)
+(fn main () bool (ensures true) ON)

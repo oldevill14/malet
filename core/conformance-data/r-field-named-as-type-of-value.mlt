@@ -1,0 +1,6 @@
+(data Line (Line (qty int) (price int)
+  (requires (> qty 0)) (requires (>= price 0))))
+(data Other (Other (qty int) (price int)))
+(fn f ((l Line)) int (ensures true) (get l qty))
+(fn main () int (ensures true)
+  (f (Other (qty 1) (price 1))))

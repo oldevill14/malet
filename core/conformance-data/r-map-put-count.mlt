@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (len (mput (mput (mput (mput (empty (map int int)) 5 50) 1 10) 3 30) 1)))

@@ -1,0 +1,4 @@
+(data A (A (a raw)))
+(data B (B (b (opt A))))
+(data C (C (c int) (d B)))
+(fn main () int (ensures true) (len (empty (map C int))))

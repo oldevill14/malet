@@ -1,0 +1,3 @@
+(data Req (Req (body raw)))
+(fn main ((input raw)) seq (ensures true)
+  (check q (get (Req (body input)) body) true q "no"))

@@ -1,0 +1,4 @@
+(data A (A (n int) (requires (ok n))))
+(fn ok ((n int)) bool (ensures true) true)
+(fn main () int (ensures true)
+  1)

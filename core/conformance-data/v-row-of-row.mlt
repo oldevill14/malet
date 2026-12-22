@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (at (at (push (push (empty (seq seq)) "a") "bc") 1) 0))

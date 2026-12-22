@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (let a (push (push (push "" 10) 20) 30) (let b (set a 0 99) (at a 0))))

@@ -1,0 +1,3 @@
+(data Span (Span (from int) (to int) (requires (<= from to))))
+(fn main () int (ensures true)
+  (get (with (Span (from 1) (to 5)) (from 6)) to))

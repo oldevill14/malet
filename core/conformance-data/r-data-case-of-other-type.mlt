@@ -1,0 +1,4 @@
+(data A (B))
+(data C (B))
+(fn main () int (ensures true)
+  1)

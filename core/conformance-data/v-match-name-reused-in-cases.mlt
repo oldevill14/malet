@@ -1,0 +1,3 @@
+(data E (L (n int)) (R (n int)))
+(fn main () int (ensures true)
+  (match (R (n 5)) ((L n) (- 0 n)) ((R n) n)))

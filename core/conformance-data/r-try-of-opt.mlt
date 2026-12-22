@@ -1,0 +1,2 @@
+(fn f () (res int) (ensures true) (try a (Some 1) (Ok a)))
+(fn main () int (ensures true) 1)

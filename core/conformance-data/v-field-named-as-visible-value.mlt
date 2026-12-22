@@ -1,0 +1,3 @@
+(data Box (Box (n int)))
+(fn main () int (ensures true)
+  (let n 3 (get (Box (n n)) n)))

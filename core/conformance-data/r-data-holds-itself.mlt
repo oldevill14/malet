@@ -1,0 +1,3 @@
+(data Tree (Tree (n int) (kids (seq Tree))))
+(fn main () int (ensures true)
+  1)

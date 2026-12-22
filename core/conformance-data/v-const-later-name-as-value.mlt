@@ -1,0 +1,3 @@
+(fn f ((LIMIT int)) int (ensures true) LIMIT)
+(const LIMIT 3)
+(fn main () int (ensures true) (+ (f 1) LIMIT))

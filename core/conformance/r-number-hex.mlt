@@ -1,1 +1,1 @@
-(fn main () int (ensures true) 0x10)
+(fn main () int (ensures true) 0X10)

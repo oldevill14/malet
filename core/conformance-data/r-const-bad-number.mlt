@@ -1,0 +1,2 @@
+(const A 007)
+(fn main () int (ensures true) A)

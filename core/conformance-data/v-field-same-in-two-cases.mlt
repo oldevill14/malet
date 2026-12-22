@@ -1,0 +1,3 @@
+(data Shape (Square (side int)) (Cube (side int)))
+(fn main () int (ensures true)
+  (match (Cube (side 8)) ((Square s) 0) ((Cube s) s)))

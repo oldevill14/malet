@@ -1,0 +1,3 @@
+(data Pay Cash)
+(fn main () int (ensures true)
+  1)

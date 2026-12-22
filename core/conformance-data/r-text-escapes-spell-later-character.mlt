@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (len "\e0\e0\b8\81"))

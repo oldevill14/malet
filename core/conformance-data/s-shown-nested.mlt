@@ -1,0 +1,6 @@
+(data In (In (n int) (t seq)))
+(data Mid (Mid (in In) (gap (opt int))))
+(data Out (Out (mids (seq Mid)) (mid Mid) (m (map int In)) (none (opt In))))
+(fn f ((o Out)) int (requires (= (len (get o mids)) 0)) (ensures true) 1)
+(fn main () int (ensures true)
+  (let i (In (n 1) (t "ab")) (let d (Mid (in i) (gap (Some 4))) (f (Out (mids (push (empty (seq Mid)) d)) (mid d) (m (mput (empty (map int In)) 3 i)) (none (None In)))))))

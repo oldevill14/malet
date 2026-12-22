@@ -1,0 +1,2 @@
+(const n 1)
+(fn main () int (ensures true) (let n 2 n))

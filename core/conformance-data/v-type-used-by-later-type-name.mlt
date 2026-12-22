@@ -1,0 +1,4 @@
+(fn f ((Later int)) int (ensures true) Later)
+(data Later (Later (n int)))
+(fn main () int (ensures true)
+  (f 2))

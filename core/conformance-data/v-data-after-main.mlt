@@ -1,0 +1,4 @@
+(fn main () int (ensures true)
+  1)
+(data Line (Line (qty int) (price int)
+  (requires (> qty 0)) (requires (>= price 0))))

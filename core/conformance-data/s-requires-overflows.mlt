@@ -1,0 +1,3 @@
+(data Big (Big (n int) (requires (> (+ n 1) 0))))
+(fn main () int (ensures true)
+  (get (Big (n 9223372036854775807)) n))

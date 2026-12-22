@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (len (push (empty (seq seq)) (empty (seq bool)))))

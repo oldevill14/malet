@@ -1,0 +1,4 @@
+(data Line (Line (qty int) (price int)
+  (requires (> qty 0)) (requires (>= price 0))))
+(fn main () int (ensures true)
+  (compare (Line (qty 1) (price 9)) (Line (qty 2) (price 1))))

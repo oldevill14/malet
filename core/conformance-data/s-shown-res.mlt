@@ -1,0 +1,3 @@
+(fn f ((r (res int)) (q (res int))) int (requires (= (compare r q) 0)) (ensures true) 1)
+(fn main () int (ensures true)
+  (f (Ok 5) (Err int (Fault (code 2) (what "no")))))

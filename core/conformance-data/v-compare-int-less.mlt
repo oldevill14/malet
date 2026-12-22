@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (compare 1 2))

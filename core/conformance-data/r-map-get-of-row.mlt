@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (match (mget "abc" 1) ((Some x) x) ((None) -1)))

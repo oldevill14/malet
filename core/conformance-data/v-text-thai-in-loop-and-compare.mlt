@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (compare "ก" (push (push (push "" 224) 184) 129)))

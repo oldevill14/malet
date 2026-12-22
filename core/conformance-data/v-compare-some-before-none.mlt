@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (compare (Some 9) (None int)))

@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (match (mget (mput (mput (empty (map seq int)) "b" 1) "ab" 2) "ab") ((Some x) x) ((None) 0)))

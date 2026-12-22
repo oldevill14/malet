@@ -1,0 +1,2 @@
+(const LOW -9223372036854775808)
+(fn main () int (ensures true) LOW)

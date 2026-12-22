@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (let q (push (push (empty (seq bool)) true) false) (if (at q 2) 1 0)))

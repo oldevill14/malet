@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (muldiv 6148914691236517205 3 2 up))
