@@ -1307,6 +1307,13 @@ why: the text opened at 2:8 contains the hidden character U+0080 itself
 want: " then characters 32..126 except " and \, visible characters above 127, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
 fix: write \c2\80 at 2:9
 
+r-text-thai-escaped.mlt
+what: bad-text
+where: 1:38
+why: the text opened at 1:37 contains \e0\b8\81, but these bytes are the character ก, which is written as itself
+want: " then characters 32..126 except " and \, visible characters above 127, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+fix: the text at 1:38
+
 r-text-thai-in-escapes.mlt
 what: bad-text
 where: 2:10

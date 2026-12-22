@@ -96,7 +96,6 @@ r-text-line-end-inside.mlt reject
 r-text-not-closed.mlt reject
 r-text-not-closed-in-line.mlt reject
 r-text-tab-inside.mlt reject
-r-text-thai-escaped.mlt reject
 r-text-then-text.mlt reject
 r-text-then-word.mlt reject
 r-text-touches-word.mlt reject
@@ -197,4 +196,3 @@ v-text-len.mlt value 2
 v-text-same-each-round.mlt value 9
 v-text-second.mlt value 110
 v-text-space-and-brackets.mlt value 5
-v-text-thai-inside.mlt value 3

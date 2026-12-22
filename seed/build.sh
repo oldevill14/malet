@@ -1,7 +1,7 @@
 #!/bin/sh
-# Turn a hand-written NAME.hex into the program NAME, fill in the hashes of pages 0 and 1
-# in its signature (lines 00004073/00004083 and 00004093/000040a3 of NAME.hex) and check
-# the signature. A seed whose page 1 is empty gets the all-zero-page hash there.
+# Turn a hand-written NAME.hex into the program NAME, fill in the hashes of pages 0 to 3
+# in its signature (lines 00004073 to 000040e3 of NAME.hex) and check
+# the signature. A page that is empty gets the all-zero-page hash there.
 # Usage: ./build.sh seed03
 set -eu
 name="$1"
@@ -15,5 +15,7 @@ fill() { # fill PAGE LINE1 LINE2
 make
 fill 0 00004073 00004083
 fill 1 00004093 000040a3
+fill 2 000040b3 000040c3
+fill 3 000040d3 000040e3
 make
 codesign --verify "$name" && echo "$name: built, signature valid"

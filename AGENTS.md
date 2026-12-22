@@ -3,7 +3,7 @@
 ## อ่านก่อนลงมือ
 
 - หลักของภาษาและสิ่งที่ตัดสินแล้ว: `docs/01-principles.md`
-- ข้อกำหนดของแกน: `docs/03-core-spec.md` ชุดทดสอบกลาง: `core/conformance/` `core/conformance-io/` และ `core/conformance-data/` (สองชุดหลังเมล็ดยังไม่รองรับ)
+- ข้อกำหนดของแกน: `docs/03-core-spec.md` ชุดทดสอบกลาง: `core/conformance/` `core/conformance-io/` และ `core/conformance-data/` (ชุดที่สองเมล็ดรองรับตั้งแต่รุ่นที่หก ชุดที่สามเมล็ดยังไม่รองรับ)
 - ที่มาของทุกอย่าง: `docs/00-history.md`
 
 ## กฎของสายเมล็ด
@@ -27,7 +27,7 @@
 
 ```sh
 python3 core/ref.py --suite core/conformance   # ตัวรันอ้างอิงกับชุดทดสอบกลาง
-python3 core/ref.py --suite core/conformance-io   # ข้อความ แถว การรับส่งข้อมูล คำสั่งระดับบิต (เมล็ดยังไม่รองรับ)
+python3 core/ref.py --suite core/conformance-io   # ข้อความ แถว การรับส่งข้อมูล คำสั่งระดับบิต
 python3 core/ref.py --suite core/conformance-data   # ข้อมูลที่ประกาศเอง แถวของชนิดอื่น ตารางค้น muldiv UTF-8 ในข้อความ ค่าคงที่ เลขฐานสิบหก try (เมล็ดยังไม่รองรับ)
 python3 core/model.py --seed 1                 # สุ่มเทียบแถว ตาราง set compare muldiv กับแบบจำลองไพธอน เปลี่ยนเลข seed ทุกครั้งที่แก้
 python3 core/ref.py --in DATA FILE.mlt         # รันโปรแกรมเดียวโดยให้ไฟล์ DATA เป็นข้อมูลเข้า ถ้าไม่ใส่ --in อ่านจาก stdin
@@ -36,6 +36,8 @@ cd seed && ./test.sh                           # เทสต์ของเม�
 cd seed && ./limits.sh seed05                  # ขีดขนาด การอ่านเข้า และไฟล์ผลลัพธ์
 python3 core/fuzz.py --seed 1 --count 300      # สุ่มโปรแกรมเทียบผล เปลี่ยนเลข seed ทุกครั้งที่แก้เมล็ด
 cd seed && ./conform.sh seed05 -v              # เมล็ดกับชุดทดสอบกลาง แสดงกรณีที่ไม่ตรง
+tests/self.sh                                 # ตัวแปลใน compiler/ แปลตัวเอง (จากเมล็ดและจากตัวรันอ้างอิง) แล้วรันทุกชุด
+cd seed && ./conform-io.sh seed06 -v           # เมล็ดรุ่นที่หกกับชุดทดสอบข้อความ แถว การรับส่งข้อมูล คำสั่งระดับบิต
 ```
 
 ผลช่วงทดสอบ (ทางชั่วคราว): โปรแกรมพิมพ์ `value N` หรือ `stop` เมล็ดพิมพ์ `reject` และจบด้วยรหัส 2 รหัส 3 คือเกินขีดขนาดของเมล็ด อ่านโปรแกรมเข้าไม่ได้ หรือสร้างไฟล์ผลลัพธ์ไม่ได้

@@ -186,6 +186,7 @@ r-text-hidden-feff.mlt reject
 r-text-hidden-fff9.mlt reject
 r-text-hidden-fffb.mlt reject
 r-text-lowest-hidden-character.mlt reject
+r-text-thai-escaped.mlt reject
 r-text-thai-in-escapes.mlt reject
 r-text-two-byte-in-escapes.mlt reject
 r-text-visible-after-hidden-in-escapes.mlt reject
@@ -420,6 +421,7 @@ v-text-surrogate-in-escapes.mlt value 3
 v-text-thai-counts-bytes.mlt value 6
 v-text-thai-first-byte.mlt value 224
 v-text-thai-in-loop-and-compare.mlt value 0
+v-text-thai-inside.mlt value 3
 v-text-thai-last-byte.mlt value 129
 v-text-two-byte-character.mlt value 2
 v-text-visible-around-hidden.mlt value 54
