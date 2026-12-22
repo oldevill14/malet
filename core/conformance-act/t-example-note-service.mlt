@@ -2,19 +2,24 @@
 (fn start ((db store)) State
   (ensures true)
   (State (count (do db size))))
+(fn posted ((s seq)) seq
+  (ensures (<= (len result) (len s)))
+  (loop i 0 (- (len s) 1) ((out ""))
+    (done (and (< i 7) (!= (at s i) (at "POST /\0a" i))) ""
+      (next (if (< i 7) out (push out (at s i)))))))
 (fn turn ((st State) (ev Event) (db store) (g gate) (out post)) State
   (ensures (>= (get result count) (get st count)))
   (match ev
     ((Request id body)
-      (check s body (and (>= (len s) 1) (<= (len s) 1000))
-        (match (do db append (do g actor "guest") "note" s)
-          ((Ok _) (let sent (do out reply id "saved")
+      (check s body (and (> (len (posted s)) 0) (<= (len s) 1007))
+        (match (do db append (do g actor "guest") "note" (posted s))
+          ((Ok _) (let sent (do out reply id "200 text\0asaved")
                     (with st (count (+ (get st count) 1)))))
-          ((Err f) (let sent (do out reply id (get f what)) st)))
-        (let sent (do out reply id "bad request") st)))
+          ((Err _) (let sent (do out reply id "500 text\0anot saved") st)))
+        (let sent (do out reply id "400 text\0abad request") st)))
     ((Answer _ _) st)
     ((Tick _) st)))
 (test one_note ((db (fake store)) (g (fake gate)) (out (fake post)))
-  (let a (turn (start db) (Request (id 1) (body (fake raw "milk"))) db g out)
+  (let a (turn (start db) (Request (id 1) (body (fake raw "POST /\0amilk"))) db g out)
     (and (= (get a count) 1)
-         (= (compare (at (acted out) 0) "reply 1 saved") 0))))
+         (= (compare (at (acted out) 0) "reply 1 200 text\0asaved") 0))))

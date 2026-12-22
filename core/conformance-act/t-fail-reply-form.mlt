@@ -1,0 +1,3 @@
+(fn main () int (ensures true) 0)
+(fn say ((p post) (s seq)) bool (ensures true) (do p reply 1 s))
+(test plain_words ((p (fake post))) (say p "saved"))

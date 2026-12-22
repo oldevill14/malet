@@ -155,6 +155,7 @@ t-fail-main-not-a-byte.mlt fail 1 of 1 tests, 0 faults
 t-fail-not-a-byte.mlt fail 1 of 1 tests, 0 faults
 t-fail-only-when-action-fails.mlt fail 1 of 1 tests, 1 faults
 t-fail-refuse.mlt fail 1 of 1 tests, 0 faults
+t-fail-reply-form.mlt fail 1 of 1 tests, 0 faults
 t-fail-round-write.mlt fail 1 of 1 tests, 2 faults
 t-fail-second-action.mlt fail 1 of 1 tests, 2 faults
 t-fail-stop.mlt fail 1 of 1 tests, 0 faults
@@ -181,6 +182,7 @@ t-pure.mlt pass 2 tests, 0 faults
 t-random.mlt pass 1 tests, 0 faults
 t-reject.mlt reject
 t-reply-again-after-stop.mlt pass 3 tests, 3 faults
+t-reply-form.mlt pass 3 tests, 23 faults
 t-round-events.mlt pass 1 tests, 0 faults
 t-round-stop-drops-only-itself.mlt pass 2 tests, 8 faults
 t-start-writes.mlt pass 1 tests, 2 faults

@@ -5,7 +5,7 @@ Each t_MODULE.mlt reads lines of hex fields separated by one space and answers o
 so one run takes many cases. A program that must stop is run on its own.
 """
 import base64, datetime, hashlib, hmac, json as pyjson
-import os, random, subprocess, sys, tempfile, time
+import html, os, random, re, subprocess, sys, tempfile, time, urllib.parse
 
 sys.dont_write_bytecode = True
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -370,7 +370,49 @@ def hash():
         ('(len (hash.to_hex (push "" -1)))', 'requires-false')]), len(out) + 2
 
 
-ALL = {'text': text, 'utf8': utf8, 'money': money, 'rand': rand, 'json': json, 'date': date, 'hash': hash}
+def web():
+    def decoded(raw):
+        """Python leaves a bad % and a bad byte in; std/web does not take them."""
+        try:
+            return None if re.search(rb'%(?![0-9a-fA-F]{2})', raw) else urllib.parse.unquote_to_bytes(raw).decode('utf-8').encode()
+        except UnicodeDecodeError:
+            return None
+
+    def value(raw, name):
+        for pair in raw.replace(b'+', b' ').split(b'&'):
+            k, _, v = pair.partition(b'=')
+            if decoded(k) == name:
+                return decoded(v)
+
+    def shown(v):
+        return 'none' if v is None else b'=' + v
+    out = []
+    pieces = [b'%', b'%4', b'%41', b'%zz', b'%e0%b8%81', b'%E0%B8', b'%ff', b'%00', b'%0a', b'%26', b'%3D', b'%2B', b'%25', b'a', b'b', b'+', b'=', b'&', b'?', b'/', b' ', b'\n', b'\x80', 'ก'.encode()]
+    for i in range(300):
+        raw = b''.join(R.choice(pieces) for _ in range(R.randrange(12)))
+        out += [(('decode', raw), shown(decoded(raw))), (('value', raw, 'a'), shown(value(raw, b'a')))]
+        keys = [R.choice(['a', 'b', 'ชื่อ', 'a b', '&=', words(4, 'ab')]) for _ in range(R.randrange(1, 5))]
+        pairs = [(k, words(8, 'aB1 +&=%?/#\n' + THAI)) for k in keys]
+        name = R.choice(keys) or 'zz'
+        query = urllib.parse.urlencode(pairs, quote_via=R.choice([urllib.parse.quote, urllib.parse.quote_plus]))
+        got = urllib.parse.parse_qs(query, keep_blank_values=True, strict_parsing=True).get(name)
+        out.append((('value', query, name), shown(got and got[0].encode())))
+        target = R.choice(['/', '//', '/a%20b', '/' + words(5, 'ab/.')]) + R.choice(['', '?', '?' + query, '?a?b=1'])
+        body, method = R.randbytes(R.randrange(6)) + raw, R.choice(['GET', 'POST', 'PUT', 'DELETE'])
+        path, _, rest = target.partition('?')
+        out.append((('read', f'{method} {target}\n'.encode() + body), b'|\0|'.join([method.encode(), path.encode(), rest.encode(), body])))
+        s = words(12, '&<>"\'a;' + THAI)
+        out.append((('escape', s), html.escape(s)))
+        kind, code = R.choice(['page', 'plain', 'json', 'failure']), R.choice([400, 404, 599])
+        start = {'page': '200 html', 'plain': '200 text', 'json': '200 json', 'failure': f'{code} text'}[kind]
+        out.append(((kind, s, code), f'{start}\n{s}'))
+    out += [(('read', s), 'none') for s in ('', 'GET', 'GET /', 'GET\n', '\n', 'GET\n / ', ' ')]
+    return compare('web', out) + stops('web', [
+        ('(len (web.failure 200 "ok"))', 'requires-false'),
+        ('(match (web.value "a=1" "") ((Some v) (len v)) ((None) 0))', 'requires-false')]), len(out) + 2
+
+
+ALL = {'text': text, 'utf8': utf8, 'money': money, 'rand': rand, 'json': json, 'date': date, 'hash': hash, 'web': web}
 
 if __name__ == '__main__':
     total = 0

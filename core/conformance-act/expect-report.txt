@@ -1008,6 +1008,14 @@ why: main ended with refuse
 want: true
 fix: the test, or what it calls
 
+t-fail-reply-form.mlt
+test plain_words
+what: requires-false
+where: 2:48 say body, called from 3:37 plain_words
+why: the BYTES of reply start with len 5: 115 97 118 101 100; s = len 5: 115 97 118 101 100
+want: CODE TYPE, a line feed and the body: CODE 200 to 599, TYPE html text json css js svg or png, and no body with 204 205 304
+fix: the expression at 2:48, or a requires of say that keeps such values out
+
 t-fail-round-write.mlt
 test two_rounds when this fails: the write at the end of turn, called at 13:79
 what: divide-by-zero

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reference runner for the Malet core, following docs/03-core-spec.md (sections 1-11).
+"""Reference runner for the Malet core, following docs/03-core-spec.md (sections 1-12).
 
 Temporary: written in Python and NOT in the seed lineage. It exists so the conformance
 suite has something to be checked against until a compiler in the language itself exists.
@@ -16,6 +16,9 @@ Usage: ref.py FILE.mlt          print the outcome: `value N`, `value true|false`
        ref.py --reports DIR     print the reports of all cases in the form of expect-report.txt
        ref.py --test FILE.mlt   run every test form of the program (section 12): `pass N tests, K faults` and exit
                                 code 0, or `fail M of N tests, K faults`, the reports, and exit code 1
+       ref.py --grant NAME=VALUE ... [--log FILE] [--tick MS] [--wait MS] [--most BYTES] FILE.mlt
+                                run a program that acts on the real outside, or a service, with the capabilities
+                                it is granted here and no others (section 12.8); see real.py
        ref.py --root DIR PATH   join DIR/PATH.mlt and every file it uses into one program on standard
                                 output (section 5); when that fails, the report goes to the error
                                 channel and the exit code is 2
@@ -29,7 +32,7 @@ from array import array
 from bisect import bisect_left, bisect_right
 from functools import lru_cache
 from itertools import accumulate
-import os, re, sys
+import os, re, sys, time
 
 MIN, MAX = -2 ** 63, 2 ** 63 - 1
 ROOM = 2 ** 27
@@ -84,6 +87,7 @@ FAULTS = {1: 'not found', 2: 'already there', 3: 'not allowed', 4: 'timed out', 
 RUN = {}                                     # the test being run: fallible actions so far, the one that must fail, its place
 CTX = {}                                     # where the checker is and what it knows, see start
 USED = [0]                                   # elements stored by this run
+LATE = []                                    # when the running round must have ended, if it must (time.monotonic)
 STACK = []                                   # running calls: (function, place of the call)
 
 
@@ -244,6 +248,11 @@ def use(k):
     USED[0] += k
     if USED[0] > ROOM:
         raise MemoryError
+
+
+def on_time():
+    if LATE and time.monotonic() > LATE[0]:
+        raise Limit('out-of-time')
 
 
 class Node(tuple):
@@ -633,6 +642,7 @@ def dest_ok(d):
 
 
 ENCODED = re.compile(rb'%2[ef]|%5c', re.I)   # . / and \ that the other side may decode into a way out of the root
+REPLY = re.compile(rb'(?:(?!204|205|304)[2-5][0-9]{2} (?:html|text|json|css|js|svg|png)\n|(?:204|205|304) (?:html|text|json|css|js|svg|png)\n\Z)')
 HOST = re.compile(rb'[a-z][a-z0-9+.-]*://([a-z0-9][a-z0-9._-]*|\[[0-9a-f:.]+\])(:[0-9]+)?/', re.I)
 
 
@@ -1485,6 +1495,7 @@ def ev(e, env, fns):
         vals = [ev(init, env, fns) for _, init, _ in accs]
         names = [n for n, _, _ in accs]
         for i in range(lo, hi + 1):
+            on_time()
             vals = ev(st, {**env, var: i, **dict(zip(names, vals))}, fns)
             if type(vals) is tuple:   # done
                 return vals[0]
@@ -1587,6 +1598,7 @@ def some_name(name, e, env, fns):
 
 
 def call(fns, name, args, pos):
+    on_time()
     f = fns[name]
     env = dict(zip(f['params'], args))
     STACK.append([name, pos, 'body'])
@@ -1639,6 +1651,10 @@ class Held(World):
 
     def drop(self):
         vars(self).update(self.before)
+
+    def keep(self):
+        """Write what the round held back. False when that failed."""
+        return True
 
 
 class FakeFiles(World):
@@ -1714,15 +1730,23 @@ class FakeNet(World):
             raise Fail(3)
         if wait <= 0:
             raise Fail(4)
-        if root + dest not in self.answers:
+        return self.send(root + dest, data, wait)
+
+    def send(self, dest, data, wait):
+        if dest not in self.answers:
             raise Fail(1)
-        return self.answers[root + dest]
+        return self.answers[dest]
 
 
 class FakePost(Held):
     def __init__(self):
         super().__init__()
         self.answered = set()
+        self.begin()
+
+    def fail(self, id_):
+        """The system answers this request, because the program tried to with a text that is no reply. The round is dropped."""
+        self.before['answered'].add(id_)
 
     def reply(self, fn, root, id_, data):
         new = id_ not in self.answered
@@ -1738,20 +1762,24 @@ class FakeStore(Held):
         super().__init__()
         self.entries = []
 
+    def time(self):
+        return 0
+
     def append(self, fn, root, who, topic, data):
-        self.entries.append(('Added', len(self.entries) + 1, 0, who, fn, topic, data))
+        self.entries.append(('Added', len(self.entries) + 1, self.time(), who, fn, topic, data))
         return len(self.entries)
 
     def save(self, fn, root, who, data):
-        self.entries.append(('Saved', len(self.entries) + 1, 0, who, data))
+        self.entries.append(('Saved', len(self.entries) + 1, self.time(), who, data))
         return len(self.entries)
 
     def erase(self, fn, root, who, no):
         if not 1 <= no <= len(self.entries) or self.entries[no - 1][0] == 'Erased':
             raise Fail(1)
+        time_ = self.time()
         for i, e in enumerate(self.entries):
             if e[1] == no or e[0] == 'Saved':   # any state may hold what is erased, even one saved before it was appended
-                self.entries[i] = ('Erased', e[1], 0, who)
+                self.entries[i] = ('Erased', e[1], time_, who)
         return no
 
     def read(self, fn, root, first, count):
@@ -1769,7 +1797,7 @@ class FakeGate(World):
         return name
 
 
-# The one table between the language and the world. Running a program for real needs the same table with real worlds.
+# The table between the language and the world in a test. real.py makes the real worlds with the same methods.
 FAKES = {'files': FakeFiles, 'clock': FakeClock, 'random': FakeRandom, 'net': FakeNet, 'post': FakePost,
          'store': FakeStore, 'gate': FakeGate}
 
@@ -1808,6 +1836,10 @@ def act(e, env, fns):
             for p, v in zip(takes, vals)]
     if verb == 'actor':
         some_name(vals[0], e, env, fns)
+    if verb == 'reply' and not REPLY.match(vals[1]):
+        c.world.fail(vals[0])
+        raise Stop('requires-false', e, env, f"the BYTES of reply start with {fmt(given('seq', vals[1][:20]))}",
+                   'CODE TYPE, a line feed and the body: CODE 200 to 599, TYPE html text json css js svg or png, and no body with 204 205 304', fix_at(e, fns))
     can_fail, inside = parts(gives)[0] == 'res', gives
     if can_fail:
         inside = parts(gives)[1][0]
@@ -1837,7 +1869,8 @@ def one_round(fns, name, args, pos):
     try:
         out = call(fns, name, args, pos)
         if not (may_fail and out.case is ERR):
-            kept = not (any(isinstance(w, FakeStore) and w.changed() for w in held) and fails_now(f'the write at the end of {bare(name)}, called at {at(pos)}'))
+            kept = not any(isinstance(w, FakeStore) and w.changed() and (fails_now(f'the write at the end of {bare(name)}, called at {at(pos)}') or not w.keep())
+                           for w in held)   # there is at most one store
             if not kept:
                 if name == key('turn'):
                     return args[0]
@@ -1926,7 +1959,7 @@ def outcome(src, give=lambda: b''):
     USED[0] = 0
     try:
         fns = check(read(src))
-        if CTX['acts']:   # shortcut: only tests run these programs, until there is a table of real worlds next to FAKES
+        if CTX['acts']:   # these run with --grant
             raise Limit('direct-run-not-supported')
         if not CTX['io']:
             return ['value ' + fmt(call(fns, key('main'), [], (0, 0)))]
@@ -2080,6 +2113,9 @@ def suite(folder):
 
 if __name__ == '__main__':
     sys.stdout.reconfigure(encoding='utf-8')
+    if any(a.startswith('--grant') for a in sys.argv[1:-1]):
+        import real   # it imports this file as the module ref and uses only that copy
+        sys.exit(real.launch(sys.argv[1:]))
     if len(sys.argv) == 3 and sys.argv[1] == '--suite':
         sys.exit(suite(sys.argv[2]))
     if len(sys.argv) == 3 and sys.argv[1] == '--reports':

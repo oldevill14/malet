@@ -1,0 +1,105 @@
+(use std/text)
+(use std/utf8)
+(export Call read value decode page plain json failure escape)
+
+(note "One request. path and query are as they came: % in them is not decoded, and the ? between them is left out.")
+(data Call (Call (method seq) (path seq) (query seq) (body seq)))
+
+(fn part ((s seq) (from int) (to int)) seq
+  (requires (and (<= 0 from) (and (<= from to) (<= to (len s)))))
+  (ensures (= (len result) (- to from)))
+  (loop i from (- to 1) ((out ""))
+    (next (push out (at s i)))))
+
+(fn end_or ((found (opt int)) (end int)) int
+  (ensures (match found ((Some i) (= result i)) ((None) (= result end))))
+  (match found ((Some i) i) ((None) end)))
+
+(note "Reads METHOD, a space, PATH, a line feed and the body. None when s has another form.")
+(fn read ((s seq)) (opt Call)
+  (ensures (match result
+    ((Some c) (<= (+ (+ (len (get c method)) (len (get c path))) (+ (len (get c query)) (len (get c body)))) (- (len s) 2)))
+    ((None) true)))
+  (let line (end_or (text.find s "\0a" 0) (len s))
+    (let gap (end_or (text.find s " " 0) (len s))
+      (if (or (= line (len s)) (> gap line)) (None Call)
+        (let place (part s (+ gap 1) line)
+          (let mark (end_or (text.find place "?" 0) (len place))
+            (Some (Call (method (part s 0 gap)) (path (part place 0 mark))
+              (query (if (= mark (len place)) "" (part place (+ mark 1) (len place))))
+              (body (part s (+ line 1) (len s)))))))))))
+
+(fn hex_digit ((c int)) int
+  (ensures (and (>= result -1) (< result 16)))
+  (if (and (>= c 48) (<= c 57)) (- c 48)
+    (if (and (>= c 65) (<= c 70)) (- c 55)
+      (if (and (>= c 97) (<= c 102)) (- c 87) -1))))
+
+(note "The byte that s gives at i, where % and two hex digits are one byte, or -1.")
+(fn byte ((s seq) (i int)) int
+  (requires (and (<= 0 i) (< i (len s))))
+  (ensures (or (>= result -1) (= result (at s i))))
+  (if (!= (at s i) 37) (at s i)
+    (if (> (+ i 3) (len s)) -1
+      (let high (hex_digit (at s (+ i 1)))
+        (let low (hex_digit (at s (+ i 2)))
+          (if (or (= high -1) (= low -1)) -1 (+ (* 16 high) low)))))))
+
+(note "Turns %41 into A. None when a % has no two hex digits after it, or when the bytes are not UTF-8. A + stays a +.")
+(fn decode ((s seq)) (opt seq)
+  (ensures (match result ((Some out) (and (utf8.valid out) (<= (len out) (len s)))) ((None) (> (len s) 0))))
+  (loop k 0 (len s) ((out "") (i 0))
+    (done (= i (len s)) (if (utf8.valid out) (Some out) (None seq))
+      (let c (byte s i)
+        (done (= c -1) (None seq)
+          (next (push out c) (+ i (if (= (at s i) 37) 3 1))))))
+    (None seq)))
+
+(fn plus_to_space ((s seq)) seq
+  (ensures (= (len result) (len s)))
+  (loop i 0 (- (len s) 1) ((out ""))
+    (next (push out (if (= (at s i) 43) 32 (at s i))))))
+
+(note "The first value with this name in a=1&b=2, the form of a query and of the body that a form of a page sends.")
+(note "None when no pair has the name, and when the value is not good to decode.")
+(fn value ((pairs seq) (name seq)) (opt seq)
+  (requires (> (len name) 0))
+  (ensures (match result ((Some v) (utf8.valid v)) ((None) true)))
+  (let all (text.split (plus_to_space pairs) "&")
+    (loop i 0 (- (len all) 1) ((found (None seq)))
+      (let pair (at all i)
+        (let cut (end_or (text.find pair "=" 0) (len pair))
+          (done (match (decode (part pair 0 cut)) ((Some n) (= (compare n name) 0)) ((None) false))
+            (if (= cut (len pair)) (Some "") (decode (part pair (+ cut 1) (len pair))))
+            (next found)))))))
+
+(note "The text of a reply with code 200. html goes out as it is: put every text that came from outside through escape.")
+(fn page ((html seq)) seq
+  (ensures (= (len result) (+ (len html) 9)))
+  (text.append "200 html\0a" html))
+
+(fn plain ((s seq)) seq
+  (ensures (= (len result) (+ (len s) 9)))
+  (text.append "200 text\0a" s))
+
+(note "written is JSON already, such as what json.write gives.")
+(fn json ((written seq)) seq
+  (ensures (= (len result) (+ (len written) 9)))
+  (text.append "200 json\0a" written))
+
+(fn failure ((code int) (what seq)) seq
+  (requires (and (>= code 400) (<= code 599)))
+  (ensures (= (len result) (+ (len what) 9)))
+  (text.append (text.append (text.from_int code) " text\0a") what))
+
+(note "For text between tags and in a quoted value of an attribute. Not for the inside of script or style, nor for a link that others choose.")
+(fn escape ((s seq)) seq
+  (ensures (>= (len result) (len s)))
+  (loop i 0 (- (len s) 1) ((out ""))
+    (let c (at s i)
+      (next (if (= c 38) (text.append out "&amp;")
+        (if (= c 60) (text.append out "&lt;")
+        (if (= c 62) (text.append out "&gt;")
+        (if (= c 34) (text.append out "&quot;")
+        (if (= c 39) (text.append out "&#x27;")
+          (push out c))))))))))

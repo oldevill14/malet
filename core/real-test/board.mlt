@@ -1,0 +1,63 @@
+(use std/text)
+(use std/web)
+
+(note "A board of messages as a web page. GET / shows it, and the form on it sends POST /, which keeps one more message.")
+(data State (State (notes (seq seq))))
+
+(const TOP "<!doctype html><html lang=th><meta charset=utf-8><title>กระดานข้อความ</title><h1>กระดานข้อความ</h1><form method=post action=/><label>ข้อความ <input name=note maxlength=200 required></label> <button>บันทึก</button></form><ul>")
+
+(fn shown ((st State)) seq
+  (ensures (> (len result) (len TOP)))
+  (loop i 0 (- (len (get st notes)) 1) ((html TOP))
+    (next (text.append (text.append (text.append html "<li>") (web.escape (at (get st notes) i))) "</li>"))
+    (web.page (text.append html "</ul></html>"))))
+
+(fn start ((db store)) (res State)
+  (ensures true)
+  (try all (do db read 1 (do db size))
+    (loop i 0 (- (len all) 1) ((notes (empty (seq seq))))
+      (next (match (at all i)
+        ((Added _ _ _ _ _ body) (check s body true (push notes s) notes))
+        ((Saved _ _ _ _) notes)
+        ((Erased _ _ _) notes)))
+      (Ok (State (notes notes))))))
+
+(fn is ((c web.Call) (method seq) (path seq)) bool
+  (ensures true)
+  (and (= (compare (get c method) method) 0) (= (compare (get c path) path) 0)))
+
+(fn add ((st State) (note seq) (db store) (g gate)) (res State)
+  (ensures (match result ((Ok new) (= (len (get new notes)) (+ (len (get st notes)) 1))) ((Err _) true)))
+  (if (or (= (len note) 0) (> (len note) 600)) (Err State (Fault (code 400) (what "ข้อความต้องยาว 1 ถึง 600 ไบต์")))
+    (match (do db append (do g actor "guest") "note" note)
+      ((Ok _) (Ok (with st (notes (push (get st notes) note)))))
+      ((Err _) (Err State (Fault (code 500) (what "บันทึกไม่ได้")))))))
+
+(fn answer ((st State) (c web.Call) (db store) (g gate)) (res State)
+  (ensures (match result ((Ok _) true) ((Err f) (>= (get f code) 400))))
+  (if (is c "GET" "/") (Ok st)
+    (if (not (is c "POST" "/")) (Err State (Fault (code 404) (what "ไม่มีหน้านี้")))
+      (match (web.value (get c body) "note")
+        ((Some note) (add st note db g))
+        ((None) (Err State (Fault (code 400) (what "ไม่มีข้อความ"))))))))
+
+(fn turn ((st State) (ev Event) (db store) (g gate) (out post)) State
+  (ensures (>= (len (get result notes)) (len (get st notes))))
+  (match ev
+    ((Request id body) (check s body true
+      (match (web.read s)
+        ((Some c) (match (answer st c db g)
+          ((Ok new) (let sent (do out reply id (shown new)) new))
+          ((Err f) (let sent (do out reply id (web.failure (get f code) (get f what))) st))))
+        ((None) (let sent (do out reply id (web.failure 400 "bad request")) st)))
+      st))
+    ((Answer _ _) st)
+    ((Tick _) st)))
+
+(test keeps_and_escapes ((db (fake store)) (g (fake gate)) (out (fake post)))
+  (match (start db)
+    ((Ok none)
+      (let one (turn none (Request (id 1) (body (fake raw "POST /\0anote=a%3Cb"))) db g out)
+        (and (= (compare (at (get one notes) 0) "a<b") 0)
+          (match (text.find (at (acted out) 0) "<li>a&lt;b</li>" 0) ((Some _) true) ((None) false)))))
+    ((Err _) false)))
