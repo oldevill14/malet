@@ -1,6 +1,6 @@
 #!/bin/sh
 # The compiler compiles itself: G1 (run by ref.py) = G2 (run by G1) = G3 (run by G2), byte for byte.
-# Then G2 takes the conformance cases, the fuzz programs, and a program that never stops storing.
+# Then G2 takes the conformance cases (those with map must end as limit), the fuzz programs, and a program that never stops storing.
 # Usage: tests/self.sh [FUZZ_COUNT]   Exit 1 at the first disagreement.
 set -e
 cd "$(dirname "$0")/.."
@@ -33,7 +33,8 @@ for few in '(or (= x 0) (or (= x 9) (= x 20)))' false; do
   "$tmp/few" <"$src" >"$tmp/spilled"
   chmod +x "$tmp/spilled"
   "$tmp/spilled" <"$src" | cmp - "$tmp/G2"
-  python3 tests/suite.py -v --with "$tmp/few"
+  python3 tests/suite.py --with "$tmp/few"
+  python3 tests/fuzz-data.py "$tmp/few" --seed 2 --count 500 </dev/null
 done
 
 echo '(fn main () int (ensures true) (loop i 0 9223372036854775807 ((n 0) (s "")) (next (len s) (push s i))))' |
@@ -74,5 +75,6 @@ echo "\$err"
 exit \$rc
 END
 chmod +x "$tmp/as-seed"
-python3 core/fuzz.py --compiler "$tmp/as-seed" --workers 4 --count "${1:-1000}"
-python3 core/fuzz.py --compiler "$tmp/as-seed" --workers 4 --wide --count "${1:-1000}"
+python3 core/fuzz.py --compiler "$tmp/as-seed" --workers 3 --count "${1:-1000}"
+python3 core/fuzz.py --compiler "$tmp/as-seed" --workers 3 --wide --count "${1:-1000}"
+python3 tests/fuzz-data.py "$tmp/G2" --count 1500 </dev/null

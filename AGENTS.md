@@ -45,6 +45,7 @@ cd seed && ./limits.sh seed05                  # ขีดขนาด การ
 python3 core/fuzz.py --seed 1 --count 300      # สุ่มโปรแกรมเทียบผล เปลี่ยนเลข seed ทุกครั้งที่แก้เมล็ด
 cd seed && ./conform.sh seed05 -v              # เมล็ดกับชุดทดสอบกลาง แสดงกรณีที่ไม่ตรง
 python3 tests/std/run.py                       # ไลบรารีพื้นฐานใน std/ เทียบกับไพธอน
+python3 tests/fuzz-data.py EXE --seed 1 --count 1500   # สุ่มโปรแกรมที่มี data opt res แถว compare muldiv และหลายไฟล์ เทียบตัวแปลที่แปลแล้ว (EXE) กับตัวรันอ้างอิง
 tests/self.sh                                 # ตัวแปลใน compiler/ แปลตัวเอง (จากเมล็ดและจากตัวรันอ้างอิง) แล้วรันทุกชุด
 cd seed && ./conform-io.sh seed06 -v           # เมล็ดรุ่นที่หกกับชุดทดสอบข้อความ แถว การรับส่งข้อมูล คำสั่งระดับบิต
 ```

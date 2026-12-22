@@ -1,0 +1,255 @@
+#!/usr/bin/env python3
+"""Random programs with data, opt, res, rows, compare, muldiv, const, try, match and several files: what a compiled
+compiler makes of them must agree with ref.py. Every third program is damaged by one random edit.
+Usage: fuzz-data.py EXE [--seed N] [--count N] [--core DIR]   Exit 1 when a program disagrees."""
+import argparse, os, random, re, subprocess, sys, tempfile
+from collections import Counter
+from concurrent.futures import ProcessPoolExecutor
+
+HOME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+p = argparse.ArgumentParser()
+p.add_argument('exe'); p.add_argument('--seed', type=int, default=1); p.add_argument('--count', type=int, default=1500)
+p.add_argument('--core', default=HOME + '/core')
+A = p.parse_args()
+sys.path.insert(0, A.core)
+import ref
+
+# FINAL of loop, and the rule that a name for a res must be used, came to ref.py together
+NEW = ref.outcome('(fn main () int (ensures true) (loop i 0 1 ((a 1)) (next i) (+ a 1)))')[0] == 'value 2'
+INTS = [0, 1, -1, 2, 3, 5, 7, 10, 255, 256, 4095, 4096, -4096, 65536, 2**31, 2**62, 2**63 - 1, -2**63]
+
+
+class Gen:
+    def __init__(self, seed):
+        self.r = random.Random(seed)
+        self.n = 0
+        self.types = [('Fault', [('Fault', [('code', 'int'), ('what', 'seq')])], None)]   # name, cases, file
+        self.fns, self.consts = [], []
+        self.file, self.uses = None, set()
+
+    def name(self, x='v'):
+        self.n += 1
+        return f'{x}{self.n}'
+
+    def far(self, name, file):   # a name as the current file must write it
+        if file == self.file or name == 'Fault':
+            return name
+        self.uses.add(file)
+        return f'{file}.{name}'
+
+    def type(self, depth=2):
+        r = self.r
+        k = r.randrange(9 if depth else 4)
+        if k < 2: return 'int'
+        if k == 2: return 'bool'
+        if k == 3: return 'seq'
+        if k < 6: return ('data', r.randrange(len(self.types)))
+        t = self.type(depth - 1)
+        k = r.choice(['opt', 'res', 'seq'])
+        return 'seq' if (k, t) == ('seq', 'int') else (k, t)
+
+    def show(self, t):
+        if isinstance(t, str): return t
+        if t[0] == 'data': return self.far(self.types[t[1]][0], self.types[t[1]][2])
+        return f'({t[0]} {self.show(t[1])})'
+
+    def cases(self, t):
+        if t[0] == 'data':
+            d = self.types[t[1]]
+            return [(self.far(c, d[2]), [f for _, f in fs]) for c, fs in d[1]]
+        return [('Some', [t[1]]), ('None', [])] if t[0] == 'opt' else [('Ok', [t[1]]), ('Err', [('data', 0)])]
+
+    def leaf(self, t, env):
+        r = self.r
+        near = [n for n, y in env if y == t]
+        if near and r.random() < .8: return r.choice(near)
+        if t in ('int', 'bool', 'seq'):
+            c = [self.far(n, f) for n, y, f in self.consts if y == t]
+            if c and r.random() < .3: return r.choice(c)
+        if t == 'int': return hex(r.randrange(1 << r.randrange(1, 63))) if r.random() < .2 else str(r.choice(INTS) if r.random() < .1 else r.randrange(-9, 10))
+        if t == 'bool': return r.choice(['true', 'false'])
+        if t == 'seq': return r.choice(['""', '"a"', '"ab"', '"ก"', '"\\ff\\00"', '"abc"'])
+        if t[0] == 'data':
+            d = self.types[t[1]]
+            c, fs = r.choice(d[1])
+            return '(' + ' '.join([self.far(c, d[2])] + [f'({f} {self.leaf(y, env)})' for f, y in fs]) + ')'
+        if t[0] == 'seq': return f'(empty {self.show(t)})' if r.random() < .4 else f'(push (empty {self.show(t)}) {self.leaf(t[1], env)})'
+        if t[0] == 'opt': return f'(None {self.show(t[1])})' if r.random() < .3 else f'(Some {self.leaf(t[1], env)})'
+        return f'(Err {self.show(t[1])} {self.leaf(("data", 0), env)})' if r.random() < .3 else f'(Ok {self.leaf(t[1], env)})'
+
+    def bind(self, t, env, x='v'):
+        n = self.name(x)
+        env.append((n, t))
+        return n
+
+    def use(self, new, env, t, d):   # the body in which every new name for a res is used
+        out = self.expr(t, env, d)
+        for n, y in new:
+            if y[0] == 'res' and not re.search(rf'\b{n}\b', out):
+                out = f'(if (= (compare {n} {n}) 0) {out} {self.leaf(t, [])})'
+        return out
+
+    def expr(self, t, env, d):
+        r = self.r
+        if d <= 0: return self.leaf(t, env)
+        e = lambda y, k=1: self.expr(y, env, d - k)
+        k = r.randrange(16)
+        if k == 0: return f'(if {e("bool")} {e(t)} {e(t)})'
+        if k == 1:
+            y = self.type()
+            inner = list(env); v = e(y); n = self.bind(y, inner)
+            return f'(let {n} {v} {self.use([(n, y)], inner, t, d - 1)})'
+        if k in (2, 3):
+            y = self.type(1)
+            if isinstance(y, str): y = r.choice([('data', r.randrange(len(self.types))), ('opt', y), ('res', y)])
+            if y[0] == 'seq': y = ('opt', y)
+            out = f'(match {e(y)}'
+            for c, fs in self.cases(y):
+                inner, new, names = list(env), [], []
+                for f in fs:
+                    if r.random() < .3: names.append('_')
+                    else: names.append(self.bind(f, inner)); new.append((names[-1], f))
+                out += f' (({" ".join([c] + names)}) {self.use(new, inner, t, d - 1)})'
+            return out + ')'
+        if k in (4, 5):
+            fs = [f for f in self.fns if f[2] == t]
+            if fs:
+                f = r.choice(fs)
+                return '(' + ' '.join([self.far(f[0], f[3])] + [e(y, 2) for y in f[1]]) + ')'
+        if k == 6:
+            found = [(i, j) for i, (_, cs, _) in enumerate(self.types) if len(cs) == 1 for j, (_, y) in enumerate(cs[0][1]) if y == t]
+            if found:
+                i, j = r.choice(found)
+                if self.types[i][2]: self.far('', self.types[i][2])
+                return f'(get {e(("data", i))} {self.types[i][1][0][1][j][0]})'
+        if k == 7:
+            y, inner = 'seq' if t == 'int' else ('seq', t), list(env)
+            v = e(y)
+            if r.random() < .1: return f'(at {v} {r.choice(["0", "1", e("int")])})'
+            n = self.bind(y, inner)
+            return f'(let {n} {v} (if (> (len {n}) 1) (at {n} (- (len {n}) {r.choice("12")})) {self.expr(t, inner, d - 2)}))'
+        if k == 8:
+            inner, v, a, b = list(env), self.name('i'), self.name('a'), self.name('b')
+            y = self.type(1)
+            acc = [(a, t), (b, y)]
+            head = f'(loop {v} 0 {r.randrange(4)} (({a} {e(t)}) ({b} {e(y)})) '
+            inner += acc + [(v, 'int')]
+            done = r.random() < .4
+            step = f'(next {self.expr(t, inner, d - 2)} {self.expr(y, inner, d - 2)})'
+            if done: step = f'(done {self.expr("bool", inner, d - 2)} {self.expr(t, inner, d - 2)} {step})'
+            for n, z in acc:
+                if z[0] == 'res' and not re.search(rf'\b{n}\b', step):
+                    step = f'(let {self.name("u")} (compare {n} {n}) {step})'
+            end = f' {self.expr(t, env + acc, d - 2)}' if NEW and r.random() < .4 else ''
+            return head + step + ('' if end.strip() == a else end) + ')'
+        if t == 'int':
+            if k < 11:
+                y = self.type()
+                return f'(compare {e(y)} {e(y)})'
+            if k < 13: return f'(muldiv {e("int")} {e("int")} {e("int") if r.random() < .2 else r.choice([1, 2, 3, -2, 5, 7, 2**62, -2**63])} {r.choice(["down", "up", "half_up", "half_even"])})'
+            if k == 13: return f'(len {e(r.choice(["seq", ("seq", "bool"), ("seq", "seq"), ("seq", ("data", 0))]))})'
+            return f'({r.choice(["+", "-", "band", "bxor", "bor"])} {e("int")} {e("int")})' if r.random() < .85 else f'({r.choice("*/%")} {e("int")} {e("int")})'
+        if t == 'bool':
+            if k < 14: return f'({r.choice(["<", "<=", ">", ">=", "=", "!="])} {e("int")} {e("int")})'
+            return f'({r.choice(["and", "or"])} {e("bool")} {e("bool")})' if k == 14 else f'(not {e("bool")})'
+        if t == 'seq' or t[0] == 'seq':
+            y = 'int' if t == 'seq' else t[1]
+            return f'(set (push {e(t)} {self.leaf(y, env)}) {r.choice(["0", "0", "0", e("int")])} {e(y)})' if k < 12 else f'(push {e(t)} {e(y)})'
+        if t[0] == 'data' and len(self.types[t[1]][1]) == 1 and self.types[t[1]][1][0][1] and k < 13:
+            if self.types[t[1]][2]: self.far('', self.types[t[1]][2])
+            fs = [f for f in self.types[t[1]][1][0][1] if r.random() < .5] or self.types[t[1]][1][0][1][:1]
+            return f'(with {e(t)} ' + ' '.join(f'({f} {e(y)})' for f, y in fs) + ')'
+        if t[0] == 'data':
+            d2 = self.types[t[1]]
+            c, fs = r.choice(d2[1])
+            return '(' + ' '.join([self.far(c, d2[2])] + [f'({f} {e(y)})' for f, y in fs]) + ')'
+        if t[0] == 'res' and k < 13:
+            y = self.type(1)
+            inner = list(env); v = e(('res', y)); n = self.bind(y, inner)
+            return f'(try {n} {v} {self.use([(n, y)], inner, t, d - 1)})'
+        if t[0] == 'opt': return f'(Some {e(t[1])})'
+        return f'(Ok {e(t[1])})'
+
+    def requires(self, env):
+        r = self.r
+        return f' (requires {self.expr("bool", env, 1) if r.random() < .1 else "(!= " + self.leaf("int", env) + " 77)"})' if r.random() < .3 else ''
+
+    def module(self, last):
+        r, out, names = self.r, [], []
+        for _ in range(r.randrange(1, 4)):
+            name, cases = self.name('T'), []
+            text = f'(data {name}'
+            single = r.random() < .5
+            for i in range(1 if single else r.randrange(2, 5)):
+                c = name if single and r.random() < .5 else self.name('C')
+                fs = [(self.name('f'), self.type()) for _ in range(r.randrange(5) if r.random() < .9 else 10)]
+                text += f'\n  ({c}' + ''.join(f' ({f} {self.show(y)})' for f, y in fs) + self.requires(fs) + ')'
+                cases.append((c, fs))
+            out.append(text + ')')
+            self.types.append((name, cases, self.file)); names.append(name)
+        for _ in range(r.randrange(3)):
+            y = r.choice(['int', 'bool', 'seq'])
+            held, self.consts = self.consts, []
+            v = self.leaf(y, [])
+            self.consts = held + [(self.name('K'), y, self.file)]
+            names.append(self.consts[-1][0]); out.append(f'(const {names[-1]} {v})')
+        for _ in range(r.randrange(1, 4)):
+            env, y = [], self.type()
+            for _ in range(r.randrange(4) if r.random() < .9 else 11): self.bind(self.type(), env, 'p')
+            head = f'(fn {{}} ({" ".join(f"({n} {self.show(z)})" for n, z in env)}) {self.show(y)}{self.requires(env)} (ensures true)\n  '
+            body = self.use(env, env, y, 3)
+            self.fns.append((self.name('g'), [z for _, z in env], y, self.file)); names.append(self.fns[-1][0])
+            out.append(head.format(names[-1]) + body + ')')
+        if last: out.append(f'(fn main () int (ensures true)\n  {self.expr("int", [], 5)})')
+        return out, names
+
+    def program(self):
+        files = self.r.choice([0, 0, 2, 3])
+        if not files: return '\n'.join(self.module(True)[0]) + '\n'
+        out = ''
+        for i in range(files):
+            self.file, self.uses = f'm{i}', set()
+            body, names = self.module(i == files - 1)
+            out += f'(file m{i})\n' + ''.join(f'(use {u})\n' for u in sorted(self.uses)) + f'(export {" ".join(names)})\n' + '\n'.join(body) + '\n'
+        return out
+
+
+def damaged(src, r):
+    words = [m.span() for m in re.finditer(r'"[^"]*"|[()]|[^\s()"]+', src)]
+    a, b = r.choice(words)
+    c, d = r.choice(words)
+    k = r.randrange(4)
+    return src[:a] + ('' if k == 0 else src[c:d] if k < 3 else r.choice(['int', 'match', '_', '0', 'Fault', '(None int)', 'get'])) + src[b:]
+
+
+def one(seed):
+    g = Gen(seed)
+    src = g.program()
+    if seed % 3 == 0: src = damaged(src, g.r)
+    want = ref.outcome(src)[0]
+    made = subprocess.run([A.exe], input=src.encode(), capture_output=True, timeout=60)
+    if made.returncode: got = made.stderr.decode()
+    else:
+        with tempfile.TemporaryDirectory() as tmp:
+            exe = tmp + '/p'
+            with open(exe, 'wb') as f: f.write(made.stdout)
+            os.chmod(exe, 0o755)
+            run = subprocess.run([exe], stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
+            got = (run.stdout + run.stderr).decode().strip() + ('' if run.returncode in (0, 1) else f' exit {run.returncode}')
+    if not NEW and got == 'reject' and seed % 3 == 0 and '(res ' in src:   # an edit may have left a res unused
+        want = got
+    if got == 'limit':   # a function or a program too big for the compiler: allowed, but it must stay rare
+        return 'limit', seed, want, got, src
+    return want.split()[0] + (' undamaged' if want == 'reject' and seed % 3 else '') if want == got else 'mismatch', seed, want, got, src
+
+
+if __name__ == '__main__':
+    total, bad = Counter(), []
+    with ProcessPoolExecutor(3) as pool:
+        for r in pool.map(one, range(A.seed * 1000000, A.seed * 1000000 + A.count), chunksize=20):
+            total[r[0]] += 1
+            if r[0] == 'mismatch': bad.append(r)
+    print(f'fuzz-data seed={A.seed} count={A.count}: {dict(sorted(total.items()))}')
+    for _, seed, want, got, src in sorted(bad, key=lambda x: len(x[4]))[:5]:
+        print(f'mismatch {seed}: ref={want!r} compiled={got!r}\n{src}')
+    sys.exit(bool(bad) or total['limit'] * 50 > A.count)
