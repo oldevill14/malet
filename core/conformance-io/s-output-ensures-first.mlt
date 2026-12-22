@@ -1,0 +1,1 @@
+(fn main ((input raw)) seq (ensures (= (len result) 2)) (push "" 256))

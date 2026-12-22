@@ -1,0 +1,1 @@
+(fn main ((input raw)) seq (ensures (= (len (refuse "a")) 1)) "")

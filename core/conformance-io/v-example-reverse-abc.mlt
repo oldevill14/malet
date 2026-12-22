@@ -1,0 +1,8 @@
+(fn reverse ((s seq)) seq
+  (ensures (= (len result) (len s)))
+  (ensures (loop i 0 (- (len s) 1) ((ok true))
+    (done (!= (at result i) (at s (- (- (len s) 1) i))) false (next ok))))
+  (loop i 1 (len s) ((out ""))
+    (next (push out (at s (- (len s) i))))))
+(fn main ((input raw)) seq (ensures true)
+  (check s input true (reverse s) ""))

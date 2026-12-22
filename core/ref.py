@@ -5,7 +5,11 @@ Temporary: written in Python and NOT in the seed lineage. It exists so the confo
 suite has something to be checked against until a compiler in the language itself exists.
 
 Usage: ref.py FILE.mlt          print the outcome: `value N`, `value true|false`, or `reject` / `stop`
-                                followed by the report of section 11 (what/where/why/want/fix)
+                                followed by the report of section 11 (what/where/why/want/fix).
+                                When main takes raw: standard input goes in, the output bytes go to
+                                standard output, stop and refuse go to the error channel, and the exit
+                                code is 0 output, 1 stop, 2 refuse, 3 limit (section 1)
+       ref.py --in DATA FILE.mlt  the same, with the file DATA as the program's input
        ref.py --short FILE.mlt  print only the first line
        ref.py --suite DIR       check every case in DIR/expect.txt (first line) and, when
                                 DIR/expect-report.txt exists, the report of every reject and stop
@@ -13,17 +17,28 @@ Usage: ref.py FILE.mlt          print the outcome: `value N`, `value true|false`
 
 shortcut: deep nesting is limited by Python's recursion limit, fine for the suite;
 replace when programs get long.
+shortcut: a run may store ROOM elements in all, an arbitrary number for this runner and not the
+minimum of the specification; replace when that minimum has been measured.
 """
+from array import array
 import os, re, sys
 
 MIN, MAX = -2 ** 63, 2 ** 63 - 1
-RESERVED = set('fn requires ensures let loop next if and or not true false result int bool'.split())
+ROOM = 2 ** 27
+RESERVED = set('fn requires ensures let loop next if and or not true false result int bool '
+               'seq raw len at push done check refuse band bor bxor shl shr'.split())
 INT_RE = re.compile(r'0|-?[1-9][0-9]*')
 NAME_RE = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')
-OPS = {**{o: ('int', 'int') for o in '+-*/%'}, **{o: ('int', 'bool') for o in ('<', '<=', '>', '>=')},
+OPS = {**{o: ('int', 'int') for o in ('+', '-', '*', '/', '%', 'band', 'bor', 'bxor', 'shl', 'shr')},
+       **{o: ('int', 'bool') for o in ('<', '<=', '>', '>=')},
        'and': ('bool', 'bool'), 'or': ('bool', 'bool')}
+SEQ_OPS = {'len': (('seq',), 'int'), 'at': (('seq', 'int'), 'int'), 'push': (('seq', 'int'), 'seq')}
+TYPES = ('int', 'bool', 'seq', 'raw')
+WORD_RE = re.compile(r'[()"]|[^ \t\n\r()"][^ \t\n\r()]*')   # a " here opens a text, see text_end
 NAME_RULE = 'a name of letters, digits and _, not starting with a digit, not a reserved word'
-CTX = {'fn': '', 'part': '', 'all': set()}   # where the checker is; names of all functions in the file
+MAIN_FORMS = '(fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY)'
+CTX = {'fn': '', 'part': '', 'all': set(), 'io': False}   # where the checker is; names of all functions in the file; main takes raw
+USED = [0]                                   # elements stored by this run
 STACK = []                                   # running calls: (function, place of the call)
 
 
@@ -33,6 +48,43 @@ class T(str):
 
 class L(list):
     pos = (1, 1)
+
+
+class Seq:
+    """A value of type seq: the first n elements of box. Boxes are shared and only ever grow at the end."""
+    def __init__(self, box, n):
+        self.box, self.n = box, n
+
+    def push(self, v):
+        box = self.box
+        if len(box) != self.n:   # an older value was pushed to before: copy
+            use(self.n)
+            box = box[:self.n]
+        use(1)
+        box.append(v)
+        return Seq(box, self.n + 1)
+
+    def items(self):
+        return self.box[:self.n]
+
+
+class Raw(Seq):
+    """A value of type raw: a Seq that check has not opened yet."""
+
+
+class Refuse(Exception):
+    pass
+
+
+class Limit(Exception):
+    def __init__(self, what, n=None):
+        self.lines = ['limit', 'what: ' + what] + (['where: ' + running(n)] if n else [])
+
+
+def use(k):
+    USED[0] += k
+    if USED[0] > ROOM:
+        raise MemoryError
 
 
 class Node(tuple):
@@ -61,31 +113,66 @@ class Reject(Exception):
                       'fix: ' + (fix or 'the text at ' + at(pos))]
 
 
+def running(n):
+    """The where: of a running program: place, function, part, and the calls that led there."""
+    calls = ''.join(f', called from {at(p)} {STACK[i - 1][0]}' for i, (_, p, _) in
+                    reversed(list(enumerate(STACK))) if i > 0)
+    return f'{at(n.pos)} {STACK[-1][0]} {STACK[-1][2]}{calls}'
+
+
 class Stop(Exception):
     def __init__(self, what, n, env, why, want, fix):
-        fn, part = STACK[-1][0], STACK[-1][2]
-        calls = ''.join(f', called from {at(p)} {STACK[i - 1][0]}' for i, (_, p, _) in
-                        reversed(list(enumerate(STACK))) if i > 0)
-        names = sorted(set(re.findall(r'[A-Za-z_][A-Za-z0-9_]*', n.src)) & set(env))
+        names = sorted(set(re.findall(r'[A-Za-z_][A-Za-z0-9_]*', re.sub('"[^"]*"', '', n.src))) & set(env))
         vals = ', '.join(f'{k} = {fmt(env[k])}' for k in names)
-        self.lines = ['stop', 'what: ' + what, f'where: {at(n.pos)} {fn} {part}{calls}',
+        self.lines = ['stop', 'what: ' + what, f'where: {running(n)}',
                       'why: ' + ('; '.join(x for x in (why, vals) if x) or 'the condition is false; it uses no names'), 'want: ' + want, 'fix: ' + fix]
 
 
 def fmt(v):
+    if isinstance(v, Seq):
+        some = ' '.join(map(str, v.box[:min(v.n, 8)]))
+        return f'raw len {v.n}' if isinstance(v, Raw) else f'len {v.n}' + (': ' + some if some else '') + (' ...' if v.n > 8 else '')
     return str(v).lower() if type(v) is bool else str(v)
 
 
 # ---------- reading ----------
+
+def text_end(src, start):
+    """The index after the text that opens at start."""
+    def bad(i, why):
+        raise Reject('bad-text', place(src, i), f'the text opened at {at(place(src, start))} {why}',
+                     r'" then characters 32..126 except " and \, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end')
+    i = start + 1
+    while True:
+        if i >= len(src):
+            bad(start, 'is never closed')
+        if src[i] == '"':
+            break
+        if src[i] in '\t\n\r':
+            bad(i, f'contains byte {ord(src[i])} itself')
+        if src[i] == '\\':
+            m = re.compile(r'\\([0-9a-f]{2})').match(src, i)
+            if not m:
+                bad(i, 'contains ' + re.compile(r'\\[!-~]{0,2}').match(src, i).group())
+            b = int(m[1], 16)
+            if 32 <= b <= 126 and b not in b'"\\':
+                bad(i, f'contains {m[0]}, but byte {b} is written as itself')
+            i += 2
+        i += 1
+    if src[i + 1:i + 2] not in ('', *' \t\n\r()'):
+        bad(i + 1, f'is followed directly by {src[i + 1]}')
+    return i + 1
+
 
 def read(src):
     for i, ch in enumerate(src):
         if not (' ' <= ch <= '~' or ch in '\t\n\r'):
             raise Reject('bad-character', place(src, i), 'byte value %d' % ord(ch),
                          'only ASCII 32..126, tab, line feed, carriage return')
-    toks = []
-    for m in re.finditer(r'[()]|[^ \t\n\r()]+', src):
-        t = T(m.group())
+    toks, end = [], 0
+    while m := WORD_RE.search(src, end):
+        end = text_end(src, m.start()) if m.group() == '"' else m.end()
+        t = T(src[m.start():end])
         t.pos = place(src, m.start())
         toks.append(t)
     pos = 0
@@ -136,16 +223,19 @@ def fresh(n, seen, taken):
 
 
 def typ(t):
-    if t not in ('int', 'bool'):
-        raise Reject('bad-form', t, show(t), 'the type int or bool')
+    if t not in TYPES:
+        raise Reject('bad-form', t, show(t), 'the type int, bool, seq or raw')
     return str(t)
 
 
-def ck(x, seen, fns, taken):
-    """Check one expression. Returns (node to run, type)."""
+def ck(x, seen, fns, taken, tail=False):
+    """Check one expression. Returns (node to run, type). tail: refuse is allowed here."""
     if isinstance(x, str):
+        if x[0] == '"':
+            box = array('q', [int(m[1], 16) if m[1] else ord(m[0]) for m in re.finditer(r'\\(..)|.', x[1:-1])])
+            return node(x, 'lit', Seq(box, len(box))), 'seq'
         if INT_RE.fullmatch(x):
-            if not MIN <= int(x) <= MAX:
+            if len(x) > 20 or not MIN <= int(x) <= MAX:
                 raise Reject('bad-number', x, x, f'a whole number from {MIN} to {MAX}')
             return node(x, 'lit', int(x)), 'int'
         if x in ('true', 'false'):
@@ -160,7 +250,7 @@ def ck(x, seen, fns, taken):
         elif x in CTX['all']:
             why = f'{x} is a function, not a value'
         raise Reject('unknown-name', x, why, 'a parameter of this function, or a let/loop name whose form encloses this place')
-    if not x or not isinstance(x[0], str):
+    if not x or not isinstance(x[0], str) or x[0][0] == '"':
         raise Reject('bad-form', x, show(x)[:40], '(WORD part ...)')
     h, a = x[0], x[1:]
 
@@ -168,8 +258,8 @@ def ck(x, seen, fns, taken):
         if len(a) != k:
             raise Reject('wrong-count', x, f'{h} has {len(a)} parts after it', f'{k} parts after {h}')
 
-    def sub(y, wanted=None, note=''):
-        n, t = ck(y, seen, fns, taken)
+    def sub(y, wanted=None, note='', tail=False):
+        n, t = ck(y, seen, fns, taken, tail)
         if wanted and t != wanted:
             raise Reject('wrong-type', y, f'{show(y)[:40]} is {t}', f'{wanted}{note or " for " + h}')
         return n, t
@@ -181,21 +271,43 @@ def ck(x, seen, fns, taken):
     if h in ('=', '!='):
         need(2)
         left, t = sub(a[0])
+        if t not in ('int', 'bool'):
+            raise Reject('wrong-type', a[0], f'{show(a[0])[:40]} is {t}', f'int or bool for {h}')
         return node(x, 'op', str(h), left, sub(a[1], t, f', the same type as the left side of {h}')[0]), 'bool'
+    if h in SEQ_OPS:
+        tin, tout = SEQ_OPS[h]
+        need(len(tin))
+        return node(x, str(h), *[sub(y, t)[0] for y, t in zip(a, tin)]), tout
     if h == 'not':
         need(1)
         return node(x, 'not', sub(a[0], 'bool')[0]), 'bool'
     if h == 'if':
         need(3)
         c = sub(a[0], 'bool', ' for the condition of if')[0]
-        left, t = sub(a[1])
-        return node(x, 'if', c, left, sub(a[2], t, ', the same type as the other branch of if')[0]), t
+        left, t = sub(a[1], tail=tail)
+        return node(x, 'if', c, left, sub(a[2], t, ', the same type as the other branch of if', tail)[0]), t
     if h == 'let':
         need(3)
         n = fresh(a[0], seen, taken)
         v, tv = sub(a[1])
-        body, tb = ck(a[2], {**seen, n: tv}, fns, taken)
+        body, tb = ck(a[2], {**seen, n: tv}, fns, taken, tail)
         return node(x, 'let', str(n), v, body), tb
+    if h == 'check':
+        need(5)
+        n = fresh(a[0], seen, taken)
+        v = sub(a[1], 'raw')[0]
+        opened = {**seen, n: 'seq'}
+        c, tc = ck(a[2], opened, fns, taken)
+        if tc != 'bool':
+            raise Reject('wrong-type', a[2], f'{show(a[2])[:40]} is {tc}', 'bool for the condition of check')
+        good, t = ck(a[3], opened, fns, taken, tail)
+        return node(x, 'check', str(n), v, c, good, sub(a[4], t, ', the same type as the other branch of check', tail)[0]), t
+    if h == 'refuse':
+        if not tail:
+            raise Reject('bad-form', x, 'refuse is not in the last place of the body of a main that takes raw',
+                         'refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let or check')
+        need(1)
+        return node(x, 'refuse', sub(a[0], 'seq')[0]), 'seq'
     if h == 'loop':
         need(5)
         var = fresh(a[0], seen, taken)
@@ -216,7 +328,7 @@ def ck(x, seen, fns, taken):
             types.append(t)
         return node(x, 'loop', str(var), lo, hi, accs, step(a[4], inner, fns, taken, accs)), types[0]
     if h in RESERVED:
-        raise Reject('bad-form', x, f'{h} cannot start an expression', 'an operator, if, let, loop, or a function call')
+        raise Reject('bad-form', x, f'{h} cannot start an expression', 'an operator, if, let, loop, check, len, at, push, or a function call')
     if h not in fns:
         why = f'{h} is not a function declared before this one'
         if h in CTX['all']:
@@ -247,15 +359,25 @@ def step(x, seen, fns, taken, accs):
                 raise Reject('wrong-type', y, f'{show(y)[:40]} is {ty}', f'{t} for accumulator {name}')
             out.append(n)
         return node(x, 'next', out)
+    if isinstance(x, list) and x and x[0] == 'done':
+        if len(x) != 4:
+            raise Reject('wrong-count', x, f'done has {len(x) - 1} parts after it', '3 parts after done')
+        out = []
+        for y, t, note in ((x[1], 'bool', 'done'), (x[2], accs[0][2], f'done, the type of the first accumulator {accs[0][0]}')):
+            n, ty = ck(y, seen, fns, taken)
+            if ty != t:
+                raise Reject('wrong-type', y, f'{show(y)[:40]} is {ty}', f'{t} for {note}')
+            out.append(n)
+        return node(x, 'done', *out, step(x[3], seen, fns, taken, accs))
     raise Reject('bad-form', x if not isinstance(x, tuple) else (1, 1), show(x)[:40],
-                 'the loop step: (next E ...), possibly inside (let NAME E STEP)')
+                 'the loop step: (next E ...), possibly inside (let NAME E STEP) or (done C E STEP)')
 
 
 def check(forms):
     """Check a whole program. Returns the table of functions."""
     fns = {}
     if not forms:
-        raise Reject('no-main', (1, 1), 'the file has no function', '(fn main () TYPE (ensures E) BODY)')
+        raise Reject('no-main', (1, 1), 'the file has no function', MAIN_FORMS)
     CTX['all'] = {str(f[1]) for f in forms if isinstance(f, list) and len(f) > 1 and isinstance(f[1], str)}
     for f in forms:
         CTX['fn'] = CTX['part'] = ''
@@ -294,19 +416,40 @@ def check(forms):
             raise Reject('no-ensures', f, f'{name} has no ensures', 'at least one (ensures E) before the body',
                          'add (ensures E) before the body; (ensures true) if nothing can be promised')
         CTX['part'] = 'body'
-        body, t = ck(f[-1], seen, fns, taken)
+        body, t = ck(f[-1], seen, fns, taken, name == 'main' and list(seen.values()) == ['raw'] and ret == 'seq')
         if t != ret:
             raise Reject('wrong-type', f[-1], f'the body is {t}', f'{ret}, the declared result type of {name}')
         fns[str(name)] = dict(params=list(seen), ptypes=list(seen.values()), ret=ret, req=req, ens=ens, body=body, pos=f.pos)
     CTX['fn'] = CTX['part'] = ''
     if 'main' not in fns:
-        raise Reject('no-main', (1, 1), 'no function is named main', '(fn main () TYPE (ensures E) BODY)', 'add a main function')
-    if fns['main']['params']:
-        raise Reject('no-main', fns['main']['pos'], 'main has parameters', 'main with no parameters: (fn main () ...)')
+        raise Reject('no-main', (1, 1), 'no function is named main', MAIN_FORMS, 'add a main function')
+    main = fns['main']
+    CTX['io'] = main['ptypes'] == ['raw'] and main['ret'] == 'seq'
+    if not CTX['io'] and (main['params'] or main['ret'] not in ('int', 'bool')):
+        why = f"main has parameters {' '.join(main['ptypes'])} and returns {main['ret']}" if main['params'] else f"main has no parameters and returns {main['ret']}"
+        raise Reject('no-main', main['pos'], why, MAIN_FORMS)
     return fns
 
 
 # ---------- running ----------
+
+MASK = 2 ** 64 - 1
+BITS = {'band': lambda a, b: a & b, 'bor': lambda a, b: a | b, 'bxor': lambda a, b: a ^ b,
+        'shl': lambda a, b: a << b, 'shr': lambda a, b: a >> b}
+
+
+def fix_at(e, fns):
+    fn = STACK[-1][0]
+    return f'the expression at {at(e.pos)}' + (f', or a requires of {fn} that keeps such values out' if fns[fn]['params'] else '')
+
+
+def to_bytes(q, n, env, name, fix):
+    """The bytes that leave the program, or a stop at the first element that is not a byte."""
+    for i, v in enumerate(q.items()):
+        if not 0 <= v <= 255:
+            raise Stop('not-a-byte', n, env, f'element {i} of the {name} is {v}', 'every element from 0 to 255', fix)
+    return bytes(iter(q.items()))
+
 
 def ev(e, env, fns):
     k = e[0]
@@ -327,7 +470,11 @@ def ev(e, env, fns):
             return a != b
         if op in ('<', '<=', '>', '>='):
             return {'<': a < b, '<=': a <= b, '>': a > b, '>=': a >= b}[op]
-        fix = f'the expression at {at(e.pos)}' + (f', or a requires of {STACK[-1][0]} that keeps such values out' if fns[STACK[-1][0]]['params'] else '')
+        if op in ('shl', 'shr') and not 0 <= b <= 63:
+            raise Stop('shift-outside', e, env, f'({op} {a} {b})', 'a shift from 0 to 63', fix_at(e, fns))
+        if op in BITS:
+            return (BITS[op](a & MASK, b & MASK) + MIN & MASK) + MIN   # back to a signed number
+        fix = fix_at(e, fns)
         if op in '/%':
             if b == 0:
                 raise Stop('divide-by-zero', e, env, f'({op} {a} 0)', 'a divisor that is not 0', fix)
@@ -338,6 +485,27 @@ def ev(e, env, fns):
         if not MIN <= r <= MAX:
             raise Stop('overflow', e, env, f'({op} {a} {b}) = {r}', f'a result from {MIN} to {MAX}', fix)
         return r
+    if k == 'at':
+        q, i = ev(e[1], env, fns), ev(e[2], env, fns)
+        if not 0 <= i < q.n:
+            raise Stop('index-outside', e, env, f'index {i}, len {q.n}', 'an index from 0 to len - 1', fix_at(e, fns))
+        return q.box[i]
+    if k == 'push':
+        q, v = ev(e[1], env, fns), ev(e[2], env, fns)
+        try:
+            return q.push(v)
+        except MemoryError:
+            raise Limit('out-of-storage', e)
+    if k == 'len':
+        return ev(e[1], env, fns).n
+    if k == 'check':
+        q = ev(e[2], env, fns)
+        opened = {**env, e[1]: Seq(q.box, q.n)}
+        return ev(e[4], opened, fns) if ev(e[3], opened, fns) else ev(e[5], env, fns)
+    if k == 'refuse':
+        raise Refuse(to_bytes(ev(e[1], env, fns), e, env, 'refuse message', f'the refuse at {at(e.pos)}'))
+    if k == 'done':
+        return (ev(e[2], env, fns),) if ev(e[1], env, fns) else ev(e[3], env, fns)
     if k == 'not':
         return not ev(e[1], env, fns)
     if k == 'if':
@@ -355,6 +523,8 @@ def ev(e, env, fns):
         names = [n for n, _, _ in accs]
         for i in range(lo, hi + 1):
             vals = ev(st, {**env, var: i, **dict(zip(names, vals))}, fns)
+            if type(vals) is tuple:   # done
+                break
         return vals[0]
     raise AssertionError(f'runner bug: node {k}')
 
@@ -375,25 +545,72 @@ def call(fns, name, args, pos):
         STACK[-1][2] = f'ensures {i + 1}'
         if not ev(r, env, fns):
             raise Stop('ensures-false', r, env, '', r.src, f'the body of {name} at {at(f["body"].pos)}, or ensures {i + 1} of {name}')
+    if name == 'main' and CTX['io']:
+        STACK[-1][2] = 'body'
+        res = to_bytes(res, f['body'], env, 'result', f'the body of main at {at(f["body"].pos)}')
     STACK.pop()
     return res
 
 
-def outcome(src):
-    """Returns the lines to print; the first is the outcome as written in expect.txt."""
+def outcome(src, give=lambda: b''):
+    """Returns the lines to print; the first is the outcome as written in expect.txt.
+    After `output` and `refuse` comes one bytes object. give() returns the program's input; it is
+    called only when main takes raw."""
     del STACK[:]
-    CTX.update(fn='', part='', all=set())
+    CTX.update(fn='', part='', all=set(), io=False)
+    USED[0] = 0
     try:
         fns = check(read(src))
-        return ['value ' + fmt(call(fns, 'main', [], (0, 0)))]
-    except (Reject, Stop) as e:
+        if not CTX['io']:
+            return ['value ' + fmt(call(fns, 'main', [], (0, 0)))]
+        try:
+            data = give()
+        except OSError:
+            raise Limit('input-unreadable')
+        use(len(data))
+        return ['output', call(fns, 'main', [Raw(array('q', list(data)), len(data))], (0, 0))]
+    except Refuse as e:
+        return ['refuse', e.args[0]]
+    except (Reject, Stop, Limit) as e:
         return e.lines
     except RecursionError:
-        return ['runner-limit: nesting too deep for this Python runner; not a verdict on the program']
+        return ['limit', 'what: program-too-large']
+    except MemoryError:
+        return ['limit', 'what: out-of-storage']
 
 
 def text(path):
     return open(path, encoding='latin-1', newline='').read()
+
+
+def contents(path):
+    with open(path, 'rb', closefd=path != 0) as f:
+        return f.read()
+
+
+def put(fd, data):
+    data = memoryview(data)
+    while data:
+        data = data[os.write(fd, data):]
+
+
+def run_file(path, data):
+    """Run one file as section 1 says. Returns the exit code."""
+    got = outcome(text(path), lambda: contents(data))
+    if got[0] == 'output':
+        try:
+            put(1, got[1])
+            return 0
+        except OSError:
+            got = ['limit', 'what: output-incomplete']
+    if got[0] in ('refuse', 'limit') or got[0] == 'stop' and CTX['io']:
+        try:
+            put(2, got[1] if got[0] == 'refuse' else ('\n'.join(got) + '\n').encode('ascii'))
+        except OSError:
+            pass   # the exit code still tells
+        return {'stop': 1, 'refuse': 2, 'limit': 3}[got[0]]
+    print('\n'.join(got))
+    return 2 if got[0] == 'reject' else 0
 
 
 def cases(folder):
@@ -402,12 +619,17 @@ def cases(folder):
             yield line.strip().split(' ', 1)
 
 
+def run_case(folder, name):
+    data = os.path.join(folder, name[:-4] + '.in')
+    return outcome(text(os.path.join(folder, name)), lambda: contents(data) if os.path.exists(data) else b'')
+
+
 def reports(folder):
     """The text of expect-report.txt: for each reject or stop, the file name, then its five report lines."""
     out = []
     for name, _ in cases(folder):
-        got = outcome(text(os.path.join(folder, name)))
-        if len(got) > 1:
+        got = run_case(folder, name)
+        if got[0] in ('reject', 'stop'):
             out.append('\n'.join([name] + got[1:]) + '\n')
     return '\n'.join(out)
 
@@ -416,10 +638,15 @@ def suite(folder):
     listed, bad = set(), 0
     for name, want in cases(folder):
         listed.add(name)
-        got = outcome(text(os.path.join(folder, name)))
+        got = run_case(folder, name)
         if got[0] != want:
             bad += 1
             print(f'FAIL {name}: expected {want}, got {got[0]}')
+        elif want in ('output', 'refuse'):
+            out = os.path.join(folder, name[:-4] + '.out')
+            if not os.path.exists(out) or contents(out) != got[1]:
+                bad += 1
+                print(f'FAIL {name}: the bytes are not those of {os.path.basename(out)}: {got[1][:40]}')
     for name in sorted(set(n for n in os.listdir(folder) if n.endswith('.mlt')) - listed):
         bad += 1
         print(f'FAIL {name}: not listed in expect.txt')
@@ -443,8 +670,10 @@ if __name__ == '__main__':
     if len(sys.argv) == 3 and sys.argv[1] == '--reports':
         print(reports(sys.argv[2]), end='')
     elif len(sys.argv) == 3 and sys.argv[1] == '--short':
-        print(outcome(text(sys.argv[2]))[0])
+        print(outcome(text(sys.argv[2]), lambda: contents(0))[0])
+    elif len(sys.argv) == 4 and sys.argv[1] == '--in':
+        sys.exit(run_file(sys.argv[3], sys.argv[2]))
     elif len(sys.argv) == 2:
-        print('\n'.join(outcome(text(sys.argv[1]))))
+        sys.exit(run_file(sys.argv[1], 0))
     else:
         sys.exit(__doc__)

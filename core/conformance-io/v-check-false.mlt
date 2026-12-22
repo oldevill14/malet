@@ -1,0 +1,1 @@
+(fn main ((input raw)) seq (ensures true) (check s input (> (len s) 3) s "short"))

@@ -1,0 +1,17 @@
+(fn is_space ((c int)) bool (ensures true)
+  (or (or (= c 32) (= c 9)) (or (= c 10) (= c 13))))
+(fn digits ((n int)) seq
+  (requires (>= n 0))
+  (ensures (and (>= (len result) 1) (<= (len result) 19)))
+  (loop k 1 19 ((out "") (rest n) (unit 1000000000000000000))
+    (let d (/ rest unit)
+      (next (if (or (> (+ d (len out)) 0) (= unit 1)) (push out (+ 48 d)) out)
+            (% rest unit)
+            (/ unit 10)))))
+(fn words ((s seq)) int
+  (ensures (and (>= result 0) (<= result (len s))))
+  (loop i 0 (- (len s) 1) ((n 0) (inside false))
+    (let space (is_space (at s i))
+      (next (if (or space inside) n (+ n 1)) (not space)))))
+(fn main ((input raw)) seq (ensures (>= (len result) 1))
+  (check s input (<= (len s) 1000000) (digits (words s)) (refuse "input too long")))

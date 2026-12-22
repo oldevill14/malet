@@ -1,0 +1,1 @@
+(fn main ((input raw)) seq (requires true) (ensures (check s input true (= (len result) (len s)) false)) (check s input true s ""))

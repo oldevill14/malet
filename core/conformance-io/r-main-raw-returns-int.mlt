@@ -1,0 +1,1 @@
+(fn main ((x raw)) int (ensures true) 1)

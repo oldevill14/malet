@@ -1,0 +1,1 @@
+(fn main () int (ensures true) (let s 7 (+ s (at "s" 1))))

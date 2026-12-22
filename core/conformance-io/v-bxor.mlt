@@ -1,0 +1,1 @@
+(fn main () int (ensures true) (bxor 12 10))

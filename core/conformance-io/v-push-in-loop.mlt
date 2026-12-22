@@ -1,0 +1,1 @@
+(fn main () int (ensures true) (let t (loop i 1 100 ((out "")) (next (push out i))) (+ (* 1000 (len t)) (at t 99))))

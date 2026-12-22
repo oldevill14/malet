@@ -1,0 +1,3 @@
+(fn f ((x raw)) int (ensures true) (check late x true (len late) 0))
+(fn late () int (ensures true) 1)
+(fn main () int (ensures true) 1)

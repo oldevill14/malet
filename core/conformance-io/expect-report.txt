@@ -1,0 +1,818 @@
+r-at-count.mlt
+what: wrong-count
+where: 1:32 main body
+why: at has 1 parts after it
+want: 2 parts after at
+fix: the text at 1:32
+
+r-at-index-bool.mlt
+what: wrong-type
+where: 1:40 main body
+why: true is bool
+want: int for at
+fix: the text at 1:40
+
+r-band-bool.mlt
+what: wrong-type
+where: 1:38 main body
+why: true is bool
+want: int for band
+fix: the text at 1:38
+
+r-bor-seq.mlt
+what: wrong-type
+where: 1:39 main body
+why: "a" is seq
+want: int for bor
+fix: the text at 1:39
+
+r-character-before-text.mlt
+what: bad-character
+where: 2:1
+why: byte value 1
+want: only ASCII 32..126, tab, line feed, carriage return
+fix: the text at 2:1
+
+r-check-branches-differ.mlt
+what: wrong-type
+where: 1:80 main body
+why: "" is seq
+want: int, the same type as the other branch of check
+fix: the text at 1:80
+
+r-check-condition-int.mlt
+what: wrong-type
+where: 1:58 main body
+why: (len s) is int
+want: bool for the condition of check
+fix: the text at 1:58
+
+r-check-count.mlt
+what: wrong-count
+where: 1:43 main body
+why: check has 4 parts after it
+want: 5 parts after check
+fix: the text at 1:43
+
+r-check-name-bad.mlt
+what: bad-name
+where: 1:50 main body
+why: 1s is not a name
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename 1s at 1:50 and every use of it
+
+r-check-name-in-bad.mlt
+what: unknown-name
+where: 1:65 main body
+why: s is not visible here
+want: a parameter of this function, or a let/loop name whose form encloses this place
+fix: the text at 1:65
+
+r-check-name-in-value.mlt
+what: unknown-name
+where: 1:52 main body
+why: s is not visible here
+want: a parameter of this function, or a let/loop name whose form encloses this place
+fix: the text at 1:52
+
+r-check-name-is-function.mlt
+what: name-in-use
+where: 2:50 main body
+why: f is the name of this function or an earlier one
+want: a name that no visible value and no earlier function has
+fix: rename f at 2:50 and every use of it
+
+r-check-name-is-main.mlt
+what: name-in-use
+where: 1:50 main body
+why: main is the name of this function or an earlier one
+want: a name that no visible value and no earlier function has
+fix: rename main at 1:50 and every use of it
+
+r-check-name-leaks.mlt
+what: unknown-name
+where: 1:80 main body
+why: s is not visible here
+want: a parameter of this function, or a let/loop name whose form encloses this place
+fix: the text at 1:80
+
+r-check-name-visible.mlt
+what: name-in-use
+where: 1:50 main body
+why: input is already visible here
+want: a name that no visible value and no earlier function has
+fix: rename input at 1:50 and every use of it
+
+r-check-of-seq.mlt
+what: wrong-type
+where: 1:52 main body
+why: "a" is seq
+want: raw for check
+fix: the text at 1:52
+
+r-done-condition-int.mlt
+what: wrong-type
+where: 1:58 main body
+why: 1 is int
+want: bool for done
+fix: the text at 1:58
+
+r-done-in-next.mlt
+what: bad-form
+where: 1:58 main body
+why: done cannot start an expression
+want: an operator, if, let, loop, check, len, at, push, or a function call
+fix: the text at 1:58
+
+r-done-inside-if.mlt
+what: bad-form
+where: 1:52 main body
+why: (if true (done true 1 (next n)) (next n)
+want: the loop step: (next E ...), possibly inside (let NAME E STEP) or (done C E STEP)
+fix: the text at 1:52
+
+r-done-outside-loop.mlt
+what: bad-form
+where: 1:32 main body
+why: done cannot start an expression
+want: an operator, if, let, loop, check, len, at, push, or a function call
+fix: the text at 1:32
+
+r-done-step-not-next.mlt
+what: bad-form
+where: 1:65 main body
+why: n
+want: the loop step: (next E ...), possibly inside (let NAME E STEP) or (done C E STEP)
+fix: the text at 1:65
+
+r-done-value-type.mlt
+what: wrong-type
+where: 1:69 main body
+why: b is bool
+want: int for done, the type of the first accumulator n
+fix: the text at 1:69
+
+r-done-without-step.mlt
+what: wrong-count
+where: 1:52 main body
+why: done has 2 parts after it
+want: 3 parts after done
+fix: the text at 1:52
+
+r-equal-raw.mlt
+what: wrong-type
+where: 1:50 main body
+why: input is raw
+want: int or bool for =
+fix: the text at 1:50
+
+r-equal-seq.mlt
+what: wrong-type
+where: 1:36 main body
+why: "a" is seq
+want: int or bool for =
+fix: the text at 1:36
+
+r-function-named-len.mlt
+what: bad-name
+where: 1:5
+why: len is a reserved word
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename len at 1:5 and every use of it
+
+r-len-count.mlt
+what: wrong-count
+where: 1:32 main body
+why: len has 2 parts after it
+want: 1 parts after len
+fix: the text at 1:32
+
+r-len-of-int.mlt
+what: wrong-type
+where: 1:37 main body
+why: 1 is int
+want: seq for len
+fix: the text at 1:37
+
+r-less-seq.mlt
+what: wrong-type
+where: 1:36 main body
+why: "a" is seq
+want: int for <
+fix: the text at 1:36
+
+r-main-raw-returns-int.mlt
+what: no-main
+where: 1:1
+why: main has parameters raw and returns int
+want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY)
+fix: the text at 1:1
+
+r-main-returns-raw.mlt
+what: no-main
+where: 1:1
+why: main has parameters raw and returns raw
+want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY)
+fix: the text at 1:1
+
+r-main-seq-without-raw.mlt
+what: no-main
+where: 1:1
+why: main has no parameters and returns seq
+want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY)
+fix: the text at 1:1
+
+r-main-takes-seq.mlt
+what: no-main
+where: 1:1
+why: main has parameters seq and returns seq
+want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY)
+fix: the text at 1:1
+
+r-main-two-raw.mlt
+what: no-main
+where: 1:1
+why: main has parameters raw raw and returns seq
+want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY)
+fix: the text at 1:1
+
+r-name-reserved-at.mlt
+what: bad-name
+where: 1:37 main body
+why: at is a reserved word
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename at at 1:37 and every use of it
+
+r-name-reserved-band.mlt
+what: bad-name
+where: 1:37 main body
+why: band is a reserved word
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename band at 1:37 and every use of it
+
+r-name-reserved-bor.mlt
+what: bad-name
+where: 1:37 main body
+why: bor is a reserved word
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename bor at 1:37 and every use of it
+
+r-name-reserved-bxor.mlt
+what: bad-name
+where: 1:37 main body
+why: bxor is a reserved word
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename bxor at 1:37 and every use of it
+
+r-name-reserved-check.mlt
+what: bad-name
+where: 1:37 main body
+why: check is a reserved word
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename check at 1:37 and every use of it
+
+r-name-reserved-done.mlt
+what: bad-name
+where: 1:37 main body
+why: done is a reserved word
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename done at 1:37 and every use of it
+
+r-name-reserved-len.mlt
+what: bad-name
+where: 1:37 main body
+why: len is a reserved word
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename len at 1:37 and every use of it
+
+r-name-reserved-push.mlt
+what: bad-name
+where: 1:37 main body
+why: push is a reserved word
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename push at 1:37 and every use of it
+
+r-name-reserved-raw.mlt
+what: bad-name
+where: 1:37 main body
+why: raw is a reserved word
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename raw at 1:37 and every use of it
+
+r-name-reserved-refuse.mlt
+what: bad-name
+where: 1:37 main body
+why: refuse is a reserved word
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename refuse at 1:37 and every use of it
+
+r-name-reserved-seq.mlt
+what: bad-name
+where: 1:37 main body
+why: seq is a reserved word
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename seq at 1:37 and every use of it
+
+r-name-reserved-shl.mlt
+what: bad-name
+where: 1:37 main body
+why: shl is a reserved word
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename shl at 1:37 and every use of it
+
+r-name-reserved-shr.mlt
+what: bad-name
+where: 1:37 main body
+why: shr is a reserved word
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename shr at 1:37 and every use of it
+
+r-not-equal-seq.mlt
+what: wrong-type
+where: 1:37 main body
+why: "a" is seq
+want: int or bool for !=
+fix: the text at 1:37
+
+r-param-type-text.mlt
+what: bad-form
+where: 1:11 f parameters
+why: text
+want: the type int, bool, seq or raw
+fix: the text at 1:11
+
+r-push-bool.mlt
+what: wrong-type
+where: 1:46 main body
+why: true is bool
+want: int for push
+fix: the text at 1:46
+
+r-push-count.mlt
+what: wrong-count
+where: 1:37 main body
+why: push has 1 parts after it
+want: 2 parts after push
+fix: the text at 1:37
+
+r-push-seq-in-seq.mlt
+what: wrong-type
+where: 1:46 main body
+why: "a" is seq
+want: int for push
+fix: the text at 1:46
+
+r-quote-inside-word.mlt
+what: unknown-name
+where: 1:37 main body
+why: a"b is not visible here
+want: a parameter of this function, or a let/loop name whose form encloses this place
+fix: the text at 1:37
+
+r-raw-as-output.mlt
+what: wrong-type
+where: 1:43 main body
+why: the body is raw
+want: seq, the declared result type of main
+fix: the text at 1:43
+
+r-raw-as-seq-argument.mlt
+what: wrong-type
+where: 2:46 main body
+why: input is raw
+want: seq for parameter s of f
+fix: the text at 2:46
+
+r-raw-at.mlt
+what: wrong-type
+where: 1:56 main body
+why: input is raw
+want: seq for at
+fix: the text at 1:56
+
+r-raw-len.mlt
+what: wrong-type
+where: 1:57 main body
+why: input is raw
+want: seq for len
+fix: the text at 1:57
+
+r-raw-push.mlt
+what: wrong-type
+where: 1:49 main body
+why: input is raw
+want: seq for push
+fix: the text at 1:49
+
+r-refuse-count.mlt
+what: wrong-count
+where: 1:43 main body
+why: refuse has 0 parts after it
+want: 1 parts after refuse
+fix: the text at 1:43
+
+r-refuse-in-argument.mlt
+what: bad-form
+where: 1:49 main body
+why: refuse is not in the last place of the body of a main that takes raw
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let or check
+fix: the text at 1:49
+
+r-refuse-in-done.mlt
+what: bad-form
+where: 1:75 main body
+why: refuse is not in the last place of the body of a main that takes raw
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let or check
+fix: the text at 1:75
+
+r-refuse-in-ensures.mlt
+what: bad-form
+where: 1:45 main ensures 1
+why: refuse is not in the last place of the body of a main that takes raw
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let or check
+fix: the text at 1:45
+
+r-refuse-in-if-condition.mlt
+what: bad-form
+where: 1:47 main body
+why: refuse is not in the last place of the body of a main that takes raw
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let or check
+fix: the text at 1:47
+
+r-refuse-in-let-value.mlt
+what: bad-form
+where: 1:50 main body
+why: refuse is not in the last place of the body of a main that takes raw
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let or check
+fix: the text at 1:50
+
+r-refuse-in-loop.mlt
+what: bad-form
+where: 1:70 main body
+why: refuse is not in the last place of the body of a main that takes raw
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let or check
+fix: the text at 1:70
+
+r-refuse-in-other-function.mlt
+what: bad-form
+where: 1:36 g body
+why: refuse is not in the last place of the body of a main that takes raw
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let or check
+fix: the text at 1:36
+
+r-refuse-in-refuse.mlt
+what: bad-form
+where: 1:51 main body
+why: refuse is not in the last place of the body of a main that takes raw
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let or check
+fix: the text at 1:51
+
+r-refuse-in-value-main.mlt
+what: bad-form
+where: 1:37 main body
+why: refuse is not in the last place of the body of a main that takes raw
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let or check
+fix: the text at 1:37
+
+r-refuse-int.mlt
+what: wrong-type
+where: 1:51 main body
+why: 1 is int
+want: seq for refuse
+fix: the text at 1:51
+
+r-refuse-main-seq-param.mlt
+what: bad-form
+where: 1:39 main body
+why: refuse is not in the last place of the body of a main that takes raw
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let or check
+fix: the text at 1:39
+
+r-refuse-raw.mlt
+what: wrong-type
+where: 1:51 main body
+why: input is raw
+want: seq for refuse
+fix: the text at 1:51
+
+r-shl-count.mlt
+what: wrong-count
+where: 1:32 main body
+why: shl has 1 parts after it
+want: 2 parts after shl
+fix: the text at 1:32
+
+r-text-as-head.mlt
+what: bad-form
+where: 1:32 main body
+why: ("len" 1)
+want: (WORD part ...)
+fix: the text at 1:32
+
+r-text-as-int.mlt
+what: wrong-type
+where: 1:37 main body
+why: "1" is seq
+want: int for +
+fix: the text at 1:37
+
+r-text-as-main-value.mlt
+what: wrong-type
+where: 1:32 main body
+why: the body is seq
+want: int, the declared result type of main
+fix: the text at 1:32
+
+r-text-as-name.mlt
+what: bad-name
+where: 1:37 main body
+why: "a" is not a name
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename "a" at 1:37 and every use of it
+
+r-text-backslash-at-close.mlt
+what: bad-text
+where: 1:38
+why: the text opened at 1:37 contains \")
+want: " then characters 32..126 except " and \, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+fix: the text at 1:38
+
+r-text-before-brackets.mlt
+what: bad-text
+where: 1:40
+why: the text opened at 1:37 is followed directly by x
+want: " then characters 32..126 except " and \, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+fix: the text at 1:40
+
+r-text-delete-inside.mlt
+what: bad-character
+where: 1:38
+why: byte value 127
+want: only ASCII 32..126, tab, line feed, carriage return
+fix: the text at 1:38
+
+r-text-escape-letter-n.mlt
+what: bad-text
+where: 1:38
+why: the text opened at 1:37 contains \n"
+want: " then characters 32..126 except " and \, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+fix: the text at 1:38
+
+r-text-escape-of-direct.mlt
+what: bad-text
+where: 1:38
+why: the text opened at 1:37 contains \41, but byte 65 is written as itself
+want: " then characters 32..126 except " and \, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+fix: the text at 1:38
+
+r-text-escape-of-space.mlt
+what: bad-text
+where: 1:38
+why: the text opened at 1:37 contains \20, but byte 32 is written as itself
+want: " then characters 32..126 except " and \, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+fix: the text at 1:38
+
+r-text-escape-of-tilde.mlt
+what: bad-text
+where: 1:38
+why: the text opened at 1:37 contains \7e, but byte 126 is written as itself
+want: " then characters 32..126 except " and \, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+fix: the text at 1:38
+
+r-text-escape-one-digit.mlt
+what: bad-text
+where: 1:38
+why: the text opened at 1:37 contains \a"
+want: " then characters 32..126 except " and \, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+fix: the text at 1:38
+
+r-text-escape-upper-case.mlt
+what: bad-text
+where: 1:39
+why: the text opened at 1:37 contains \0A
+want: " then characters 32..126 except " and \, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+fix: the text at 1:39
+
+r-text-line-end-inside.mlt
+what: bad-text
+where: 1:40
+why: the text opened at 1:37 contains byte 10 itself
+want: " then characters 32..126 except " and \, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+fix: the text at 1:40
+
+r-text-not-closed.mlt
+what: bad-text
+where: 1:37
+why: the text opened at 1:37 is never closed
+want: " then characters 32..126 except " and \, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+fix: the text at 1:37
+
+r-text-not-closed-in-line.mlt
+what: bad-text
+where: 1:42
+why: the text opened at 1:37 contains byte 10 itself
+want: " then characters 32..126 except " and \, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+fix: the text at 1:42
+
+r-text-tab-inside.mlt
+what: bad-text
+where: 1:40
+why: the text opened at 1:37 contains byte 9 itself
+want: " then characters 32..126 except " and \, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+fix: the text at 1:40
+
+r-text-thai-inside.mlt
+what: bad-character
+where: 1:38
+why: byte value 224
+want: only ASCII 32..126, tab, line feed, carriage return
+fix: the text at 1:38
+
+r-text-then-text.mlt
+what: bad-text
+where: 1:40
+why: the text opened at 1:37 is followed directly by "
+want: " then characters 32..126 except " and \, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+fix: the text at 1:40
+
+r-text-then-word.mlt
+what: bad-text
+where: 1:40
+why: the text opened at 1:37 is followed directly by x
+want: " then characters 32..126 except " and \, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+fix: the text at 1:40
+
+r-text-touches-word.mlt
+what: unknown-function
+where: 1:33 main body
+why: len"a" is not a function declared before this one
+want: a function declared earlier in the file
+fix: the text at 1:33
+
+s-at-below.mlt
+what: index-outside
+where: 1:32 main body
+why: index -1, len 3
+want: an index from 0 to len - 1
+fix: the expression at 1:32
+
+s-at-empty.mlt
+what: index-outside
+where: 1:32 main body
+why: index 0, len 0
+want: an index from 0 to len - 1
+fix: the expression at 1:32
+
+s-at-len.mlt
+what: index-outside
+where: 1:32 main body
+why: index 3, len 3
+want: an index from 0 to len - 1
+fix: the expression at 1:32
+
+s-at-order-index-first.mlt
+what: divide-by-zero
+where: 1:39 main body
+why: (/ 1 0)
+want: a divisor that is not 0
+fix: the expression at 1:39
+
+s-at-shows-first-eight.mlt
+what: index-outside
+where: 1:51 main body
+why: index 9, len 9; s = len 9: 97 98 99 100 101 102 103 104 ...
+want: an index from 0 to len - 1
+fix: the expression at 1:51
+
+s-at-text-is-not-a-name.mlt
+what: index-outside
+where: 1:46 main body
+why: index 1, len 1
+want: an index from 0 to len - 1
+fix: the expression at 1:46
+
+s-check-index.mlt
+what: index-outside
+where: 1:72 main body
+why: index 0, len 0; s = len 0
+want: an index from 0 to len - 1
+fix: the expression at 1:72, or a requires of main that keeps such values out
+
+s-done-condition.mlt
+what: divide-by-zero
+where: 1:61 main body
+why: (/ 1 0)
+want: a divisor that is not 0
+fix: the expression at 1:61
+
+s-ensures-on-seq.mlt
+what: ensures-false
+where: 1:30 f ensures 1, called from 2:37 main
+why: result = len 2: 97 98
+want: (= (len result) 3)
+fix: the body of f at 1:50, or ensures 1 of f
+
+s-main-requires.mlt
+what: requires-false
+where: 1:38 main requires 1
+why: input = raw len 0
+want: (check s input (= (len s) 1) true false)
+fix: requires 1 of main
+
+s-output-ensures-first.mlt
+what: ensures-false
+where: 1:37 main ensures 1
+why: result = len 1: 256
+want: (= (len result) 2)
+fix: the body of main at 1:57, or ensures 1 of main
+
+s-output-negative.mlt
+what: not-a-byte
+where: 1:43 main body
+why: element 2 of the result is -1; input = raw len 2
+want: every element from 0 to 255
+fix: the body of main at 1:43
+
+s-output-too-big.mlt
+what: not-a-byte
+where: 1:43 main body
+why: element 2 of the result is 256
+want: every element from 0 to 255
+fix: the body of main at 1:43
+
+s-push-order-seq-first.mlt
+what: divide-by-zero
+where: 1:52 main body
+why: (/ 1 0)
+want: a divisor that is not 0
+fix: the expression at 1:52
+
+s-raw-not-shown.mlt
+what: requires-false
+where: 1:34 open requires 1, called from 2:43 main
+why: x = raw len 2
+want: (check s x (> (len s) 2) true false)
+fix: the call at 2:43, or requires 1 of open
+
+s-refuse-not-a-byte.mlt
+what: not-a-byte
+where: 1:55 main body
+why: element 2 of the refuse message is 256; m = len 2: 97 98
+want: every element from 0 to 255
+fix: the refuse at 1:55
+
+s-refuse-requires-first.mlt
+what: requires-false
+where: 1:38 main requires 1
+why: the condition is false; it uses no names
+want: false
+fix: requires 1 of main
+
+s-refuse-stops-inside.mlt
+what: divide-by-zero
+where: 1:60 main body
+why: (/ 1 0)
+want: a divisor that is not 0
+fix: the expression at 1:60, or a requires of main that keeps such values out
+
+s-requires-on-seq.mlt
+what: requires-false
+where: 1:31 f requires 1, called from 2:32 main
+why: s = len 0
+want: (> (len s) 0)
+fix: the call at 2:32, or requires 1 of f
+
+s-shift-names.mlt
+what: shift-outside
+where: 1:36 f body, called from 2:32 main
+why: (shl 1 70); n = 70
+want: a shift from 0 to 63
+fix: the expression at 1:36, or a requires of f that keeps such values out
+
+s-shl-negative.mlt
+what: shift-outside
+where: 1:32 main body
+why: (shl 1 -1)
+want: a shift from 0 to 63
+fix: the expression at 1:32
+
+s-shl-sixty-four.mlt
+what: shift-outside
+where: 1:32 main body
+why: (shl 1 64)
+want: a shift from 0 to 63
+fix: the expression at 1:32
+
+s-shr-negative.mlt
+what: shift-outside
+where: 1:32 main body
+why: (shr 0 -1)
+want: a shift from 0 to 63
+fix: the expression at 1:32
+
+s-shr-sixty-four.mlt
+what: shift-outside
+where: 1:32 main body
+why: (shr 1 64)
+want: a shift from 0 to 63
+fix: the expression at 1:32

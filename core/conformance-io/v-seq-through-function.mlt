@@ -1,0 +1,2 @@
+(fn twice ((s seq)) seq (ensures (= (len result) (+ (len s) 2))) (push (push s 1) 2))
+(fn main () int (ensures true) (len (twice "ab")))

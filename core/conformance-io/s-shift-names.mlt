@@ -1,0 +1,2 @@
+(fn f ((n int)) int (ensures true) (shl 1 n))
+(fn main () int (ensures true) (f 70))

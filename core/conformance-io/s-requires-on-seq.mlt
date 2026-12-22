@@ -1,0 +1,2 @@
+(fn f ((s seq)) int (requires (> (len s) 0)) (ensures true) (at s 0))
+(fn main () int (ensures true) (f ""))

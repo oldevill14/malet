@@ -37,7 +37,7 @@ r-empty-file.mlt
 what: no-main
 where: 1:1
 why: the file has no function
-want: (fn main () TYPE (ensures E) BODY)
+want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY)
 fix: the text at 1:1
 
 r-empty-list.mlt
@@ -267,8 +267,8 @@ fix: rename i at 1:42 and every use of it
 r-main-with-param.mlt
 what: no-main
 where: 1:1
-why: main has parameters
-want: main with no parameters: (fn main () ...)
+why: main has parameters int and returns int
+want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY)
 fix: the text at 1:1
 
 r-minus-as-value.mlt
@@ -331,28 +331,28 @@ r-next-in-let-value.mlt
 what: bad-form
 where: 1:59 main body
 why: next cannot start an expression
-want: an operator, if, let, loop, or a function call
+want: an operator, if, let, loop, check, len, at, push, or a function call
 fix: the text at 1:59
 
 r-next-inside-if.mlt
 what: bad-form
 where: 1:52 main body
 why: (if true (next 1) (next 2))
-want: the loop step: (next E ...), possibly inside (let NAME E STEP)
+want: the loop step: (next E ...), possibly inside (let NAME E STEP) or (done C E STEP)
 fix: the text at 1:52
 
 r-next-inside-operator.mlt
 what: bad-form
 where: 1:52 main body
 why: (+ 1 (next a))
-want: the loop step: (next E ...), possibly inside (let NAME E STEP)
+want: the loop step: (next E ...), possibly inside (let NAME E STEP) or (done C E STEP)
 fix: the text at 1:52
 
 r-next-outside-loop.mlt
 what: bad-form
 where: 1:32 main body
 why: next cannot start an expression
-want: an operator, if, let, loop, or a function call
+want: an operator, if, let, loop, check, len, at, push, or a function call
 fix: the text at 1:32
 
 r-next-too-few.mlt
@@ -387,7 +387,7 @@ r-no-main.mlt
 what: no-main
 where: 1:1
 why: no function is named main
-want: (fn main () TYPE (ensures E) BODY)
+want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY)
 fix: add a main function
 
 r-non-ascii.mlt
@@ -464,7 +464,7 @@ r-only-spaces.mlt
 what: no-main
 where: 1:1
 why: the file has no function
-want: (fn main () TYPE (ensures E) BODY)
+want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY)
 fix: the text at 1:1
 
 r-operator-as-value.mlt
@@ -520,7 +520,7 @@ r-param-type-unknown.mlt
 what: bad-form
 where: 1:16 double parameters
 why: float
-want: the type int or bool
+want: the type int, bool, seq or raw
 fix: the text at 1:16
 
 r-params-missing.mlt
@@ -569,14 +569,14 @@ r-return-type-unknown.mlt
 what: bad-form
 where: 1:13 main result type
 why: number
-want: the type int or bool
+want: the type int, bool, seq or raw
 fix: the text at 1:13
 
 r-step-not-next.mlt
 what: bad-form
 where: 1:52 main body
 why: (+ a 1)
-want: the loop step: (next E ...), possibly inside (let NAME E STEP)
+want: the loop step: (next E ...), possibly inside (let NAME E STEP) or (done C E STEP)
 fix: the text at 1:52
 
 r-two-bodies.mlt
@@ -771,8 +771,8 @@ fix: the text at 1:42
 r-x-main-with-param.mlt
 what: no-main
 where: 1:1
-why: main has parameters
-want: main with no parameters: (fn main () ...)
+why: main has parameters int and returns int
+want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY)
 fix: the text at 1:1
 
 r-x-negative-zero.mlt
@@ -786,7 +786,7 @@ r-x-next-in-let-e.mlt
 what: bad-form
 where: 1:59 main body
 why: next cannot start an expression
-want: an operator, if, let, loop, or a function call
+want: an operator, if, let, loop, check, len, at, push, or a function call
 fix: the text at 1:59
 
 r-x-next-too-few.mlt
@@ -800,7 +800,7 @@ r-x-next-under-if.mlt
 what: bad-form
 where: 1:52 main body
 why: (if true (next a) (next a))
-want: the loop step: (next E ...), possibly inside (let NAME E STEP)
+want: the loop step: (next E ...), possibly inside (let NAME E STEP) or (done C E STEP)
 fix: the text at 1:52
 
 r-x-no-ensures.mlt

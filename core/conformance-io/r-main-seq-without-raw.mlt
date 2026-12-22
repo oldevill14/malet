@@ -1,0 +1,1 @@
+(fn main () seq (ensures true) "a")

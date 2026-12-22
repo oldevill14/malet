@@ -1,0 +1,200 @@
+f-all-bytes.mlt refuse
+f-body.mlt refuse
+f-both-branches.mlt refuse
+f-empty-message.mlt refuse
+f-ensures-not-checked.mlt refuse
+f-through-check-bad.mlt refuse
+f-through-check-good.mlt refuse
+f-through-if.mlt refuse
+f-through-let.mlt refuse
+r-at-count.mlt reject
+r-at-index-bool.mlt reject
+r-band-bool.mlt reject
+r-bor-seq.mlt reject
+r-character-before-text.mlt reject
+r-check-branches-differ.mlt reject
+r-check-condition-int.mlt reject
+r-check-count.mlt reject
+r-check-name-bad.mlt reject
+r-check-name-in-bad.mlt reject
+r-check-name-in-value.mlt reject
+r-check-name-is-function.mlt reject
+r-check-name-is-main.mlt reject
+r-check-name-leaks.mlt reject
+r-check-name-visible.mlt reject
+r-check-of-seq.mlt reject
+r-done-condition-int.mlt reject
+r-done-in-next.mlt reject
+r-done-inside-if.mlt reject
+r-done-outside-loop.mlt reject
+r-done-step-not-next.mlt reject
+r-done-value-type.mlt reject
+r-done-without-step.mlt reject
+r-equal-raw.mlt reject
+r-equal-seq.mlt reject
+r-function-named-len.mlt reject
+r-len-count.mlt reject
+r-len-of-int.mlt reject
+r-less-seq.mlt reject
+r-main-raw-returns-int.mlt reject
+r-main-returns-raw.mlt reject
+r-main-seq-without-raw.mlt reject
+r-main-takes-seq.mlt reject
+r-main-two-raw.mlt reject
+r-name-reserved-at.mlt reject
+r-name-reserved-band.mlt reject
+r-name-reserved-bor.mlt reject
+r-name-reserved-bxor.mlt reject
+r-name-reserved-check.mlt reject
+r-name-reserved-done.mlt reject
+r-name-reserved-len.mlt reject
+r-name-reserved-push.mlt reject
+r-name-reserved-raw.mlt reject
+r-name-reserved-refuse.mlt reject
+r-name-reserved-seq.mlt reject
+r-name-reserved-shl.mlt reject
+r-name-reserved-shr.mlt reject
+r-not-equal-seq.mlt reject
+r-param-type-text.mlt reject
+r-push-bool.mlt reject
+r-push-count.mlt reject
+r-push-seq-in-seq.mlt reject
+r-quote-inside-word.mlt reject
+r-raw-as-output.mlt reject
+r-raw-as-seq-argument.mlt reject
+r-raw-at.mlt reject
+r-raw-len.mlt reject
+r-raw-push.mlt reject
+r-refuse-count.mlt reject
+r-refuse-in-argument.mlt reject
+r-refuse-in-done.mlt reject
+r-refuse-in-ensures.mlt reject
+r-refuse-in-if-condition.mlt reject
+r-refuse-in-let-value.mlt reject
+r-refuse-in-loop.mlt reject
+r-refuse-in-other-function.mlt reject
+r-refuse-in-refuse.mlt reject
+r-refuse-in-value-main.mlt reject
+r-refuse-int.mlt reject
+r-refuse-main-seq-param.mlt reject
+r-refuse-raw.mlt reject
+r-shl-count.mlt reject
+r-text-as-head.mlt reject
+r-text-as-int.mlt reject
+r-text-as-main-value.mlt reject
+r-text-as-name.mlt reject
+r-text-backslash-at-close.mlt reject
+r-text-before-brackets.mlt reject
+r-text-delete-inside.mlt reject
+r-text-escape-letter-n.mlt reject
+r-text-escape-of-direct.mlt reject
+r-text-escape-of-space.mlt reject
+r-text-escape-of-tilde.mlt reject
+r-text-escape-one-digit.mlt reject
+r-text-escape-upper-case.mlt reject
+r-text-line-end-inside.mlt reject
+r-text-not-closed.mlt reject
+r-text-not-closed-in-line.mlt reject
+r-text-tab-inside.mlt reject
+r-text-thai-inside.mlt reject
+r-text-then-text.mlt reject
+r-text-then-word.mlt reject
+r-text-touches-word.mlt reject
+s-at-below.mlt stop
+s-at-empty.mlt stop
+s-at-len.mlt stop
+s-at-order-index-first.mlt stop
+s-at-shows-first-eight.mlt stop
+s-at-text-is-not-a-name.mlt stop
+s-check-index.mlt stop
+s-done-condition.mlt stop
+s-ensures-on-seq.mlt stop
+s-main-requires.mlt stop
+s-output-ensures-first.mlt stop
+s-output-negative.mlt stop
+s-output-too-big.mlt stop
+s-push-order-seq-first.mlt stop
+s-raw-not-shown.mlt stop
+s-refuse-not-a-byte.mlt stop
+s-refuse-requires-first.mlt stop
+s-refuse-stops-inside.mlt stop
+s-requires-on-seq.mlt stop
+s-shift-names.mlt stop
+s-shl-negative.mlt stop
+s-shl-sixty-four.mlt stop
+s-shr-negative.mlt stop
+s-shr-sixty-four.mlt stop
+v-at-last.mlt value 99
+v-band.mlt value 8
+v-band-negative.mlt value 255
+v-bor.mlt value 14
+v-bor-negative.mlt value -9223372036854775807
+v-bxor.mlt value 6
+v-bxor-all-ones.mlt value -1
+v-bxor-flip.mlt value -6
+v-check-false.mlt output
+v-check-later-function-name.mlt value 1
+v-check-name-reused.mlt output
+v-check-skips-bad.mlt output
+v-check-skips-good.mlt output
+v-check-twice.mlt output
+v-done-early.mlt value 40
+v-done-first-round.mlt value 7
+v-done-inner-loop-only.mlt value 6
+v-done-never.mlt value 6
+v-done-no-rounds.mlt value 5
+v-done-other-accumulator.mlt value 32
+v-done-skips-step.mlt value 3
+v-done-skips-value.mlt value 2
+v-done-twice.mlt value 2
+v-done-under-let.mlt value 16
+v-echo-all-bytes.mlt output
+v-echo-empty.mlt output
+v-example-reverse-abc.mlt output
+v-example-reverse-all-bytes.mlt output
+v-example-reverse-empty.mlt output
+v-example-tokens.mlt output
+v-example-tokens-empty.mlt output
+v-example-tokens-odd.mlt output
+v-example-words-empty.mlt output
+v-example-words-spaces.mlt output
+v-example-words-ten.mlt output
+v-example-words-two-words.mlt output
+v-input-crlf-kept.mlt output
+v-input-missing-is-empty.mlt output
+v-main-ensures.mlt output
+v-output-byte-bounds.mlt output
+v-output-empty.mlt output
+v-output-looks-like-stop.mlt output
+v-push-in-loop.mlt value 100100
+v-push-largest.mlt value 9223372036854775807
+v-push-old-after-new.mlt value 342
+v-push-old-unchanged.mlt value 99300
+v-push-smallest.mlt value -9223372036854775808
+v-raw-through-function.mlt output
+v-refuse-not-taken.mlt output
+v-seq-in-if.mlt value 3
+v-seq-through-function.mlt value 4
+v-shl-drops-all.mlt value 0
+v-shl-drops-high.mlt value -9223372036854775808
+v-shl-sixty-three.mlt value -9223372036854775808
+v-shl-zero.mlt value -1
+v-shr-fills-zero.mlt value 9223372036854775807
+v-shr-sixty-three.mlt value 1
+v-shr-smallest.mlt value 1
+v-shr-zero.mlt value -1
+v-text-direct-first.mlt value 32
+v-text-direct-last.mlt value 126
+v-text-empty.mlt value 0
+v-text-escape-backslash.mlt value 92
+v-text-escape-delete.mlt value 127
+v-text-escape-high.mlt value 255
+v-text-escape-last-low.mlt value 31
+v-text-escape-quote.mlt value 34
+v-text-escape-zero.mlt value 0
+v-text-first.mlt value 102
+v-text-len.mlt value 2
+v-text-same-each-round.mlt value 9
+v-text-second.mlt value 110
+v-text-space-and-brackets.mlt value 5
+v-text-thai-counts-bytes.mlt value 3

@@ -1,0 +1,1 @@
+(fn main ((input raw)) seq (ensures true) (if true (refuse "a") (refuse "b")))

@@ -1,0 +1,1 @@
+(fn main () int (ensures true) (loop i 0 9 ((n 0)) (done (= i 4) (* n 10) (next (+ n 1)))))

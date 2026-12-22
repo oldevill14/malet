@@ -1,0 +1,2 @@
+(fn g ((x raw)) seq (ensures true) (refuse "a"))
+(fn main ((input raw)) seq (ensures true) "")

@@ -1,0 +1,2 @@
+(fn f () int (ensures true) 1)
+(fn main ((input raw)) seq (ensures true) (check f input true "" ""))

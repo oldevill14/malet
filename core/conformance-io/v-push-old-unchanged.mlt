@@ -1,0 +1,1 @@
+(fn main () int (ensures true) (let a "ab" (let b (push a 99) (let c (push a 100) (+ (* 1000 (at b 2)) (+ (* 100 (len a)) (at c 2)))))))

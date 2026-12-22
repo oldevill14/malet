@@ -1,0 +1,1 @@
+(fn main ((s seq)) seq (ensures true) (refuse s))

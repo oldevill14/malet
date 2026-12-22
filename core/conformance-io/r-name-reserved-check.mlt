@@ -1,0 +1,1 @@
+(fn main () int (ensures true) (let check 1 2))

@@ -1,0 +1,2 @@
+(fn f ((s seq)) seq (ensures (= (len result) 3)) s)
+(fn main () int (ensures true) (len (f "ab")))

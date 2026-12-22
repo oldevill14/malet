@@ -3,7 +3,7 @@
 ## อ่านก่อนลงมือ
 
 - หลักของภาษาและสิ่งที่ตัดสินแล้ว: `docs/01-principles.md`
-- ข้อกำหนดของแกน: `docs/03-core-spec.md` ชุดทดสอบกลาง: `core/conformance/`
+- ข้อกำหนดของแกน: `docs/03-core-spec.md` ชุดทดสอบกลาง: `core/conformance/` และ `core/conformance-io/` (ชุดหลังเมล็ดยังไม่รองรับ)
 - ที่มาของทุกอย่าง: `docs/00-history.md`
 
 ## กฎของสายเมล็ด
@@ -27,6 +27,8 @@
 
 ```sh
 python3 core/ref.py --suite core/conformance   # ตัวรันอ้างอิงกับชุดทดสอบกลาง
+python3 core/ref.py --suite core/conformance-io   # ข้อความ แถว การรับส่งข้อมูล คำสั่งระดับบิต (เมล็ดยังไม่รองรับ)
+python3 core/ref.py --in DATA FILE.mlt         # รันโปรแกรมเดียวโดยให้ไฟล์ DATA เป็นข้อมูลเข้า ถ้าไม่ใส่ --in อ่านจาก stdin
 cd seed && ./build.sh seed05                   # สร้างเมล็ดจากไฟล์ .hex
 cd seed && ./test.sh                           # เทสต์ของเมล็ดรุ่น 2 และ 3
 cd seed && ./limits.sh seed05                  # ขีดขนาด การอ่านเข้า และไฟล์ผลลัพธ์

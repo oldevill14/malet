@@ -1,0 +1,3 @@
+(fn pass ((x raw)) raw (ensures true) x)
+(fn open ((x raw)) seq (ensures true) (check s x true s ""))
+(fn main ((input raw)) seq (ensures true) (let r (pass input) (if true (open r) "")))

@@ -1,0 +1,1 @@
+(fn main ((input raw)) seq (ensures true) (let n (check s input true (len s) 0) (check s input true (push s (+ 48 n)) "")))

@@ -1,0 +1,1 @@
+(fn main ((input raw)) seq (ensures true) (check s input false (push "" (/ 1 0)) "no"))
