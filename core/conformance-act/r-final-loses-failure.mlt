@@ -1,0 +1,8 @@
+(fn f ((x int)) (res int) (ensures true) (if (> x 2) (Err int (Fault (code 1) (what "big"))) (Ok x)))
+(note "counts, and hands the last failure to FINAL")
+(fn g ((n int)) int (ensures true)
+  (loop i 0 n ((sum 0) (last (f 0))) (next (+ sum i) (f i)) (+ sum 1)))
+(note "a note before a test")
+(test small () (= (g 2) 5))
+(test big () (= (g 4) -10))
+(fn main () int (ensures true) (g 4))

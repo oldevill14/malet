@@ -1,0 +1,3 @@
+(fn start ((db store)) int (ensures true) (do db size))
+(fn turn ((n int) (ev Event) (db store)) int (ensures true) (+ n 1))
+(fn main () int (ensures true) 0)

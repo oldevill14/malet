@@ -1,0 +1,2 @@
+(fn f () int (ensures true) (do disk now))
+(fn main () int (ensures true) 0)

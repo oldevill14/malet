@@ -1,0 +1,3 @@
+(fn g ((n int)) int (ensures true) n)
+(fn f ((d clock)) int (ensures true) (g d))
+(fn main () int (ensures true) 0)

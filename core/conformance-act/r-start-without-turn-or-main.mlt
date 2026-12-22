@@ -1,0 +1,1 @@
+(fn start () int (ensures true) 0)

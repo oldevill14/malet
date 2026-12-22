@@ -1,0 +1,2 @@
+(fn start ((disk files) (web net)) (res seq) (ensures true) (try r (do disk read "menu") (check s r true (Ok s) (Ok ""))))
+(fn turn ((m seq) (ev Event) (out post) (t clock) (r random)) seq (ensures true) m)

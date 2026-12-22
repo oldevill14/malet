@@ -1,0 +1,2 @@
+(fn f ((d files)) int (ensures true) (loop i 1 2 ((a 1) (e d)) (next a e)))
+(fn main () int (ensures true) 0)

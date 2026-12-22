@@ -1,0 +1,2 @@
+(fn start () int (ensures true) 0)
+(fn turn ((n int) (ev Event) (w int)) int (ensures true) n)

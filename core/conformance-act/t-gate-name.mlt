@@ -1,0 +1,2 @@
+(fn main () int (ensures true) 0)
+(test names ((g (fake gate))) (and (= (compare (get (do g actor "ก ข") name) "ก ข") 0) (= (len (acted g)) 0)))

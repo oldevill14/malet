@@ -1,0 +1,2 @@
+(data X (X (who actor)))
+(fn main () int (ensures true) 0)

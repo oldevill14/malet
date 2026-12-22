@@ -1,0 +1,2 @@
+(fn f ((d files)) int (ensures true) (let x (Some d) 1))
+(fn main () int (ensures true) 0)

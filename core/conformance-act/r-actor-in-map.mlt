@@ -1,0 +1,2 @@
+(fn f ((a (map int actor))) int (ensures true) 1)
+(fn main () int (ensures true) 0)

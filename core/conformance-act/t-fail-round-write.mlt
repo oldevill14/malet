@@ -1,0 +1,13 @@
+(data State (State (n int)))
+(fn start ((db store)) State (ensures true) (State (n (do db size))))
+(fn turn ((st State) (ev Event) (db store) (g gate) (out post)) State
+  (ensures (<= (get result n) 5))
+  (match ev
+    ((Request id body) (match (do db append (do g actor "m") "t" "x")
+      ((Ok k) (let sent (do out reply id "ok") (let asked (do out ask (do g actor "m") id "https://x.example/" "" 9)
+        (with st (n (/ (* k id) (if (= id 13) 0 1)))))))
+      ((Err _) (State (n 1)))))
+    ((Answer tag body) (match body ((Ok _) (State (n tag))) ((Err f) (State (n (get f code))))))
+    ((Tick now) (State (n now)))))
+(fn over ((n int)) int (ensures true) (/ 6 n))
+(test two_rounds ((db (fake store)) (g (fake gate)) (out (fake post))) (let a (turn (State (n 0)) (Request (id 1) (body (fake raw ""))) db g out) (= (over (get a n)) 6)))

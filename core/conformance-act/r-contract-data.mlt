@@ -1,0 +1,2 @@
+(data X (X (n int) (requires (= n (do t now)))))
+(fn main () int (ensures true) 0)

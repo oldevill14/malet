@@ -1,0 +1,1 @@
+(fn main ((a store) (b store)) (res int) (ensures true) (Ok 1))

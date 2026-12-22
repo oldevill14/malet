@@ -1,0 +1,2 @@
+(fn f ((d store)) (res int) (ensures true) (do d append "mali" "t" "x"))
+(fn main () int (ensures true) 0)

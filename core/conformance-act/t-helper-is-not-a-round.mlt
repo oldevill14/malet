@@ -1,0 +1,3 @@
+(fn main () int (ensures true) 0)
+(fn add ((db store) (who actor)) int (ensures true) (match (do db append who "t" "") ((Ok _) (/ 1 0)) ((Err _) 0)))
+(test stays ((db (fake store))) (and (stopped (add db (fake actor "m"))) (= (do db size) 1)))

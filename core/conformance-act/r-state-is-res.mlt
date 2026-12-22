@@ -1,0 +1,2 @@
+(fn start () (res int) (ensures true) (Ok 0))
+(fn turn ((m (res int)) (ev Event)) (res int) (ensures true) m)

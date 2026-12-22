@@ -1,0 +1,2 @@
+(data X (X (d gate)))
+(fn main () int (ensures true) 0)

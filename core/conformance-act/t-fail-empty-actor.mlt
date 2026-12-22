@@ -1,0 +1,3 @@
+(fn main () int (ensures true) 0)
+(fn who ((g gate) (n seq)) actor (ensures true) (do g actor n))
+(test a ((g (fake gate))) (= (len (get (who g "") name)) 0))

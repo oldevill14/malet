@@ -1,0 +1,4 @@
+(fn put ((d files) (w actor)) (res int) (ensures true) (do d create w "x" ""))
+(fn main ((disk files) (w actor)) (res int) (ensures true) (try a (put (narrow disk "one/") w) (put (narrow (narrow disk "two/") "in/") w)))
+(test both ((d (fake files (empty (map seq seq))))) (match (main d (fake actor "m")) ((Ok _)
+  (and (= (compare (at (acted d) 0) "create m one/x ") 0) (= (compare (at (acted d) 1) "create m two/in/x ") 0))) ((Err _) false)))

@@ -1,0 +1,2 @@
+(fn f ((d store) (w actor)) int (ensures true) (+ 1 (do d append w "t" "x")))
+(fn main () int (ensures true) 0)

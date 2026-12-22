@@ -121,7 +121,7 @@ r-done-in-next.mlt
 what: bad-form
 where: 1:58 main body
 why: done cannot start an expression
-want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, a case, or a function call
+want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, do, a case, or a function call
 fix: the text at 1:58
 
 r-done-inside-if.mlt
@@ -135,7 +135,7 @@ r-done-outside-loop.mlt
 what: bad-form
 where: 1:32 main body
 why: done cannot start an expression
-want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, a case, or a function call
+want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, do, a case, or a function call
 fix: the text at 1:32
 
 r-done-step-not-next.mlt
@@ -205,35 +205,35 @@ r-main-raw-returns-int.mlt
 what: no-main
 where: 1:1
 why: main has parameters raw and returns int
-want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY)
+want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY), or (fn main ((NAME CAPABILITY) ...) (res int) (ensures E) BODY), or start and turn
 fix: the text at 1:1
 
 r-main-returns-raw.mlt
 what: no-main
 where: 1:1
 why: main has parameters raw and returns raw
-want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY)
+want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY), or (fn main ((NAME CAPABILITY) ...) (res int) (ensures E) BODY), or start and turn
 fix: the text at 1:1
 
 r-main-seq-without-raw.mlt
 what: no-main
 where: 1:1
 why: main has no parameters and returns seq
-want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY)
+want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY), or (fn main ((NAME CAPABILITY) ...) (res int) (ensures E) BODY), or start and turn
 fix: the text at 1:1
 
 r-main-takes-seq.mlt
 what: no-main
 where: 1:1
 why: main has parameters seq and returns seq
-want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY)
+want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY), or (fn main ((NAME CAPABILITY) ...) (res int) (ensures E) BODY), or start and turn
 fix: the text at 1:1
 
 r-main-two-raw.mlt
 what: no-main
 where: 1:1
 why: main has parameters raw raw and returns seq
-want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY)
+want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY), or (fn main ((NAME CAPABILITY) ...) (res int) (ensures E) BODY), or start and turn
 fix: the text at 1:1
 
 r-name-reserved-at.mlt

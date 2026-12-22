@@ -1,0 +1,2 @@
+(fn f ((d net) (w actor)) (res raw) (ensures true) (do (narrow d "/") fetch w "a" "" 1))
+(fn main () int (ensures true) 0)

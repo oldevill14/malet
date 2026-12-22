@@ -1,0 +1,3 @@
+(fn start ((db store) (g gate)) (res int) (ensures true) (do db append (do g actor "system") "open" ""))
+(fn turn ((n int) (ev Event)) int (ensures true) n)
+(test opens ((db (fake store)) (g (fake gate))) (match (start db g) ((Ok n) (= n 1)) ((Err _) false)))

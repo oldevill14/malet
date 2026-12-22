@@ -46,7 +46,7 @@
   (ensures (= (shr result 32) 0))
   (band x 0xffffffff))
 
-(fn turn ((x int) (n int)) int
+(fn rotate ((x int) (n int)) int
   (requires (and (> n 0) (< n 32)))
   (ensures (= (shr result 32) 0))
   (bor (shr x n) (low32 (shl x (- 32 n)))))
@@ -68,17 +68,17 @@
           (next (+ (* 256 word) (at s k))))
         (let x (at w (- t 15)) (let y (at w (- t 2))
           (low32 (+
-            (+ (at w (- t 16)) (bxor (turn x 7) (bxor (turn x 18) (shr x 3))))
-            (+ (at w (- t 7)) (bxor (turn y 17) (bxor (turn y 19) (shr y 10)))))))))))))
+            (+ (at w (- t 16)) (bxor (rotate x 7) (bxor (rotate x 18) (shr x 3))))
+            (+ (at w (- t 7)) (bxor (rotate y 17) (bxor (rotate y 19) (shr y 10)))))))))))))
 
 (fn mix ((old seq) (w seq) (keys seq)) seq
   (requires (and (= (len old) 8) (and (= (len w) 64) (= (len keys) 64))))
   (ensures (= (len result) 8))
   (loop t 0 63 ((a (at old 0)) (b (at old 1)) (c (at old 2)) (d (at old 3))
                 (e (at old 4)) (f (at old 5)) (g (at old 6)) (h (at old 7)))
-    (let one (+ (+ h (bxor (turn e 6) (bxor (turn e 11) (turn e 25))))
+    (let one (+ (+ h (bxor (rotate e 6) (bxor (rotate e 11) (rotate e 25))))
         (+ (bxor (band e f) (band (bxor e 0xffffffff) g)) (+ (at keys t) (at w t))))
-      (let two (+ (bxor (turn a 2) (bxor (turn a 13) (turn a 22)))
+      (let two (+ (bxor (rotate a 2) (bxor (rotate a 13) (rotate a 22)))
           (bxor (band a b) (bxor (band a c) (band b c))))
         (next (low32 (+ one two)) a b c (low32 (+ d one)) e f g)))
     (push (push (push (push (push (push (push (push ""

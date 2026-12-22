@@ -10,7 +10,7 @@
     ((Some d) (text.join (push (push (push (push (empty (seq seq)) (shown d)) (text.from_int (date.to_days d)))
       (text.from_int (date.weekday d))) (text.from_int (date.buddhist_year d))) " "))
     ((None) "none")))
-(fn clock ((m date.Moment)) seq (ensures true)
+(fn hhmm ((m date.Moment)) seq (ensures true)
   (text.append (push (shown (get m date)) 32) (text.from_int (get m second))))
 
 (fn answer ((r (seq seq))) seq (ensures true)
@@ -18,7 +18,7 @@
     (if (= (compare op "make") 0) (made (date.make (wire.number a) (wire.number (at r 2)) (wire.number (at r 3))))
     (if (= (compare op "buddhist") 0) (made (date.make_buddhist (wire.number a) (wire.number (at r 2)) (wire.number (at r 3))))
     (if (= (compare op "from") 0) (shown (date.from_days (wire.number a)))
-    (if (= (compare op "at") 0) (clock (date.at_offset (wire.number a) (wire.number (at r 2))))
+    (if (= (compare op "at") 0) (hhmm (date.at_offset (wire.number a) (wire.number (at r 2))))
       "unknown")))))))
 
 (fn main ((input raw)) seq (ensures true)

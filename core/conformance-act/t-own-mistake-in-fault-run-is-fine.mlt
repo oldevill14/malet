@@ -1,0 +1,4 @@
+(fn main () int (ensures true) 0)
+(fn need ((n int)) int (requires (> n 0)) (ensures true) n)
+(fn add ((db store) (who actor)) int (ensures true) (match (do db append who "t" "") ((Ok n) n) ((Err _) 0)))
+(test uses_row ((db (fake store))) (let n (add db (fake actor "m")) (and (= (need n) 1) (= (len (at (acted db) 0)) 11))))

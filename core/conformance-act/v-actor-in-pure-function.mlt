@@ -1,0 +1,2 @@
+(fn is ((a (opt actor)) (n seq)) bool (ensures true) (match a ((Some w) (= (compare (get w name) n) 0)) ((None) false)))
+(fn main () bool (ensures true) (is (None actor) "x"))

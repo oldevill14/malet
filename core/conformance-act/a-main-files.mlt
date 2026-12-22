@@ -1,0 +1,1 @@
+(fn main ((disk files)) (res int) (ensures true) (match (do disk list "") ((Ok all) (Ok (len all))) ((Err f) (Err int f))))

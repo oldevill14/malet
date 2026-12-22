@@ -1,0 +1,196 @@
+a-example-orders.mlt limit
+a-main-actor-only.mlt limit
+a-main-everything.mlt limit
+a-main-files.mlt limit
+a-service-int-state.mlt limit
+a-service-turn-before-start.mlt limit
+a-start-can-fail.mlt limit
+a-two-files.mlt limit
+a-use-only-in-test.mlt limit
+r-acted-outside-test.mlt reject
+r-actor-compare.mlt reject
+r-actor-compare-opt.mlt reject
+r-actor-in-data.mlt reject
+r-actor-in-map.mlt reject
+r-actor-in-seq.mlt reject
+r-actor-in-seq-opt.mlt reject
+r-actor-match.mlt reject
+r-actor-other-field.mlt reject
+r-actor-with.mlt reject
+r-brackets-test-open.mlt reject
+r-built-in-case-declared.mlt reject
+r-built-in-type-declared.mlt reject
+r-capability-is-value.mlt reject
+r-capability-of-other-type.mlt reject
+r-capability-word-as-name.mlt reject
+r-contract-calls-with-capability.mlt reject
+r-contract-data.mlt reject
+r-contract-do-ensures.mlt reject
+r-contract-do-requires.mlt reject
+r-contract-name-alone.mlt reject
+r-contract-narrow.mlt reject
+r-do-actor-missing.mlt reject
+r-do-count.mlt reject
+r-do-on-actor.mlt reject
+r-do-on-int.mlt reject
+r-do-raw-to-file.mlt reject
+r-do-short.mlt reject
+r-do-unknown-name.mlt reject
+r-do-without-actor.mlt reject
+r-entry-case-missing.mlt reject
+r-escape-across-files.mlt reject
+r-escape-data-field.mlt reject
+r-escape-empty.mlt reject
+r-escape-if.mlt reject
+r-escape-let.mlt reject
+r-escape-loop.mlt reject
+r-escape-narrow-let.mlt reject
+r-escape-param-opt.mlt reject
+r-escape-param-seq.mlt reject
+r-escape-push.mlt reject
+r-escape-return.mlt reject
+r-escape-return-type.mlt reject
+r-escape-some.mlt reject
+r-escape-to-int-param.mlt reject
+r-export-test.mlt reject
+r-fake-capability-in-body.mlt reject
+r-fake-capability-in-let.mlt reject
+r-fake-count.mlt reject
+r-fake-count-clock.mlt reject
+r-fake-outside-test.mlt reject
+r-fake-part-type.mlt reject
+r-fake-raw-in-list.mlt reject
+r-fake-sees-no-names.mlt reject
+r-fake-word-is-form.mlt reject
+r-final-loses-failure.mlt reject
+r-forged-owner-faked.mlt reject
+r-forged-owner-from-journal.mlt reject
+r-forged-owner-is-text.mlt reject
+r-forged-owner-kept.mlt reject
+r-forged-owner-made.mlt reject
+r-forged-owner-without-gate.mlt reject
+r-main-and-turn.mlt reject
+r-main-called.mlt reject
+r-main-mixed-parameters.mlt reject
+r-main-post.mlt reject
+r-main-raw-first.mlt reject
+r-main-refuse.mlt reject
+r-main-returns-int.mlt reject
+r-main-returns-res-seq.mlt reject
+r-main-two-stores.mlt reject
+r-narrow-computed.mlt reject
+r-narrow-count.mlt reject
+r-narrow-empty.mlt reject
+r-narrow-int.mlt reject
+r-narrow-net-again-host.mlt reject
+r-narrow-net-again-query.mlt reject
+r-narrow-net-again-slash.mlt reject
+r-narrow-net-encoded.mlt reject
+r-narrow-net-hash.mlt reject
+r-narrow-net-host-open.mlt reject
+r-narrow-net-no-host.mlt reject
+r-narrow-net-no-scheme.mlt reject
+r-narrow-net-one-slash.mlt reject
+r-narrow-net-port-only.mlt reject
+r-narrow-net-query.mlt reject
+r-narrow-net-slash.mlt reject
+r-narrow-net-user.mlt reject
+r-narrow-no-slash.mlt reject
+r-narrow-parameter.mlt reject
+r-narrow-root.mlt reject
+r-narrow-store.mlt reject
+r-narrow-up.mlt reject
+r-start-actor.mlt reject
+r-start-called-from-turn.mlt reject
+r-start-other-state.mlt reject
+r-start-post.mlt reject
+r-start-same-name-other-type.mlt reject
+r-start-store-other-name.mlt reject
+r-start-without-turn-or-main.mlt reject
+r-state-is-res.mlt reject
+r-stopped-outside-test.mlt reject
+r-test-called.mlt reject
+r-test-calls-later.mlt reject
+r-test-form.mlt reject
+r-test-in-first-file.mlt reject
+r-test-name-taken.mlt reject
+r-test-name-then-fn.mlt reject
+r-test-name-twice.mlt reject
+r-test-reserved-as-name.mlt reject
+r-turn-actor.mlt reject
+r-turn-actor-state.mlt reject
+r-turn-called.mlt reject
+r-turn-event-first.mlt reject
+r-turn-extra-value.mlt reject
+r-turn-files.mlt reject
+r-turn-in-first-file.mlt reject
+r-turn-net.mlt reject
+r-turn-no-event.mlt reject
+r-turn-other-result.mlt reject
+r-turn-two-posts.mlt reject
+r-turn-without-start.mlt reject
+r-unhandled-res.mlt reject
+r-unused-accumulator.mlt reject
+r-unused-first-accumulator.mlt reject
+r-unused-let.mlt reject
+r-unused-let-in-step.mlt reject
+r-unused-let-without-action.mlt reject
+r-unused-match-name.mlt reject
+r-unused-parameter.mlt reject
+r-unused-try-name.mlt reject
+r-verb-not-a-word.mlt reject
+r-verb-of-other.mlt reject
+r-verb-unknown.mlt reject
+t-clock.mlt pass 1 tests, 0 faults
+t-each-run-starts-new.mlt pass 2 tests, 3 faults
+t-example-copy.mlt pass 3 tests, 5 faults
+t-example-note-service.mlt pass 1 tests, 2 faults
+t-example-orders.mlt pass 2 tests, 11 faults
+t-fail-actor-shown.mlt fail 1 of 1 tests, 0 faults
+t-fail-empty-actor.mlt fail 1 of 1 tests, 0 faults
+t-fail-empty-fake-actor.mlt fail 1 of 1 tests, 0 faults
+t-fail-fake-files-path.mlt fail 1 of 1 tests, 0 faults
+t-fail-false.mlt fail 1 of 2 tests, 0 faults
+t-fail-main-not-a-byte.mlt fail 1 of 1 tests, 0 faults
+t-fail-not-a-byte.mlt fail 1 of 1 tests, 0 faults
+t-fail-only-when-action-fails.mlt fail 1 of 1 tests, 1 faults
+t-fail-refuse.mlt fail 1 of 1 tests, 0 faults
+t-fail-round-write.mlt fail 1 of 1 tests, 2 faults
+t-fail-second-action.mlt fail 1 of 1 tests, 2 faults
+t-fail-stop.mlt fail 1 of 1 tests, 0 faults
+t-fail-stop-in-test-itself.mlt fail 1 of 1 tests, 0 faults
+t-fail-two.mlt fail 2 of 3 tests, 0 faults
+t-files-bad-paths.mlt pass 1 tests, 16 faults
+t-files-codes.mlt pass 1 tests, 11 faults
+t-files-create-replace.mlt pass 1 tests, 5 faults
+t-files-list.mlt pass 1 tests, 3 faults
+t-files-two-files-with-tests.mlt pass 2 tests, 4 faults
+t-final-uses-failure.mlt pass 2 tests, 0 faults
+t-gate-name.mlt pass 1 tests, 0 faults
+t-helper-is-not-a-round.mlt pass 1 tests, 1 faults
+t-main-err-drops.mlt pass 1 tests, 3 faults
+t-main-with-input.mlt pass 1 tests, 0 faults
+t-main-write-fails.mlt pass 1 tests, 2 faults
+t-narrow-is-handed-on.mlt pass 1 tests, 2 faults
+t-net-narrowed.mlt pass 1 tests, 14 faults
+t-net.mlt pass 1 tests, 13 faults
+t-no-tests.mlt pass 0 tests, 0 faults
+t-own-mistake-in-fault-run-is-fine.mlt pass 1 tests, 1 faults
+t-post.mlt pass 1 tests, 0 faults
+t-pure.mlt pass 2 tests, 0 faults
+t-random.mlt pass 1 tests, 0 faults
+t-reject.mlt reject
+t-reply-again-after-stop.mlt pass 3 tests, 3 faults
+t-round-events.mlt pass 1 tests, 0 faults
+t-round-stop-drops-only-itself.mlt pass 2 tests, 8 faults
+t-start-writes.mlt pass 1 tests, 2 faults
+t-start-writes-plain-state.mlt pass 1 tests, 2 faults
+t-state-holding-err-is-kept.mlt pass 1 tests, 2 faults
+t-stopped-value.mlt pass 1 tests, 0 faults
+t-store-append-read.mlt pass 1 tests, 10 faults
+t-store-erase-save.mlt pass 2 tests, 16 faults
+v-actor-in-pure-function.mlt value false
+v-event-in-pure-function.mlt value 42
+v-start-is-ordinary-with-main.mlt value 5
+v-test-not-run.mlt value 7
+v-verbs-are-names.mlt value 5

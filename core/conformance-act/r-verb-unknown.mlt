@@ -1,0 +1,2 @@
+(fn f ((d files) (w actor)) (res int) (ensures true) (do d delete w "a"))
+(fn main () int (ensures true) 0)

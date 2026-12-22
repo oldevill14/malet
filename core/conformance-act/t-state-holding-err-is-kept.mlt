@@ -1,0 +1,5 @@
+(data Shop (Shop (last (res int))))
+(fn start () Shop (ensures true) (Shop (last (Ok 0))))
+(fn turn ((m Shop) (ev Event) (db store) (g gate)) Shop (ensures true)
+  (match (do db append (do g actor "m") "t" "") ((Ok _) (with m (last (Err int (Fault (code 100) (what "shut")))))) ((Err _) m)))
+(test kept ((db (fake store)) (g (fake gate))) (match (get (turn (start) (Tick (now 1)) db g) last) ((Ok _) false) ((Err f) (and (= (get f code) 100) (= (do db size) 1)))))

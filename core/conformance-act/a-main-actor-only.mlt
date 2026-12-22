@@ -1,0 +1,1 @@
+(fn main ((who actor)) (res int) (ensures true) (Ok (len (get who name))))

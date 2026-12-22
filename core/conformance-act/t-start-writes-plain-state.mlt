@@ -1,0 +1,4 @@
+(fn start ((db store) (g gate)) int (ensures true) (match (do db append (do g actor "system") "open" "") ((Ok n) n) ((Err _) 0)))
+(fn turn ((n int) (ev Event)) int (ensures true) n)
+(fn hundred_over ((n int)) int (ensures true) (/ 100 n))
+(test opens ((db (fake store)) (g (fake gate))) (let n (start db g) (= n 1)))

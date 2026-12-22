@@ -1,0 +1,2 @@
+(fn main ((x raw)) seq (ensures true) (refuse "no"))
+(test refuses () (= (len (main (fake raw ""))) 0))

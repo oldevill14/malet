@@ -1,0 +1,2 @@
+(fn f ((e Entry)) int (ensures true) (match e ((Added _ _ _ _ _ _) 1) ((Erased _ _ _) 2)))
+(fn main () int (ensures true) 0)

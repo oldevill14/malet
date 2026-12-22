@@ -1,0 +1,15 @@
+(data State (State (n int)))
+(fn start ((db store)) State (ensures true) (State (n (do db size))))
+(fn turn ((st State) (ev Event) (db store) (g gate) (out post)) State
+  (ensures (<= (get result n) 5))
+  (match ev
+    ((Request id body) (match (do db append (do g actor "m") "t" "x")
+      ((Ok k) (let sent (do out reply id "ok") (let asked (do out ask (do g actor "m") id "https://x.example/" "" 9)
+        (with st (n (/ (* k id) (if (= id 13) 0 1)))))))
+      ((Err _) (let sent (do out reply id "no") st))))
+    ((Answer tag body) (match body ((Ok _) (State (n tag))) ((Err f) (State (n (get f code))))))
+    ((Tick now) (State (n now)))))
+(test events ((db (fake store)) (g (fake gate)) (out (fake post)))
+  (and (= (get (turn (State (n 0)) (Tick (now 4)) db g out) n) 4)
+  (and (= (get (turn (State (n 0)) (Answer (tag 3) (body (Ok (fake raw "")))) db g out) n) 3)
+  (= (get (turn (State (n 0)) (Answer (tag 3) (body (Err raw (Fault (code 4) (what ""))))) db g out) n) 4))))

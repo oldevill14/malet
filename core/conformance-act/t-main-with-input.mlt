@@ -1,0 +1,2 @@
+(fn main ((x raw)) seq (ensures true) (check s x true (push s (- 256 (len s))) ""))
+(test echo () (= (compare (main (fake raw "hi")) (push "hi" 254)) 0))

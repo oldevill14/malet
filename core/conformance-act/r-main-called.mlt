@@ -1,0 +1,2 @@
+(fn main ((d files)) (res int) (ensures true) (Ok 1))
+(fn f ((d files)) (res int) (ensures true) (main d))

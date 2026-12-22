@@ -1,0 +1,3 @@
+(fn g ((d files)) int (ensures true) 1)
+(fn f ((d store)) int (ensures true) (g d))
+(fn main () int (ensures true) 0)

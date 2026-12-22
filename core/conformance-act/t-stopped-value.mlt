@@ -1,0 +1,3 @@
+(fn main () int (ensures true) 0)
+(fn half ((n int)) int (requires (= (% n 2) 0)) (ensures true) (/ n 2))
+(test s () (and (stopped (half 3)) (and (not (stopped (half 4))) (and (stopped (at "" 0)) (not (stopped (stopped (/ 1 0))))))))

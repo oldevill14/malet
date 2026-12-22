@@ -1,0 +1,2 @@
+(fn f ((d files)) (res raw) (ensures true) (do (narrow d) read "a"))
+(fn main () int (ensures true) 0)

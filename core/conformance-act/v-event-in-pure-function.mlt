@@ -1,0 +1,2 @@
+(fn f ((e Event)) int (ensures true) (match e ((Request id _) id) ((Answer tag r) (match r ((Ok _) tag) ((Err f2) (get f2 code)))) ((Tick now) now)))
+(fn main () int (ensures true) (+ (f (Tick (now 40))) (f (Answer (tag 1) (body (Err raw (Fault (code 2) (what ""))))))))

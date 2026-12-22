@@ -1,0 +1,7 @@
+(fn main ((db store) (disk files) (by actor)) (res int) (ensures true)
+  (try no (do db append by "t" "x")
+    (try size (do disk create by "a" "xyz")
+      (try got (do disk read "gone") (Ok no)))))
+(test err_drops ((db (fake store)) (disk (fake files (empty (map seq seq)))))
+  (match (main db disk (fake actor "m")) ((Ok _) false)
+    ((Err f) (and (= (get f code) 1) (and (= (do db size) 0) (and (= (len (acted db)) 0) (= (len (acted disk)) 1)))))))

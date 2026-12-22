@@ -1,0 +1,2 @@
+(fn f ((d files) (w actor) (x raw)) (res int) (ensures true) (do d create w "a" x))
+(fn main () int (ensures true) 0)

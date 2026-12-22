@@ -1,0 +1,1 @@
+(fn main ((a files) (b clock) (c random) (d net) (e store) (g gate) (who actor) (f files)) (res int) (ensures true) (Ok (do b now)))

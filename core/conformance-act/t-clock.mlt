@@ -1,0 +1,2 @@
+(fn main () int (ensures true) 0)
+(test time ((t (fake clock 100)) (u (fake clock 9223372036854775807))) (let a (do t now) (let b (do t now) (let c (do u now) (and (= a 100) (and (= b 101) (= c (do u now))))))))

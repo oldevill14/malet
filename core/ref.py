@@ -14,6 +14,8 @@ Usage: ref.py FILE.mlt          print the outcome: `value N`, `value true|false`
        ref.py --suite DIR       check every case in DIR/expect.txt (first line) and, when
                                 DIR/expect-report.txt exists, the report of every reject and stop
        ref.py --reports DIR     print the reports of all cases in the form of expect-report.txt
+       ref.py --test FILE.mlt   run every test form of the program (section 12): `pass N tests, K faults` and exit
+                                code 0, or `fail M of N tests, K faults`, the reports, and exit code 1
        ref.py --root DIR PATH   join DIR/PATH.mlt and every file it uses into one program on standard
                                 output (section 5); when that fails, the report goes to the error
                                 channel and the exit code is 2
@@ -33,7 +35,8 @@ MIN, MAX = -2 ** 63, 2 ** 63 - 1
 ROOM = 2 ** 27
 RESERVED = set('fn requires ensures let loop next if and or not true false result int bool '
                'seq raw len at push done check refuse band bor bxor shl shr '
-               'data get with match empty Some None Ok Err map opt res set mget mput mdel mkey compare muldiv const try use export file'.split())
+               'data get with match empty Some None Ok Err map opt res set mget mput mdel mkey compare muldiv const try use export file '
+               'actor files clock random net post store gate do narrow test fake acted stopped'.split())
 INT_RE = re.compile(r'0|-?[1-9][0-9]*|0x(0|[1-9a-f][0-9a-f]*)')
 NAME_RE = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')
 OPS = {**{o: ('int', 'int') for o in ('+', '-', '*', '/', '%', 'band', 'bor', 'bxor', 'shl', 'shr')},
@@ -44,7 +47,7 @@ FORMS = {w.split()[0][1:].rstrip(')'): w for w in (   # the words of rows, maps,
     '(match E ((CASE BIND ...) E) ...)', '(empty TYPE)', '(Some E)', '(None TYPE)', '(Ok E)', '(Err TYPE FAULT)', '(try NAME E BODY)',
     '(mget M K)', '(mput M K V)', '(mdel M K)', '(mkey M I)', '(compare A B)', '(muldiv A B C ROUND)')}
 ROUNDS = ('down', 'up', 'half_up', 'half_even')
-TYPES = ('int', 'bool', 'seq', 'raw')
+TYPES = ('int', 'bool', 'seq', 'raw', 'actor')
 NEW = set(FORMS) - {'len', 'at', 'push'}
 SHAPES = {'seq': 1, 'map': 2, 'opt': 1, 'res': 1}   # words that make a type from other types
 PARTS = {'seq': ('seq', ['int'])}            # what the text of a made type stands for: (word, part types)
@@ -52,9 +55,12 @@ HIGH_RE = re.compile(r'(?:\\[89a-f][0-9a-f]){2,4}')      # escapes that could sp
 HIDDEN_RE = re.compile('[\x80-\x9f\xad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb\U000e0000-\U000e007f]')   # section 2
 WORD_RE = re.compile(r'[()"]|[^ \t\n\r()"][^ \t\n\r()]*')   # a " here opens a text, see text_end
 NAME_RULE = 'a name of letters, digits and _, not starting with a digit, not a reserved word'
-MAIN_FORMS = '(fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY)'
+MAIN_FORMS = '(fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY), or (fn main ((NAME CAPABILITY) ...) (res int) (ensures E) BODY), or start and turn'
+START_FORM = '(fn start ((NAME CAPABILITY) ...) S (ensures E) BODY), or (res S) in place of S; no post and no actor'
+TURN_FORM = '(fn turn ((NAME S) (NAME Event) (NAME CAPABILITY) ...) S (ensures E) BODY); no files, no net and no actor'
+TEST_FORM = '(test NAME ((NAME (fake CAPABILITY E ...)) ...) E)'
 FN_FORM = '(fn NAME ((PARAM TYPE) ...) TYPE (requires E)... (ensures E)... BODY)'
-TOP = ('fn', 'data', 'const', 'use', 'export', 'file', 'note')   # words that start a top-level form
+TOP = ('fn', 'data', 'const', 'use', 'export', 'file', 'note', 'test')   # words that start a top-level form
 FILE_RE = re.compile(r'(?:\A|(?<=[\r\n]))\(file ([!#-\x27*-~]+)\)(?=[\r\n]|\Z)')   # the line that starts a file
 PATH_RE = re.compile(NAME_RE.pattern + '(/' + NAME_RE.pattern + ')*')
 SEP = '\x01'                                 # PATH SEP NAME is a name in the whole program; no source text has this character
@@ -62,6 +68,20 @@ KEY_RE = re.compile('([A-Za-z0-9_/]+)' + SEP + '([A-Za-z0-9_]+)')
 CONST_FORM = '(const NAME LITERAL)'
 CASE_FORM = '(CASE (FIELD TYPE) ... (requires E) ...)'
 TYPE_FORM = 'int, bool, seq, raw, a data type declared earlier, (seq TYPE), (map TYPE TYPE), (opt TYPE) or (res TYPE)'
+ACTIONS = {   # the actions of each capability (section 12): VERB -> (parts after it, result). A result (res T) can fail.
+    'files': {'read': ('PATH', '(res raw)'), 'list': ('PATH', '(res (seq seq))'),
+              'create': ('ACTOR PATH BYTES', '(res int)'), 'replace': ('ACTOR PATH BYTES', '(res int)')},
+    'clock': {'now': ('', 'int')},
+    'random': {'bytes': ('COUNT', 'seq')},
+    'net': {'fetch': ('ACTOR DEST BYTES WAIT', '(res raw)')},
+    'post': {'reply': ('ID BYTES', 'bool'), 'ask': ('ACTOR TAG DEST BYTES WAIT', 'int')},
+    'store': {'append': ('ACTOR TOPIC BYTES', '(res int)'), 'save': ('ACTOR BYTES', '(res int)'), 'erase': ('ACTOR NO', '(res int)'),
+              'read': ('FROM COUNT', '(res (seq Entry))'), 'size': ('', 'int'), 'saved': ('', 'int')},
+    'gate': {'actor': ('NAME', 'actor')}}
+PART_TYPES = {'ACTOR': 'actor', **dict.fromkeys(('PATH', 'BYTES', 'DEST', 'TOPIC', 'NAME'), 'seq')}   # the others are int
+FAKE_PART = {'files': '(map seq seq)', 'net': '(map seq seq)', 'clock': 'int', 'random': 'int', 'actor': 'seq', 'raw': 'seq'}
+FAULTS = {1: 'not found', 2: 'already there', 3: 'not allowed', 4: 'timed out', 5: 'no room', 6: 'cut off'}
+RUN = {}                                     # the test being run: fallible actions so far, the one that must fail, its place
 CTX = {}                                     # where the checker is and what it knows, see start
 USED = [0]                                   # elements stored by this run
 STACK = []                                   # running calls: (function, place of the call)
@@ -196,6 +216,7 @@ class Val:
         self.case, self.vals = case, vals
 
 
+ACTOR = Case('actor', 0, ['name'])
 SOME, NONE, OK, ERR = Case('Some', 0, [None]), Case('None', 1), Case('Ok', 0, [None]), Case('Err', 1, [None])
 
 
@@ -283,7 +304,8 @@ def used(n, kind='var'):
 
 class Stop(Exception):
     def __init__(self, what, n, env, why, want, fix):
-        shown = {k: env[k] for k in used(n) & set(env)} | dict(used(n, 'const'))
+        self.own = len(STACK) == 1 or STACK[1][2].startswith('requires')   # in a test: the test's own mistake
+        shown = {k: env[k] for k in used(n) & set(env) if not isinstance(env[k], Cap)} | dict(used(n, 'const'))
         vals = ', '.join(f'{k} = {fmt(shown[k])}' for k in sorted(shown))
         self.lines = spelled(['stop', 'what: ' + what, f'where: {running(n)}',
                               'why: ' + ('; '.join(x for x in (why, vals) if x) or 'the condition is false; it uses no names'), 'want: ' + want, 'fix: ' + fix], n.pos[0])
@@ -432,7 +454,7 @@ def starts(src):
 def key(w):
     """The name in the whole program of what the word w names in the file being checked: w itself in a
     program without (file PATH), and for a word that cannot name a declared thing."""
-    if w in RESERVED or w == 'Fault' or not CTX['file']:
+    if w in RESERVED or w in BUILT_IN or not CTX['file']:
         return w
     if NAME_RE.fullmatch(w):
         return CTX['file'] + SEP + w
@@ -469,6 +491,8 @@ def fresh(n, seen, taken):
         kind, but = 'the name of this function or an earlier one' if k in taken else 'already visible here', 'function'
         if k in taken and (k in CTX['types'] or k in CTX['cases'] or CTX['data'] and k not in CTX['fns']):
             kind, but = 'the name of a type or a case', 'function, type or case'
+        if k in CTX['tests']:
+            kind, but = 'the name of a test', 'function, type, case or test'
         if k in CTX['consts']:
             kind, but = 'the name of a constant', 'function, type, case or constant'
         raise Reject('name-in-use', n, f'{n} is {kind}', f'a name that no visible value and no earlier {but} has',
@@ -495,9 +519,15 @@ def write(form, x):
     return f'write {form} at {at(x.pos)}'
 
 
-def typ(t):
-    """Check a type. Returns its text, which is the same for the same type."""
+def typ(t, cap=False, actor=True):
+    """Check a type. Returns its text, which is the same for the same type.
+    cap: a capability may be written here; actor: an actor may."""
     if isinstance(t, str):
+        if t in ACTIONS and cap:
+            return str(t)
+        if t in ACTIONS or t == 'actor' and not actor:
+            raise Reject('capability-escape', t, f'{t} is written where a value could be kept' if t == 'actor' else f'{t} is a capability, and this is not the type of a parameter',
+                         'actor only as a parameter, a result, or inside opt and res' if t == 'actor' else 'a capability only as the whole type of a parameter of fn')
         k = key(t)
         if t in TYPES or k in CTX['types']:
             return str(k)
@@ -516,7 +546,7 @@ def typ(t):
     h, k = str(t[0]), SHAPES[t[0]]
     if len(t) - 1 != k:
         raise Reject('wrong-count', t, f'{h} has {len(t) - 1} types after it', '(map TYPE TYPE)' if k == 2 else f'({h} TYPE)')
-    args = [typ(y) for y in t[1:]]
+    args = [typ(y, actor=actor and h in ('opt', 'res')) for y in t[1:]]
     if h == 'seq' and args[0] == 'int':
         raise Reject('bad-form', t, '(seq int)', 'seq, the one way to write a row of int; the empty one is ""', write('seq', t))
     if h == 'map' and has_raw(args[0]):
@@ -532,6 +562,88 @@ def parts(t):
 
 def has_raw(t):
     return t in CTX['raw'] or any(map(has_raw, parts(t)[1]))
+
+
+def has_actor(t):
+    return t == 'actor' or any(map(has_actor, parts(t)[1]))
+
+
+def in_contract():
+    return re.search(r'(^| )(requires|ensures) [0-9]+$', CTX['part'])
+
+
+def contract(x, why):
+    raise Reject('action-in-contract', x, why, 'a condition that touches nothing outside: no do, and no capability handed on')
+
+
+def cap(x, seen, wanted=None):
+    """Check a place where a capability is handed on: NAME or (narrow CAP TEXT). Returns (node, type)."""
+    if isinstance(x, str) and seen.get(x) in ACTIONS:
+        if in_contract():
+            contract(x, f'{x} is {seen[x]}, a capability')
+        n, t = node(x, 'var', str(x)), seen[x]
+    elif isinstance(x, list) and x and x[0] == 'narrow':
+        form = '(narrow CAP TEXT) with a text or a constant'
+        if len(x) != 3:
+            raise Reject('wrong-count', x, f'narrow has {len(x) - 1} parts after it', '2 parts after narrow: ' + form)
+        inner, t = cap(x[1], seen)
+        if t not in ('files', 'net'):
+            raise Reject('wrong-type', x[1], f'{show(x[1])[:40]} is {t}', 'files or net for narrow')
+        if not isinstance(x[2], str) or x[2] in seen:
+            raise Reject('bad-form', x[2], f'{show(x[2])[:40]} is not known before the program runs', form)
+        n, tt = ck(x[2], {}, {}, ())
+        if tt != 'seq':
+            raise Reject('wrong-type', x[2], f'{show(x[2])[:40]} is {tt}', 'a text for narrow')
+        value = n[1] if n[0] == 'lit' else n[1][1]
+        text = bytes(iter(value.items()))
+        good, kind, form = (
+            (text[-1:] == b'/' and path_ok(text[:-1]), 'folder', 'a folder path that ends with /, such as "orders/"') if t == 'files' else
+            (net_part_ok(text), 'relative path', 'after another narrow of net, folders that end with /, such as "v1/"') if inner[0] == 'narrow' else
+            (net_start_ok(text), 'start of a destination', 'SCHEME://HOST/ with a whole host, then folders that end with / if needed, such as "https://pay.example/"'))
+        if not good:
+            raise Reject('bad-form', x[2], f'{show(x[2])[:40]} is not a {kind}', form)
+        n = node(x, 'narrow', inner, text)
+    else:
+        n, t = ck(x, seen, CTX['fns'], ())
+        raise Reject('wrong-type', x, f'{show(x)[:40]} is {t}', f'{wanted or "a capability"}: the name of a parameter, or (narrow CAP TEXT)')
+    if wanted and t != wanted:
+        raise Reject('wrong-type', x, f'{show(x)[:40]} is {t}', wanted)
+    return n, t
+
+
+def must_use(name, t, *nodes):
+    """A name for a (res T) must be used where it is visible: a failure is never lost without a word."""
+    if parts(t)[0] == 'res' and str(name) not in used(nodes):
+        raise Reject('unused-result', name, f'{name} is {t} and is never used', 'match or try on it; to go on after a failure write the case ((Err _) E)')
+
+
+def path_ok(p):
+    """The path rules of section 12."""
+    try:
+        p = p.decode('utf-8')
+    except UnicodeDecodeError:
+        return False
+    return all(s not in ('', '.', '..') and not re.search(r'[\0-\x1f\x7f\\:]', s) for s in p.split('/'))
+
+
+def dest_ok(d):
+    """The destination rules of section 12."""
+    segments = re.split(rb'[?#]', d)[0].lower().replace(b'%2e', b'.').split(b'/')
+    return bool(d) and not re.search(rb'[^!-~]|\\', d) and b'.' not in segments and b'..' not in segments
+
+
+ENCODED = re.compile(rb'%2[ef]|%5c', re.I)   # . / and \ that the other side may decode into a way out of the root
+HOST = re.compile(rb'[a-z][a-z0-9+.-]*://([a-z0-9][a-z0-9._-]*|\[[0-9a-f:.]+\])(:[0-9]+)?/', re.I)
+
+
+def net_part_ok(t):
+    """Folders that narrow adds after a host. No : inside, so :// is in a root once for each host it names."""
+    return t[-1:] == b'/' and path_ok(t[:-1]) and dest_ok(t) and not re.search(rb'[?#]', t) and not ENCODED.search(t)
+
+
+def net_start_ok(t):
+    m = HOST.match(t)
+    return bool(m) and (m.end() == len(t) or net_part_ok(t[m.end():]))
 
 
 def cases_of(t):
@@ -560,6 +672,11 @@ def ck(x, seen, fns, taken, tail=False):
             return node(x, 'lit', int(x, 0)), 'int'
         if x in ('true', 'false'):
             return node(x, 'lit', x == 'true'), 'bool'
+        if seen.get(x) in ACTIONS:
+            if in_contract():
+                contract(x, f'{x} is {seen[x]}, a capability')
+            raise Reject('capability-escape', x, f'{x} is {seen[x]}, a capability, and here it would be kept, returned or chosen',
+                         'a capability only after do, or handed to a parameter of the same type')
         if x in seen:
             return node(x, 'var', str(x)), seen[x]
         k = key(x)
@@ -626,6 +743,7 @@ def ck(x, seen, fns, taken, tail=False):
         n = fresh(a[0], seen, taken)
         v, tv = sub(a[1])
         body, tb = ck(a[2], {**seen, n: tv}, fns, taken, tail)
+        must_use(n, tv, body)
         return node(x, 'let', str(n), v, body), tb
     if h == 'check':
         need(5)
@@ -669,9 +787,14 @@ def ck(x, seen, fns, taken, tail=False):
                              f'remove {a[5]} at {at(a[5].pos)}')
             final, gives = ck(a[5], {**seen, **{n: t for n, _, t in accs}}, fns, taken)
             note = 'the type of FINAL of this loop'
-        return node(x, 'loop', str(var), lo, hi, accs, step(a[4], inner, fns, taken, accs, (gives, note)), final), gives
+        body = step(a[4], inner, fns, taken, accs, (gives, note))
+        for p, t in zip(a[3], types):
+            must_use(p[0], t, body, final)
+        return node(x, 'loop', str(var), lo, hi, accs, body, final), gives
+    if h in ('do', 'narrow', 'fake', 'acted', 'stopped'):
+        return ck_act(x, str(h), a, need, sub, seen)
     if h in RESERVED:
-        raise Reject('bad-form', x, f'{h} cannot start an expression', 'an operator, if, let, loop, check, ' + ', '.join(FORMS) + ', a case, or a function call')
+        raise Reject('bad-form', x, f'{h} cannot start an expression', 'an operator, if, let, loop, check, ' + ', '.join(FORMS) + ', do, a case, or a function call')
     if h not in fns:
         if h in CTX['types']:
             forms = ' or '.join(made(c) for c in CTX['types'][h])
@@ -684,8 +807,45 @@ def ck(x, seen, fns, taken, tail=False):
         raise Reject('unknown-function', x[0], why, 'a function or case declared earlier in the file')
     if len(a) != len(fns[h]['ptypes']):
         raise Reject('wrong-count', x, f'{h} is called with {len(a)} values', f"{len(fns[h]['ptypes'])} values, one per parameter of {h}")
-    args = [sub(y, t, f" for parameter {p} of {h}")[0] for y, t, p in zip(a, fns[h]['ptypes'], fns[h]['params'])]
+    if h in CTX['entry'] and not CTX['test']:
+        raise Reject('unknown-function', x[0], f'{h} is called by the system', 'a function that is not the start of the program; only a test calls start, turn, or a main with capabilities')
+    args = [cap(y, seen, t)[0] if t in ACTIONS else sub(y, t, f" for parameter {p} of {h}")[0] for y, t, p in zip(a, fns[h]['ptypes'], fns[h]['params'])]
     return node(x, 'call', str(h), args), fns[h]['ret']
+
+
+def ck_act(x, h, a, need, sub, seen):
+    """Check do, and the forms that only a test may use."""
+    if h == 'narrow':
+        raise Reject('capability-escape', x, 'narrow gives a capability, and here it would be kept, returned or chosen',
+                     'narrow only after do, or handed to a parameter of the same type')
+    if h == 'do':
+        if in_contract():
+            contract(x, 'do acts on the world outside')
+        if len(a) < 2:
+            raise Reject('wrong-count', x, f'do has {len(a)} parts after it', '(do CAP VERB E ...)')
+        c, t = cap(a[0], seen)
+        verbs = ACTIONS[t]
+        if not isinstance(a[1], str) or a[1] not in verbs:
+            raise Reject('unknown-verb', a[1], f'{show(a[1])[:40]} is not an action of {t}', f'an action of {t}: ' + ', '.join(verbs))
+        takes, gives = verbs[a[1]]
+        takes = takes.split()
+        if len(a) - 2 != len(takes):
+            raise Reject('wrong-count', x, f'{a[1]} has {len(a) - 2} parts after it', ' '.join(['(do CAP', str(a[1])] + takes) + ')')
+        args = [sub(y, PART_TYPES.get(p, 'int'), f' for {p} of {a[1]}')[0] for y, p in zip(a[2:], takes)]
+        return node(x, h, c, str(a[1]), args, takes, gives), gives
+    if not CTX['test']:
+        raise Reject('test-only', x, f'{h} is outside a test', f'{h} only inside (test ...)')
+    if h == 'stopped':
+        need(1)
+        return node(x, h, sub(a[0])[0]), 'bool'
+    if h == 'acted':
+        need(1)
+        if not isinstance(a[0], str):
+            raise Reject('bad-form', a[0], show(a[0])[:40], '(acted NAME) with the name of a capability of this test')
+        return node(x, h, cap(a[0], seen)[0]), made_type('seq', 'seq')
+    if len(a) != 2 or a[0] not in ('raw', 'actor'):
+        raise Reject('bad-form', x, show(x)[:40], '(fake raw E) or (fake actor E) here; the capabilities of a test are made in its list: ' + TEST_FORM)
+    return node(x, h, str(a[0]), sub(a[1], 'seq')[0]), str(a[0])
 
 
 def fields_ok(x, given, case, every):
@@ -760,11 +920,14 @@ def ck_data(x, h, a, need, sub, inner, name):
         n = name(a[0], {})
         e, _, (t,) = of(a[1], ('res',), '(res T)')
         body, tb = inner(a[2], {n: t}, False)
+        must_use(n, t, body)
         if parts(tb)[0] != 'res':
             raise Reject('wrong-type', a[2], said(a[2], tb), '(res T) for the body of try')
         return node(x, h, str(n), e, body), tb
     if h == 'compare':
         left, t = sub(a[0])
+        if has_actor(t):
+            raise Reject('wrong-type', a[0], f'{show(a[0])[:40]} is {t}', 'the names compared, (get A name), and not the actors')
         if has_raw(t):
             raise Reject('wrong-type', a[0], said(a[0], t) + (', which has raw inside' if t != 'raw' else ''), 'a type with no raw inside for compare')
         return node(x, h, left, sub(a[1], t, ', the same type as the left side of compare')[0]), 'int'
@@ -776,7 +939,7 @@ def ck_data(x, h, a, need, sub, inner, name):
 
     n, t = sub(a[0])
     opened(t, a[0])
-    cases = cases_of(t)
+    cases = [(ACTOR, ['seq'])] if t == 'actor' and h == 'get' else cases_of(t)
     if h in ('get', 'with'):
         if len(cases) != 1:
             many = f', a type with {len(cases)} cases' if cases else ''
@@ -827,6 +990,8 @@ def ck_data(x, h, a, need, sub, inner, name):
             if b != '_':
                 new[name(b, new)] = bt
         body, tb = inner(arm[1], new)
+        for b in new:
+            must_use(b, new[b], body)
         if tout and tb != tout:
             raise Reject('wrong-type', arm[1], said(arm[1], tb), f'{tout}, the same type as the first case of match')
         tout = tb
@@ -846,7 +1011,9 @@ def step(x, seen, fns, taken, accs, done):
             raise Reject('wrong-count', x, f'let has {len(x) - 1} parts after it', '3 parts after let')
         n = fresh(x[1], seen, taken)
         v, tv = ck(x[2], seen, fns, taken)
-        return node(x, 'let', str(n), v, step(x[3], {**seen, n: tv}, fns, taken, accs, done))
+        body = step(x[3], {**seen, n: tv}, fns, taken, accs, done)
+        must_use(n, tv, body)
+        return node(x, 'let', str(n), v, body)
     if isinstance(x, list) and x and x[0] == 'next':
         if len(x) - 1 != len(accs):
             raise Reject('wrong-count', x, f'next has {len(x) - 1} values', f'{len(accs)} values, one per accumulator, in order')
@@ -871,17 +1038,31 @@ def step(x, seen, fns, taken, accs, done):
                  'the loop step: (next E ...), possibly inside (let NAME E STEP) or (done C E STEP)')
 
 
+BUILT_IN = {   # the types declared before every program: TYPE -> its cases, each with its fields
+    'Fault': {'Fault': 'code int what seq'},
+    'Entry': {'Added': 'no int time int who seq from seq topic seq body raw', 'Saved': 'no int time int who seq body raw',
+              'Erased': 'no int time int who seq'},
+    'Event': {'Request': 'id int body raw', 'Answer': 'tag int body (res~raw)', 'Tick': 'now int'}}
+BUILT_IN_TYPES = {t: [Case(c, i, f.split()[::2], [w.replace('~', ' ') for w in f.split()[1::2]]) for i, (c, f) in enumerate(cs.items())]
+                  for t, cs in BUILT_IN.items()}
+BUILT_IN = {*BUILT_IN, *(c for cs in BUILT_IN.values() for c in cs)}
+
+
 def start():
-    """Forget the last program. Fault is declared before every program."""
-    fault = Case('Fault', 0, ['code', 'what'], ['int', 'seq'])
+    """Forget the last program."""
     CTX.update(file='', uses={'': {}}, exports={}, used=set(),   # the file being checked ('' if there is no (file PATH)), for each
                # file what its prefixes stand for and the names it exports, and the files this file has used
                fn='', part='', io=False,       # the function or type being checked, its part; main takes raw
                all=set(), later=set(),        # names of all functions, and of all types and cases, in the file
-               raw={'raw'},                    # raw and the declared types with raw inside
+               raw={'raw', 'Entry', 'Event'},                    # raw and the declared types with raw inside
                data='',                        # the type being declared
                consts={}, later_consts=set(),  # constants declared so far: name -> (value, type); names of all in the file
-               types={'Fault': [fault]}, cases={'Fault': (fault, 'Fault')})   # declared so far
+               tests={}, test=False,           # the tests: name -> what run_test needs; a test is being checked
+               entry=set(), acts=False,        # functions that only the system calls; this program needs capabilities
+               types=dict(BUILT_IN_TYPES), cases={c.name: (c, t) for t, cs in BUILT_IN_TYPES.items() for c in cs})   # declared so far
+    for w in ('raw', 'int', '(seq seq)', '(seq Entry)'):
+        made_type('res', w)
+    made_type('seq', 'seq'), made_type('seq', 'Entry')
 
 
 start()   # so that read can be used by itself
@@ -912,7 +1093,7 @@ def check_data(f, taken):
                     raise Reject('bad-form', p, 'a field after a requires', 'every field before the first requires',
                                  f'move {show(p)[:40]} at {at(p.pos)} before the first requires')
                 n = str(fresh(p[0], seen, ()))
-                seen[n] = typ(p[1])
+                seen[n] = typ(p[1], actor=False)
                 case.fields, case.ptypes = list(seen), list(seen.values())
                 continue
             CTX['part'] = f'case {own} requires {len(case.req) + 1}'
@@ -1045,6 +1226,14 @@ def check(forms):
                 if head(f) == 'use' and f[1] not in CTX['used']:
                     raise Reject('unused-use', f, f'nothing of {f[1]} is used in this file', 'only use lines that are needed', f'remove {show(f)} at {at(f.pos)}')
     fns, main = CTX['fns'], CTX['fns'].get(key('main'))
+    if key('turn') in fns:
+        check_service(fns, main)
+        return fns
+    if CTX['acts'] and main:
+        check_caps('main', main, list(zip(main['params'], main['ptypes'])), ('post',), True, MAIN_FORMS)
+        if main['ret'] != '(res int)':
+            raise Reject('no-main', main['pos'], f"main has capabilities and returns {main['ret']}", MAIN_FORMS)
+        return fns
     if not main:
         raise Reject('no-main', top(), 'no function is named main', MAIN_FORMS, 'add a main function' + (f' to {CTX["file"]}, the last file' if CTX['file'] else ''))
     CTX['io'] = main['ptypes'] == ['raw'] and main['ret'] == 'seq'
@@ -1054,24 +1243,94 @@ def check(forms):
     return fns
 
 
+def check_caps(name, f, given, banned, actor, form):
+    """Check the capabilities that the system gives to the start of a program."""
+    for p, t in given:
+        if t in banned or t not in ACTIONS and not (actor and t == 'actor'):
+            raise Reject('no-main', f['pos'], f'the parameter {p} of {name} is {t}', form)
+    for w in ('store', 'post'):
+        if sum(t == w for _, t in given) > 1:
+            raise Reject('no-main', f['pos'], f'{name} has two parameters of type {w}', f'at most one {w}, so that one round is one write')
+
+
+def check_service(fns, main):
+    """Check start and turn, the two functions of a program that runs until it is closed."""
+    turn, start_ = fns[key('turn')], fns.get(key('start'))
+    if main:
+        raise Reject('no-main', main['pos'], 'the program has both main and turn', 'main, or start and turn, not both')
+    if not start_:
+        raise Reject('no-main', turn['pos'], 'turn has no start before it or after it', START_FORM)
+    state, p = turn['ret'], turn['ptypes']
+    if len(p) < 2 or p[0] != state or p[1] != 'Event' or has_actor(state):
+        raise Reject('no-main', turn['pos'], f"turn has parameters {' '.join(p)} and returns {state}", TURN_FORM + '; the state S holds no actor')
+    if parts(state)[0] == 'res':
+        raise Reject('no-main', turn['pos'], f'the state of turn is {state}', 'a state that is not itself a res, so that (res S) from start has one meaning')
+    given = list(zip(turn['params'], p))[2:]
+    check_caps('turn', turn, given, ('files', 'net'), False, TURN_FORM)
+    if start_['ret'] not in (state, f'(res {state})'):
+        raise Reject('no-main', start_['pos'], f"start returns {start_['ret']}, and the state of turn is {state}", START_FORM)
+    first = list(zip(start_['params'], start_['ptypes']))
+    check_caps('start', start_, first, ('post',), False, START_FORM)
+    both = dict(given)
+    for n, t in first:
+        if both.get(n, t) != t or t == 'store' and t in both.values() and n not in both:
+            raise Reject('no-main', start_['pos'], f'the parameter {n} is {t} in start, but turn has ' + (f'{n} as {both[n]}' if n in both else 'its store under another name'),
+                         'the same name and type in start and turn for the same capability')
+
+
+def check_test(f, taken):
+    """Check one test form and note it."""
+    if len(f) != 4 or not isinstance(f[2], list):
+        raise Reject('bad-form', f, show(f)[:40], TEST_FORM)
+    name = fresh(f[1], {}, taken)
+    CTX['fn'], CTX['part'], CTX['test'] = str(name), 'test', True
+    taken, seen, fakes = taken | {key(name)}, {}, []
+    for p in f[2]:
+        if not isinstance(p, list) or len(p) != 2 or not isinstance(p[1], list) or len(p[1]) < 2 or p[1][0] != 'fake' or not isinstance(p[1][1], str) or p[1][1] not in ACTIONS:
+            raise Reject('bad-form', p, show(p)[:40], '(NAME (fake CAPABILITY E ...)); (fake raw E) and (fake actor E) are written in the body')
+        n, word, given = fresh(p[0], seen, taken), str(p[1][1]), p[1][2:]
+        want = [FAKE_PART[word]] if word in FAKE_PART else []
+        if len(given) != len(want):
+            raise Reject('wrong-count', p[1], f'fake {word} has {len(given)} parts after it', f'(fake {word}' + ' E' * len(want) + ')' + ''.join(f' with E {w}' for w in want))
+        nodes = []
+        for y, w in zip(given, want):
+            e, t = ck(y, {}, CTX['fns'], taken)
+            if t != w:
+                raise Reject('wrong-type', y, f'{show(y)[:40]} is {t}', f'{w} for fake {word}')
+            nodes.append(e)
+        seen[n] = word
+        fakes.append((str(n), word, nodes))
+    body, t = ck(f[3], seen, CTX['fns'], taken)
+    if t != 'bool':
+        raise Reject('wrong-type', f[3], f'{show(f[3])[:40]} is {t}', 'bool for the last part of test')
+    CTX['test'] = False
+    CTX['tests'][str(key(name))] = fakes, body, f.pos
+
+
 def check_file(forms, last):
     """Check the declarations of one file and add its functions to the table. last: main belongs here."""
     fns = CTX['fns']
     if not forms and last:
         raise Reject('no-main', top(), 'the file has no function', MAIN_FORMS)
     named = [f for f in forms if isinstance(f, list) and len(f) > 1]
-    CTX['all'] = set(fns) | {str(key(f[1])) for f in named if f[0] not in ('data', 'const', 'note') and isinstance(f[1], str) and NAME_RE.fullmatch(f[1])}
+    CTX['all'] = set(fns) | {str(key(f[1])) for f in named if f[0] not in ('data', 'const', 'note', 'test') and isinstance(f[1], str) and NAME_RE.fullmatch(f[1])}
     CTX['later_consts'] = {str(key(f[1])) for f in named if f[0] == 'const' and isinstance(f[1], str) and NAME_RE.fullmatch(f[1])}
     CTX['later'] = {str(key(n)) for f in named if f[0] == 'data' for n in [f[1]] + [c[0] for c in f[2:] if isinstance(c, list) and c] if isinstance(n, str) and NAME_RE.fullmatch(n)}
+    if last and key('turn') in CTX['all']:
+        CTX['entry'] = {key('start'), key('turn')}
+        CTX['acts'] = True
     for i, f in enumerate(forms):
         CTX['fn'] = CTX['part'] = ''
-        names = set(fns) | set(CTX['types']) | set(CTX['cases'])
+        names = set(fns) | set(CTX['types']) | set(CTX['cases']) | set(CTX['tests'])
         if head(f) == 'note':
             follows = head(forms[i + 1]) if i + 1 < len(forms) else 'the end of the file'
             if len(f) != 2 or not isinstance(f[1], str) or f[1][0] != '"':
                 raise Reject('bad-form', f, show(f)[:40], '(note TEXT) with one text')
             if follows in ('use', 'export', 'file', 'the end of the file'):   # any other wrong form is reported itself
-                raise Reject('bad-form', f, f'a note before {follows}', 'a note directly before a data, fn or const, or before another note')
+                raise Reject('bad-form', f, f'a note before {follows}', 'a note directly before a data, fn, const or test, or before another note')
+            continue
+        if head(f) == 'test':
+            check_test(f, names)
             continue
         if isinstance(f, list) and f and f[0] == 'data':
             check_data(f, names)
@@ -1083,18 +1342,20 @@ def check_file(forms, last):
             raise Reject('bad-form', f, show(f)[:40], 'every use first, then one export, then the declarations' if CTX['file'] else
                          'a program whose first line is (file PATH); a file with use or export must be joined with the files it uses first')
         if not isinstance(f, list) or len(f) < 5 or f[0] != 'fn' or not isinstance(f[2], list):
-            other = '' if isinstance(f, list) and f and f[0] == 'fn' else f', (data NAME CASE ...) or {CONST_FORM}'
+            other = '' if isinstance(f, list) and f and f[0] == 'fn' else f', (data NAME CASE ...), {CONST_FORM} or {TEST_FORM}'
             raise Reject('bad-form', f, show(f)[:40], FN_FORM + other)
         name = fresh(f[1], {}, names)
-        if name == 'main' and not last:
-            raise Reject('no-main', name, f'main is in {CTX["file"]}, which is not the last file', 'main only in the last file of the program')
+        if name in ('main', 'turn') and not last:
+            raise Reject('no-main', name, f'{name} is in {CTX["file"]}, which is not the last file', f'{name} only in the last file of the program')
         CTX['fn'], CTX['part'] = str(name), 'parameters'
         taken = names | {key(name)}
         seen = {}
         for p in f[2]:
             if not isinstance(p, list) or len(p) != 2:
                 raise Reject('bad-form', p, show(p)[:40], '(PARAM TYPE)')
-            seen[fresh(p[0], seen, taken)] = typ(p[1])
+            seen[fresh(p[0], seen, taken)] = typ(p[1], cap=True)
+        if name == 'main' and any(t in ACTIONS or t == 'actor' for t in seen.values()):
+            CTX['entry'], CTX['acts'] = {key(name)}, True
         CTX['part'] = 'result type'
         ret = typ(f[3])
         req, ens = [], []
@@ -1123,6 +1384,9 @@ def check_file(forms, last):
         body, t = ck(f[-1], seen, fns, taken, name == 'main' and list(seen.values()) == ['raw'] and ret == 'seq')
         if t != ret:
             raise Reject('wrong-type', f[-1], f'the body is {t}' + from_loop(f[-1], t), f'{ret}, the declared result type of {name}')
+        CTX['part'] = 'parameters'
+        for p, t in zip(f[2], seen.values()):
+            must_use(p[0], t, body, req, ens)
         fns[str(key(name))] = dict(params=list(seen), ptypes=list(seen.values()), ret=ret, req=req, ens=ens, body=body, pos=f.pos)
     CTX['fn'] = CTX['part'] = ''
 
@@ -1211,7 +1475,8 @@ def ev(e, env, fns):
     if k == 'let':
         return ev(e[3], {**env, e[1]: ev(e[2], env, fns)}, fns)
     if k == 'call':
-        return call(fns, e[1], [ev(y, env, fns) for y in e[2]], e.pos)
+        args = [ev(y, env, fns) for y in e[2]]
+        return (one_round if e[1] in CTX['entry'] else call)(fns, e[1], args, e.pos)
     if k == 'next':
         return [ev(y, env, fns) for y in e[1]]
     if k == 'loop':
@@ -1246,6 +1511,26 @@ def ev_data(k, e, env, fns):
         for i, y in e[2]:
             vals[i] = ev(y, env, fns)
         return valid(Val(old.case, vals), e[3], e.pos, fns)
+    if k == 'narrow':
+        c = ev(e[1], env, fns)
+        return Cap(c.world, c.root + e[2])
+    if k == 'do':
+        return act(e, env, fns)
+    if k == 'acted':
+        return given('(seq seq)', ev(e[1], env, fns).world.log)
+    if k == 'fake':
+        data = to_bytes(ev(e[2], env, fns), e, env, 'fake ' + e[1], fix_at(e, fns))
+        if e[1] == 'actor':
+            some_name(data, e, env, fns)
+        return given(e[1], data)
+    if k == 'stopped':
+        depth = len(STACK)
+        try:
+            ev(e[1], env, fns)
+            return False
+        except Stop:
+            del STACK[depth:]
+            return True
     if k == 'empty':
         return Seq(Box([]), 0) if e[1] == 'seq' else Map()
     if k == 'muldiv':
@@ -1295,6 +1580,12 @@ def valid(v, which, pos, fns):
     return v
 
 
+def some_name(name, e, env, fns):
+    """An actor always has a name."""
+    if not name:
+        raise Stop('requires-false', e, env, 'the NAME of actor is empty', 'a NAME with at least 1 byte', fix_at(e, fns))
+
+
 def call(fns, name, args, pos):
     f = fns[name]
     env = dict(zip(f['params'], args))
@@ -1313,9 +1604,317 @@ def call(fns, name, args, pos):
             raise Stop('ensures-false', r, env, '', r.src, f'the body of {name} at {at(f["body"].pos)}, or ensures {i + 1} of {name}')
     if CTX['io'] and name == key('main'):
         STACK[-1][2] = 'body'
-        res = to_bytes(res, f['body'], env, 'result', f'the body of main at {at(f["body"].pos)}')
+        data = to_bytes(res, f['body'], env, 'result', f'the body of main at {at(f["body"].pos)}')
+        res = data if len(STACK) == 1 else res   # a test that calls main gets the seq
     STACK.pop()
     return res
+
+
+# ---------- actions ----------
+
+class Fail(Exception):
+    """An action that fails, with a code of FAULTS."""
+
+
+class Cap:
+    """A capability of the running program: the world it acts on, and the start that narrow put before every path."""
+    def __init__(self, world, root=b''):
+        self.world, self.root = world, root
+
+
+class World:
+    """What one capability acts on. There is one method for each verb of ACTIONS; it gets the calling function,
+    the root of the capability and the parts of do as int and bytes, and returns plain Python values or raises Fail.
+    log holds what was done, for acted. begin, changed, drop and keep belong to worlds that hold their effects until a round ends."""
+    def __init__(self):
+        self.log = []
+
+
+class Held(World):
+    def begin(self):
+        self.before = {k: v.copy() for k, v in vars(self).items() if k != 'before'}
+
+    def changed(self):
+        return self.log != self.before['log']
+
+    def drop(self):
+        vars(self).update(self.before)
+
+
+class FakeFiles(World):
+    def __init__(self, files):
+        super().__init__()
+        self.files = files
+
+    def full(self, root, path):
+        if not path_ok(path):
+            raise Fail(3)
+        return root + path
+
+    def read(self, fn, root, path):
+        path = self.full(root, path)
+        if path not in self.files:
+            raise Fail(1)
+        return self.files[path]
+
+    def list(self, fn, root, path):
+        folder = self.full(root, path) + b'/' if path else root
+        rest = [p[len(folder):].partition(b'/') for p in self.files if p.startswith(folder)]
+        if folder and not rest:
+            raise Fail(1)
+        return sorted({a + b for a, b, _ in rest})
+
+    def create(self, fn, root, who, path, data):
+        path = self.full(root, path)
+        if any(p == path or p.startswith(path + b'/') or path.startswith(p + b'/') for p in self.files):
+            raise Fail(2)
+        self.files[path] = data
+        return len(data)
+
+    def replace(self, fn, root, who, path, data):
+        path = self.full(root, path)
+        if path not in self.files:
+            raise Fail(1)
+        self.files[path] = data
+        return len(data)
+
+
+class FakeClock(World):
+    def __init__(self, time):
+        super().__init__()
+        self.time = time
+
+    def now(self, fn, root):
+        self.time = min(self.time + 1, MAX + 1)
+        return self.time - 1
+
+
+class FakeRandom(World):
+    def __init__(self, seed):
+        super().__init__()
+        self.x = seed % 2 ** 31
+
+    def bytes(self, fn, root, count):
+        out = bytearray()
+        use(max(count, 0))
+        for _ in range(count):
+            self.x = (self.x * 1103515245 + 12345) % 2 ** 31
+            out.append(self.x >> 16 & 255)
+        return bytes(out)
+
+
+class FakeNet(World):
+    def __init__(self, answers):
+        super().__init__()
+        self.answers = answers
+
+    def fetch(self, fn, root, who, dest, data, wait):
+        # a root with :// twice: a function that was handed a narrowed net named a host again
+        if not dest_ok(root + dest) or root and (ENCODED.search(dest) or root.count(b'://') > 1):
+            raise Fail(3)
+        if wait <= 0:
+            raise Fail(4)
+        if root + dest not in self.answers:
+            raise Fail(1)
+        return self.answers[root + dest]
+
+
+class FakePost(Held):
+    def __init__(self):
+        super().__init__()
+        self.answered = set()
+
+    def reply(self, fn, root, id_, data):
+        new = id_ not in self.answered
+        self.answered.add(id_)
+        return new
+
+    def ask(self, fn, root, who, tag, dest, data, wait):
+        return tag
+
+
+class FakeStore(Held):
+    def __init__(self):
+        super().__init__()
+        self.entries = []
+
+    def append(self, fn, root, who, topic, data):
+        self.entries.append(('Added', len(self.entries) + 1, 0, who, fn, topic, data))
+        return len(self.entries)
+
+    def save(self, fn, root, who, data):
+        self.entries.append(('Saved', len(self.entries) + 1, 0, who, data))
+        return len(self.entries)
+
+    def erase(self, fn, root, who, no):
+        if not 1 <= no <= len(self.entries) or self.entries[no - 1][0] == 'Erased':
+            raise Fail(1)
+        for i, e in enumerate(self.entries):
+            if e[1] == no or e[0] == 'Saved':   # any state may hold what is erased, even one saved before it was appended
+                self.entries[i] = ('Erased', e[1], 0, who)
+        return no
+
+    def read(self, fn, root, first, count):
+        return self.entries[max(first, 1) - 1:][:max(count, 0)]
+
+    def size(self, fn, root):
+        return len(self.entries)
+
+    def saved(self, fn, root):
+        return max((e[1] for e in self.entries if e[0] == 'Saved'), default=0)
+
+
+class FakeGate(World):
+    def actor(self, fn, root, name):
+        return name
+
+
+# The one table between the language and the world. Running a program for real needs the same table with real worlds.
+FAKES = {'files': FakeFiles, 'clock': FakeClock, 'random': FakeRandom, 'net': FakeNet, 'post': FakePost,
+         'store': FakeStore, 'gate': FakeGate}
+
+
+def given(t, v):
+    """The value of type t made from what a world gives: int, bool, bytes, or a list or tuple of them."""
+    if t in ('seq', 'raw'):
+        return (Raw if t == 'raw' else Seq)(Box(array('q', list(v))), len(v))
+    if t == 'actor':
+        return Val(ACTOR, [given('seq', v)])
+    if parts(t)[0] == 'seq':
+        return Seq(Box([given(parts(t)[1][0], x) for x in v]), len(v))
+    if t == 'Entry':
+        case = CTX['cases'][v[0]][0]
+        return Val(case, [given(pt, x) for pt, x in zip(case.ptypes, v[1:])])
+    return v
+
+
+def fault(code):
+    return Val(ERR, [Val(CTX['cases']['Fault'][0], [code, given('seq', FAULTS[code].encode())])])
+
+
+def fails_now(what):
+    """Count one thing that can fail. True when this run of the test must make it fail."""
+    RUN['count'] += 1
+    if RUN['count'] == RUN['fail']:
+        RUN['note'] = what
+    return RUN['count'] == RUN['fail']
+
+
+def act(e, env, fns):
+    """(do CAP VERB E ...)"""
+    _, c, verb, args, takes, gives = e
+    c, vals = ev(c, env, fns), [ev(y, env, fns) for y in args]
+    vals = [bytes(iter(v.vals[0].items())) if p == 'ACTOR' else to_bytes(v, e, env, p + ' of ' + verb, fix_at(e, fns)) if isinstance(v, Seq) else v
+            for p, v in zip(takes, vals)]
+    if verb == 'actor':
+        some_name(vals[0], e, env, fns)
+    can_fail, inside = parts(gives)[0] == 'res', gives
+    if can_fail:
+        inside = parts(gives)[1][0]
+        if fails_now(f'{verb} at {at(e.pos)}'):
+            return fault(6)
+    try:
+        got = getattr(c.world, verb)(STACK[-1][0].replace(SEP, '.').encode(), c.root, *vals)
+    except Fail as f:
+        return fault(f.args[0])
+    if 'ACTOR' in takes or verb == 'reply' and got:
+        line = [c.root + v if p in ('PATH', 'DEST') else v if isinstance(v, bytes) else b'%d' % v for p, v in zip(takes, vals)]
+        c.world.log.append(b' '.join([verb.encode()] + line))
+    return Val(OK, [given(inside, got)]) if can_fail else given(inside, got)
+
+
+class NotOpened(Exception):
+    """The write at the end of start failed, so the service did not open."""
+
+
+def one_round(fns, name, args, pos):
+    """Call main, start or turn as the system does: what it holds back is kept whole when it ends well, or dropped whole."""
+    held = list({id(c.world): c.world for c in args if isinstance(c, Cap) and isinstance(c.world, Held)}.values())
+    for w in held:
+        w.begin()
+    may_fail = parts(fns[name]['ret'])[0] == 'res'   # main or start; the state of turn is never a res
+    kept = False
+    try:
+        out = call(fns, name, args, pos)
+        if not (may_fail and out.case is ERR):
+            kept = not (any(isinstance(w, FakeStore) and w.changed() for w in held) and fails_now(f'the write at the end of {bare(name)}, called at {at(pos)}'))
+            if not kept:
+                if name == key('turn'):
+                    return args[0]
+                if not may_fail:
+                    raise NotOpened
+                return fault(6)
+        return out
+    finally:
+        if not kept:
+            for w in held:
+                w.drop()
+                if isinstance(w, FakePost) and args[1].case is CTX['cases']['Request'][0]:   # only turn has post
+                    w.answered.add(args[1].vals[0])   # the system answered this one: it failed
+
+
+def plain(v):
+    """What a fake is made from: int, or (map seq seq) as a dict of bytes."""
+    return v if isinstance(v, int) else {k: x for _, ks, vs in v.chunks for k, x in zip(ks, vs)}
+
+
+def run_test(fns, name, fail):
+    """Run a test once, with fallible thing number fail failing (0: none). Returns the lines that say what is wrong, or None."""
+    fakes, body, pos = CTX['tests'][name]
+    del STACK[:]
+    USED[0] = 0
+    RUN.update(count=0, fail=fail, note='')
+    STACK.append([name, pos, 'test'])
+    try:
+        env = {}
+        for n, word, nodes in fakes:
+            vals = [plain(ev(y, {}, fns)) for y in nodes]
+            if vals and isinstance(vals[0], dict):
+                vals = [{to_bytes(k, nodes[0], {}, 'fake ' + word, fix_at(nodes[0], fns)): to_bytes(x, nodes[0], {}, 'fake ' + word, fix_at(nodes[0], fns))
+                         for k, x in vals[0].items()}]
+                for k in vals[0] if word == 'files' else ():
+                    if not path_ok(k):
+                        raise Stop('requires-false', nodes[0], {}, f"the path {fmt(given('seq', k))} of fake files breaks the path rules",
+                                   'paths of parts joined by /, no part empty, . or .., and no control byte, \\ or :', fix_at(nodes[0], fns))
+            env[n] = Cap(FAKES[word](*vals))
+        if ev(body, env, fns) or fail:
+            return None
+        raise Stop('test-false', body, env, '', 'true', 'the test, or what it calls')
+    except Stop as e:
+        return None if fail and e.own else e.lines[1:]
+    except Refuse:
+        del STACK[1:]
+        return None if fail else ['what: test-false', f'where: {running(body)}', 'why: main ended with refuse', 'want: true', 'fix: the test, or what it calls']
+    except NotOpened:
+        return None
+
+
+def test_all(src):
+    """Run every test of a program. Returns lines as outcome does."""
+    del STACK[:]
+    start()
+    try:
+        fns = check(read(src))
+        faults, failed, bad = 0, 0, []
+        for name in CTX['tests']:
+            wrong, note = run_test(fns, name, 0), ''
+            for k in range(1, RUN['count'] + 1) if not wrong else ():
+                faults += 1
+                wrong = run_test(fns, name, k)
+                if wrong:
+                    note = f' when this fails: {RUN["note"]}'
+                    break
+            if wrong:
+                failed += 1
+                bad += [f'test {name.replace(SEP, ".")}{note}'] + wrong
+        n = len(CTX['tests'])
+        return [(f'fail {failed} of {n}' if failed else f'pass {n}') + f' tests, {faults} faults'] + bad
+    except (Reject, Limit) as e:
+        return e.lines
+    except RecursionError:
+        return ['limit', 'what: program-too-large']
+    except MemoryError:
+        return ['limit', 'what: out-of-storage']
 
 
 def outcome(src, give=lambda: b''):
@@ -1327,6 +1926,8 @@ def outcome(src, give=lambda: b''):
     USED[0] = 0
     try:
         fns = check(read(src))
+        if CTX['acts']:   # shortcut: only tests run these programs, until there is a table of real worlds next to FAKES
+            raise Limit('direct-run-not-supported')
         if not CTX['io']:
             return ['value ' + fmt(call(fns, key('main'), [], (0, 0)))]
         try:
@@ -1431,16 +2032,18 @@ def cases(folder):
 
 
 def run_case(folder, name):
+    if name.startswith('t-'):
+        return test_all(text(os.path.join(folder, name)))
     data = os.path.join(folder, name[:-4] + '.in')
     return outcome(text(os.path.join(folder, name)), lambda: contents(data) if os.path.exists(data) else b'')
 
 
 def reports(folder):
-    """The text of expect-report.txt: for each reject or stop, the file name, then its five report lines."""
+    """The text of expect-report.txt: for each reject, stop or failed test, the file name, then its five report lines."""
     out = []
     for name, _ in cases(folder):
         got = run_case(folder, name)
-        if got[0] in ('reject', 'stop'):
+        if got[0] in ('reject', 'stop') or got[0].startswith('fail '):
             out.append('\n'.join([name] + got[1:]) + '\n')
     return '\n'.join(out)
 
@@ -1481,6 +2084,10 @@ if __name__ == '__main__':
         sys.exit(suite(sys.argv[2]))
     if len(sys.argv) == 3 and sys.argv[1] == '--reports':
         print(reports(sys.argv[2]), end='')
+    elif len(sys.argv) == 3 and sys.argv[1] == '--test':
+        got = test_all(text(sys.argv[2]))
+        print('\n'.join(got))
+        sys.exit({'pass': 0, 'fail': 1, 'reject': 2, 'limit': 3}[got[0].split()[0]])
     elif len(sys.argv) == 3 and sys.argv[1] == '--short':
         print(outcome(text(sys.argv[2]), lambda: contents(0))[0])
     elif len(sys.argv) == 4 and sys.argv[1] == '--root':

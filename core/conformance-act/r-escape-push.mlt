@@ -1,0 +1,2 @@
+(fn f ((d store)) int (ensures true) (len (push "" d)))
+(fn main () int (ensures true) 0)

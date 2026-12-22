@@ -1,0 +1,2 @@
+(fn f ((w actor)) int (ensures true) (do w now))
+(fn main () int (ensures true) 0)

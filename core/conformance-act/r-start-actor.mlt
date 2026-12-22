@@ -1,0 +1,2 @@
+(fn start ((w actor)) int (ensures true) 0)
+(fn turn ((n int) (ev Event) (db store)) int (ensures true) n)

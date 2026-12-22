@@ -1,0 +1,3 @@
+(fn main () int (ensures true) 0)
+(fn say ((p post) (n int)) bool (ensures true) (do p reply 1 (push "" n)))
+(test big ((p (fake post))) (say p 256))

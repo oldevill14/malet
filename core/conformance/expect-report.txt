@@ -23,7 +23,7 @@ r-comment.mlt
 what: bad-form
 where: 1:1
 why: ;
-want: (fn NAME ((PARAM TYPE) ...) TYPE (requires E)... (ensures E)... BODY), (data NAME CASE ...) or (const NAME LITERAL)
+want: (fn NAME ((PARAM TYPE) ...) TYPE (requires E)... (ensures E)... BODY), (data NAME CASE ...), (const NAME LITERAL) or (test NAME ((NAME (fake CAPABILITY E ...)) ...) E)
 fix: the text at 1:1
 
 r-control-char.mlt
@@ -37,7 +37,7 @@ r-empty-file.mlt
 what: no-main
 where: 1:1
 why: the file has no function
-want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY)
+want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY), or (fn main ((NAME CAPABILITY) ...) (res int) (ensures E) BODY), or start and turn
 fix: the text at 1:1
 
 r-empty-list.mlt
@@ -135,7 +135,7 @@ r-keyword-wrong-case.mlt
 what: bad-form
 where: 1:1
 why: (Fn main () int (ensures true) 1)
-want: (fn NAME ((PARAM TYPE) ...) TYPE (requires E)... (ensures E)... BODY), (data NAME CASE ...) or (const NAME LITERAL)
+want: (fn NAME ((PARAM TYPE) ...) TYPE (requires E)... (ensures E)... BODY), (data NAME CASE ...), (const NAME LITERAL) or (test NAME ((NAME (fake CAPABILITY E ...)) ...) E)
 fix: the text at 1:1
 
 r-let-name-leaks.mlt
@@ -268,7 +268,7 @@ r-main-with-param.mlt
 what: no-main
 where: 1:1
 why: main has parameters int and returns int
-want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY)
+want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY), or (fn main ((NAME CAPABILITY) ...) (res int) (ensures E) BODY), or start and turn
 fix: the text at 1:1
 
 r-minus-as-value.mlt
@@ -331,7 +331,7 @@ r-next-in-let-value.mlt
 what: bad-form
 where: 1:59 main body
 why: next cannot start an expression
-want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, a case, or a function call
+want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, do, a case, or a function call
 fix: the text at 1:59
 
 r-next-inside-if.mlt
@@ -352,7 +352,7 @@ r-next-outside-loop.mlt
 what: bad-form
 where: 1:32 main body
 why: next cannot start an expression
-want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, a case, or a function call
+want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, do, a case, or a function call
 fix: the text at 1:32
 
 r-next-too-few.mlt
@@ -387,7 +387,7 @@ r-no-main.mlt
 what: no-main
 where: 1:1
 why: no function is named main
-want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY)
+want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY), or (fn main ((NAME CAPABILITY) ...) (res int) (ensures E) BODY), or start and turn
 fix: add a main function
 
 r-non-ascii.mlt
@@ -401,7 +401,7 @@ r-not-fn-at-top.mlt
 what: bad-form
 where: 2:1
 why: (let x 1 x)
-want: (fn NAME ((PARAM TYPE) ...) TYPE (requires E)... (ensures E)... BODY), (data NAME CASE ...) or (const NAME LITERAL)
+want: (fn NAME ((PARAM TYPE) ...) TYPE (requires E)... (ensures E)... BODY), (data NAME CASE ...), (const NAME LITERAL) or (test NAME ((NAME (fake CAPABILITY E ...)) ...) E)
 fix: the text at 2:1
 
 r-not-two-parts.mlt
@@ -464,7 +464,7 @@ r-only-spaces.mlt
 what: no-main
 where: 1:1
 why: the file has no function
-want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY)
+want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY), or (fn main ((NAME CAPABILITY) ...) (res int) (ensures E) BODY), or start and turn
 fix: the text at 1:1
 
 r-operator-as-value.mlt
@@ -723,7 +723,7 @@ r-word-at-top.mlt
 what: bad-form
 where: 2:1
 why: 42
-want: (fn NAME ((PARAM TYPE) ...) TYPE (requires E)... (ensures E)... BODY), (data NAME CASE ...) or (const NAME LITERAL)
+want: (fn NAME ((PARAM TYPE) ...) TYPE (requires E)... (ensures E)... BODY), (data NAME CASE ...), (const NAME LITERAL) or (test NAME ((NAME (fake CAPABILITY E ...)) ...) E)
 fix: the text at 2:1
 
 r-x-eq-mixed-uncalled.mlt
@@ -772,7 +772,7 @@ r-x-main-with-param.mlt
 what: no-main
 where: 1:1
 why: main has parameters int and returns int
-want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY)
+want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY), or (fn main ((NAME CAPABILITY) ...) (res int) (ensures E) BODY), or start and turn
 fix: the text at 1:1
 
 r-x-negative-zero.mlt
@@ -786,7 +786,7 @@ r-x-next-in-let-e.mlt
 what: bad-form
 where: 1:59 main body
 why: next cannot start an expression
-want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, a case, or a function call
+want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, do, a case, or a function call
 fix: the text at 1:59
 
 r-x-next-too-few.mlt

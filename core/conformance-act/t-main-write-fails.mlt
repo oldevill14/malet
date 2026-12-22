@@ -1,0 +1,4 @@
+(fn main ((db store) (by actor)) (res int) (ensures true) (do db append by "t" "x"))
+(test writes ((db (fake store))) (match (main db (fake actor "m"))
+  ((Ok n) (= n (do db size)))
+  ((Err f) (if (and (= (get f code) 6) (= (do db size) 0)) false (= (/ 1 0) 1)))))

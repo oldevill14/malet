@@ -1,0 +1,2 @@
+(fn start () (opt actor) (ensures true) (None actor))
+(fn turn ((n (opt actor)) (ev Event)) (opt actor) (ensures true) n)

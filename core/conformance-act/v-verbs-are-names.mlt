@@ -1,0 +1,2 @@
+(fn read ((append int) (now int)) int (ensures true) (+ append now))
+(fn main () int (ensures true) (let bytes 2 (let size 3 (read bytes size))))

@@ -1,0 +1,2 @@
+(fn f ((a actor)) actor (ensures true) (with a (name "x")))
+(fn main () int (ensures true) 0)

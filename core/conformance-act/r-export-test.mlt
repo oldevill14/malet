@@ -1,0 +1,5 @@
+(file a)
+(export t)
+(test t () true)
+(file b)
+(fn main () int (ensures true) 0)

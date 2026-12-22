@@ -1,0 +1,2 @@
+(fn f ((d store)) int (requires d) (ensures true) 1)
+(fn main () int (ensures true) 0)

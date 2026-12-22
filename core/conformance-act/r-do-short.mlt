@@ -1,0 +1,2 @@
+(fn f ((d store)) int (ensures true) (do d))
+(fn main () int (ensures true) 0)

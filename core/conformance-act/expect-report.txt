@@ -1,0 +1,1062 @@
+r-acted-outside-test.mlt
+what: test-only
+where: 1:43 f body
+why: acted is outside a test
+want: acted only inside (test ...)
+fix: the text at 1:43
+
+r-actor-compare.mlt
+what: wrong-type
+where: 1:57 f body
+why: a is actor
+want: the names compared, (get A name), and not the actors
+fix: the text at 1:57
+
+r-actor-compare-opt.mlt
+what: wrong-type
+where: 1:69 f body
+why: a is (opt actor)
+want: the names compared, (get A name), and not the actors
+fix: the text at 1:69
+
+r-actor-in-data.mlt
+what: capability-escape
+where: 1:17 X case X
+why: actor is written where a value could be kept
+want: actor only as a parameter, a result, or inside opt and res
+fix: the text at 1:17
+
+r-actor-in-map.mlt
+what: capability-escape
+where: 1:20 f parameters
+why: actor is written where a value could be kept
+want: actor only as a parameter, a result, or inside opt and res
+fix: the text at 1:20
+
+r-actor-in-seq.mlt
+what: capability-escape
+where: 1:16 f parameters
+why: actor is written where a value could be kept
+want: actor only as a parameter, a result, or inside opt and res
+fix: the text at 1:16
+
+r-actor-in-seq-opt.mlt
+what: capability-escape
+where: 1:21 f parameters
+why: actor is written where a value could be kept
+want: actor only as a parameter, a result, or inside opt and res
+fix: the text at 1:21
+
+r-actor-match.mlt
+what: wrong-type
+where: 1:45 f body
+why: a is actor
+want: a data type, (opt T) or (res T) for match
+fix: the text at 1:45
+
+r-actor-other-field.mlt
+what: bad-field
+where: 1:50 f body
+why: id is not a field of actor
+want: one of the fields of actor: name
+fix: the text at 1:50
+
+r-actor-with.mlt
+what: wrong-type
+where: 1:46 f body
+why: a is actor
+want: a data type with one case for with
+fix: the text at 1:46
+
+r-brackets-test-open.mlt
+what: unbalanced-brackets
+where: 2:1
+why: the ( here is not closed before 3:1
+want: one ) for every (
+fix: add 1 ) to test t at 2:1, somewhere before 3:1
+
+r-built-in-case-declared.mlt
+what: name-in-use
+where: 1:10 X
+why: Request is the name of a type or a case
+want: a name that no visible value and no earlier function, type or case has
+fix: rename Request at 1:10 and every use of it
+
+r-built-in-type-declared.mlt
+what: name-in-use
+where: 1:7
+why: Event is the name of a type or a case
+want: a name that no visible value and no earlier function, type or case has
+fix: rename Event at 1:7 and every use of it
+
+r-capability-is-value.mlt
+what: wrong-type
+where: 2:32 f body
+why: "disk" is seq
+want: files: the name of a parameter, or (narrow CAP TEXT)
+fix: the text at 2:32
+
+r-capability-of-other-type.mlt
+what: wrong-type
+where: 2:41 f body
+why: d is store
+want: files
+fix: the text at 2:41
+
+r-capability-word-as-name.mlt
+what: bad-name
+where: 1:9 f parameters
+why: store is a reserved word
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename store at 1:9 and every use of it
+
+r-contract-calls-with-capability.mlt
+what: action-in-contract
+where: 2:36 f requires 1
+why: d is store, a capability
+want: a condition that touches nothing outside: no do, and no capability handed on
+fix: the text at 2:36
+
+r-contract-data.mlt
+what: action-in-contract
+where: 1:35 X case X requires 1
+why: do acts on the world outside
+want: a condition that touches nothing outside: no do, and no capability handed on
+fix: the text at 1:35
+
+r-contract-do-ensures.mlt
+what: action-in-contract
+where: 1:35 f ensures 1
+why: do acts on the world outside
+want: a condition that touches nothing outside: no do, and no capability handed on
+fix: the text at 1:35
+
+r-contract-do-requires.mlt
+what: action-in-contract
+where: 1:36 f requires 1
+why: do acts on the world outside
+want: a condition that touches nothing outside: no do, and no capability handed on
+fix: the text at 1:36
+
+r-contract-name-alone.mlt
+what: action-in-contract
+where: 1:33 f requires 1
+why: d is store, a capability
+want: a condition that touches nothing outside: no do, and no capability handed on
+fix: the text at 1:33
+
+r-contract-narrow.mlt
+what: action-in-contract
+where: 2:43 f ensures 1
+why: d is files, a capability
+want: a condition that touches nothing outside: no do, and no capability handed on
+fix: the text at 2:43
+
+r-do-actor-missing.mlt
+what: wrong-count
+where: 1:44 f body
+why: append has 2 parts after it
+want: (do CAP append ACTOR TOPIC BYTES)
+fix: the text at 1:44
+
+r-do-count.mlt
+what: wrong-count
+where: 1:44 f body
+why: read has 0 parts after it
+want: (do CAP read PATH)
+fix: the text at 1:44
+
+r-do-on-actor.mlt
+what: wrong-type
+where: 1:42 f body
+why: w is actor
+want: a capability: the name of a parameter, or (narrow CAP TEXT)
+fix: the text at 1:42
+
+r-do-on-int.mlt
+what: wrong-type
+where: 1:40 f body
+why: n is int
+want: a capability: the name of a parameter, or (narrow CAP TEXT)
+fix: the text at 1:40
+
+r-do-raw-to-file.mlt
+what: wrong-type
+where: 1:81 f body
+why: x is raw
+want: seq for BYTES of create
+fix: the text at 1:81
+
+r-do-short.mlt
+what: wrong-count
+where: 1:38 f body
+why: do has 1 parts after it
+want: (do CAP VERB E ...)
+fix: the text at 1:38
+
+r-do-unknown-name.mlt
+what: unknown-name
+where: 1:33 f body
+why: disk is not visible here
+want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+fix: the text at 1:33
+
+r-do-without-actor.mlt
+what: wrong-type
+where: 1:57 f body
+why: "mali" is seq
+want: actor for ACTOR of append
+fix: the text at 1:57
+
+r-entry-case-missing.mlt
+what: missing-case
+where: 1:71 f body
+why: Erased is written where Saved must be
+want: every case of Entry once, in the declared order, and no other
+fix: write (match E ((Added _ _ _ _ _ _) E) ((Saved _ _ _ _) E) ((Erased _ _ _) E)) at 1:38
+
+r-escape-across-files.mlt
+what: capability-escape
+where: app:2:66 main body
+why: db is store, a capability, and here it would be kept, returned or chosen
+want: a capability only after do, or handed to a parameter of the same type
+fix: the text at app:2:66
+
+r-escape-data-field.mlt
+what: capability-escape
+where: 1:15 X case X
+why: gate is a capability, and this is not the type of a parameter
+want: a capability only as the whole type of a parameter of fn
+fix: the text at 1:15
+
+r-escape-empty.mlt
+what: capability-escape
+where: 1:46 f body
+why: net is a capability, and this is not the type of a parameter
+want: a capability only as the whole type of a parameter of fn
+fix: the text at 1:46
+
+r-escape-if.mlt
+what: capability-escape
+where: 1:70 f body
+why: d is files, a capability, and here it would be kept, returned or chosen
+want: a capability only after do, or handed to a parameter of the same type
+fix: the text at 1:70
+
+r-escape-let.mlt
+what: capability-escape
+where: 1:45 f body
+why: d is files, a capability, and here it would be kept, returned or chosen
+want: a capability only after do, or handed to a parameter of the same type
+fix: the text at 1:45
+
+r-escape-loop.mlt
+what: capability-escape
+where: 1:60 f body
+why: d is files, a capability, and here it would be kept, returned or chosen
+want: a capability only after do, or handed to a parameter of the same type
+fix: the text at 1:60
+
+r-escape-narrow-let.mlt
+what: capability-escape
+where: 1:45 f body
+why: narrow gives a capability, and here it would be kept, returned or chosen
+want: narrow only after do, or handed to a parameter of the same type
+fix: the text at 1:45
+
+r-escape-param-opt.mlt
+what: capability-escape
+where: 1:16 f parameters
+why: store is a capability, and this is not the type of a parameter
+want: a capability only as the whole type of a parameter of fn
+fix: the text at 1:16
+
+r-escape-param-seq.mlt
+what: capability-escape
+where: 1:16 f parameters
+why: files is a capability, and this is not the type of a parameter
+want: a capability only as the whole type of a parameter of fn
+fix: the text at 1:16
+
+r-escape-push.mlt
+what: capability-escape
+where: 1:52 f body
+why: d is store, a capability, and here it would be kept, returned or chosen
+want: a capability only after do, or handed to a parameter of the same type
+fix: the text at 1:52
+
+r-escape-return.mlt
+what: capability-escape
+where: 1:38 f body
+why: d is files, a capability, and here it would be kept, returned or chosen
+want: a capability only after do, or handed to a parameter of the same type
+fix: the text at 1:38
+
+r-escape-return-type.mlt
+what: capability-escape
+where: 1:19 f result type
+why: files is a capability, and this is not the type of a parameter
+want: a capability only as the whole type of a parameter of fn
+fix: the text at 1:19
+
+r-escape-some.mlt
+what: capability-escape
+where: 1:51 f body
+why: d is files, a capability, and here it would be kept, returned or chosen
+want: a capability only after do, or handed to a parameter of the same type
+fix: the text at 1:51
+
+r-escape-to-int-param.mlt
+what: capability-escape
+where: 2:41 f body
+why: d is clock, a capability, and here it would be kept, returned or chosen
+want: a capability only after do, or handed to a parameter of the same type
+fix: the text at 2:41
+
+r-export-test.mlt
+what: unknown-name
+where: a:1:9
+why: t is not declared in this file
+want: a type, function or constant of this file
+fix: the text at a:1:9
+
+r-fake-capability-in-body.mlt
+what: bad-form
+where: 2:27 t test
+why: (fake post)
+want: (acted NAME) with the name of a capability of this test
+fix: the text at 2:27
+
+r-fake-capability-in-let.mlt
+what: bad-form
+where: 2:19 t test
+why: (fake post)
+want: (fake raw E) or (fake actor E) here; the capabilities of a test are made in its list: (test NAME ((NAME (fake CAPABILITY E ...)) ...) E)
+fix: the text at 2:19
+
+r-fake-count.mlt
+what: wrong-count
+where: 2:13 t test
+why: fake post has 1 parts after it
+want: (fake post)
+fix: the text at 2:13
+
+r-fake-count-clock.mlt
+what: wrong-count
+where: 2:13 t test
+why: fake clock has 0 parts after it
+want: (fake clock E) with E int
+fix: the text at 2:13
+
+r-fake-outside-test.mlt
+what: test-only
+where: 1:39 f body
+why: fake is outside a test
+want: fake only inside (test ...)
+fix: the text at 1:39
+
+r-fake-part-type.mlt
+what: wrong-type
+where: 2:25 t test
+why: 1 is int
+want: (map seq seq) for fake files
+fix: the text at 2:25
+
+r-fake-raw-in-list.mlt
+what: bad-form
+where: 2:10 t test
+why: (x (fake raw "a"))
+want: (NAME (fake CAPABILITY E ...)); (fake raw E) and (fake actor E) are written in the body
+fix: the text at 2:10
+
+r-fake-sees-no-names.mlt
+what: unknown-name
+where: 2:45 t test
+why: c is not visible here
+want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+fix: the text at 2:45
+
+r-fake-word-is-form.mlt
+what: bad-form
+where: 2:10 t test
+why: (d (fake (store)))
+want: (NAME (fake CAPABILITY E ...)); (fake raw E) and (fake actor E) are written in the body
+fix: the text at 2:10
+
+r-final-loses-failure.mlt
+what: unused-result
+where: 4:25 g body
+why: last is (res int) and is never used
+want: match or try on it; to go on after a failure write the case ((Err _) E)
+fix: the text at 4:25
+
+r-forged-owner-faked.mlt
+what: test-only
+where: 44:49 handle body
+why: fake is outside a test
+want: fake only inside (test ...)
+fix: the text at 44:49
+
+r-forged-owner-from-journal.mlt
+what: wrong-type
+where: 56:80 again body
+why: who is seq
+want: a data type with one case for get
+fix: the text at 56:80
+
+r-forged-owner-is-text.mlt
+what: wrong-type
+where: 44:49 handle body
+why: "somchai" is seq
+want: actor for parameter who of place
+fix: the text at 44:49
+
+r-forged-owner-kept.mlt
+what: capability-escape
+where: 3:31 State case State
+why: actor is written where a value could be kept
+want: actor only as a parameter, a result, or inside opt and res
+fix: the text at 3:31
+
+r-forged-owner-made.mlt
+what: bad-form
+where: 44:49 handle body
+why: actor cannot start an expression
+want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, do, a case, or a function call
+fix: the text at 44:49
+
+r-forged-owner-without-gate.mlt
+what: unknown-name
+where: 27:31 place body
+why: g is not visible here
+want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+fix: the text at 27:31
+
+r-main-and-turn.mlt
+what: no-main
+where: 3:1
+why: the program has both main and turn
+want: main, or start and turn, not both
+fix: the text at 3:1
+
+r-main-called.mlt
+what: unknown-function
+where: 2:45 f body
+why: main is called by the system
+want: a function that is not the start of the program; only a test calls start, turn, or a main with capabilities
+fix: the text at 2:45
+
+r-main-mixed-parameters.mlt
+what: no-main
+where: 1:1
+why: the parameter x of main is raw
+want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY), or (fn main ((NAME CAPABILITY) ...) (res int) (ensures E) BODY), or start and turn
+fix: the text at 1:1
+
+r-main-post.mlt
+what: no-main
+where: 1:1
+why: the parameter p of main is post
+want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY), or (fn main ((NAME CAPABILITY) ...) (res int) (ensures E) BODY), or start and turn
+fix: the text at 1:1
+
+r-main-raw-first.mlt
+what: no-main
+where: 1:1
+why: the parameter x of main is raw
+want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY), or (fn main ((NAME CAPABILITY) ...) (res int) (ensures E) BODY), or start and turn
+fix: the text at 1:1
+
+r-main-refuse.mlt
+what: bad-form
+where: 1:47 main body
+why: refuse is not in the last place of the body of a main that takes raw
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, check or match
+fix: the text at 1:47
+
+r-main-returns-int.mlt
+what: no-main
+where: 1:1
+why: main has capabilities and returns int
+want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY), or (fn main ((NAME CAPABILITY) ...) (res int) (ensures E) BODY), or start and turn
+fix: the text at 1:1
+
+r-main-returns-res-seq.mlt
+what: no-main
+where: 1:1
+why: main has capabilities and returns (res seq)
+want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY), or (fn main ((NAME CAPABILITY) ...) (res int) (ensures E) BODY), or start and turn
+fix: the text at 1:1
+
+r-main-two-stores.mlt
+what: no-main
+where: 1:1
+why: main has two parameters of type store
+want: at most one store, so that one round is one write
+fix: the text at 1:1
+
+r-narrow-computed.mlt
+what: bad-form
+where: 1:66 f body
+why: (push "a" 47) is not known before the program runs
+want: (narrow CAP TEXT) with a text or a constant
+fix: the text at 1:66
+
+r-narrow-count.mlt
+what: wrong-count
+where: 1:48 f body
+why: narrow has 1 parts after it
+want: 2 parts after narrow: (narrow CAP TEXT) with a text or a constant
+fix: the text at 1:48
+
+r-narrow-empty.mlt
+what: bad-form
+where: 1:66 f body
+why: "" is not a folder
+want: a folder path that ends with /, such as "orders/"
+fix: the text at 1:66
+
+r-narrow-int.mlt
+what: wrong-type
+where: 1:66 f body
+why: 1 is int
+want: a text for narrow
+fix: the text at 1:66
+
+r-narrow-net-again-host.mlt
+what: bad-form
+where: 1:88 f body
+why: "https://b/" is not a relative path
+want: after another narrow of net, folders that end with /, such as "v1/"
+fix: the text at 1:88
+
+r-narrow-net-again-query.mlt
+what: bad-form
+where: 1:88 f body
+why: "v1?a/" is not a relative path
+want: after another narrow of net, folders that end with /, such as "v1/"
+fix: the text at 1:88
+
+r-narrow-net-again-slash.mlt
+what: bad-form
+where: 1:88 f body
+why: "/" is not a relative path
+want: after another narrow of net, folders that end with /, such as "v1/"
+fix: the text at 1:88
+
+r-narrow-net-encoded.mlt
+what: bad-form
+where: 1:66 f body
+why: "https://a/b%2Fc/" is not a start of a destination
+want: SCHEME://HOST/ with a whole host, then folders that end with / if needed, such as "https://pay.example/"
+fix: the text at 1:66
+
+r-narrow-net-hash.mlt
+what: bad-form
+where: 1:66 f body
+why: "https://a/#/" is not a start of a destination
+want: SCHEME://HOST/ with a whole host, then folders that end with / if needed, such as "https://pay.example/"
+fix: the text at 1:66
+
+r-narrow-net-host-open.mlt
+what: bad-form
+where: 1:66 f body
+why: "https://pay.example" is not a start of a destination
+want: SCHEME://HOST/ with a whole host, then folders that end with / if needed, such as "https://pay.example/"
+fix: the text at 1:66
+
+r-narrow-net-no-host.mlt
+what: bad-form
+where: 1:66 f body
+why: "https://" is not a start of a destination
+want: SCHEME://HOST/ with a whole host, then folders that end with / if needed, such as "https://pay.example/"
+fix: the text at 1:66
+
+r-narrow-net-no-scheme.mlt
+what: bad-form
+where: 1:66 f body
+why: "pay.example/" is not a start of a destination
+want: SCHEME://HOST/ with a whole host, then folders that end with / if needed, such as "https://pay.example/"
+fix: the text at 1:66
+
+r-narrow-net-one-slash.mlt
+what: bad-form
+where: 1:66 f body
+why: "https:/" is not a start of a destination
+want: SCHEME://HOST/ with a whole host, then folders that end with / if needed, such as "https://pay.example/"
+fix: the text at 1:66
+
+r-narrow-net-port-only.mlt
+what: bad-form
+where: 1:66 f body
+why: "https://:443/" is not a start of a destination
+want: SCHEME://HOST/ with a whole host, then folders that end with / if needed, such as "https://pay.example/"
+fix: the text at 1:66
+
+r-narrow-net-query.mlt
+what: bad-form
+where: 1:66 f body
+why: "https://a/?u=/" is not a start of a destination
+want: SCHEME://HOST/ with a whole host, then folders that end with / if needed, such as "https://pay.example/"
+fix: the text at 1:66
+
+r-narrow-net-slash.mlt
+what: bad-form
+where: 1:66 f body
+why: "/" is not a start of a destination
+want: SCHEME://HOST/ with a whole host, then folders that end with / if needed, such as "https://pay.example/"
+fix: the text at 1:66
+
+r-narrow-net-user.mlt
+what: bad-form
+where: 1:66 f body
+why: "https://pay.example@other.example/" is not a start of a destination
+want: SCHEME://HOST/ with a whole host, then folders that end with / if needed, such as "https://pay.example/"
+fix: the text at 1:66
+
+r-narrow-no-slash.mlt
+what: bad-form
+where: 1:66 f body
+why: "a" is not a folder
+want: a folder path that ends with /, such as "orders/"
+fix: the text at 1:66
+
+r-narrow-parameter.mlt
+what: bad-form
+where: 1:66 f body
+why: s is not known before the program runs
+want: (narrow CAP TEXT) with a text or a constant
+fix: the text at 1:66
+
+r-narrow-root.mlt
+what: bad-form
+where: 1:66 f body
+why: "/" is not a folder
+want: a folder path that ends with /, such as "orders/"
+fix: the text at 1:66
+
+r-narrow-store.mlt
+what: wrong-type
+where: 1:50 f body
+why: d is store
+want: files or net for narrow
+fix: the text at 1:50
+
+r-narrow-up.mlt
+what: bad-form
+where: 1:66 f body
+why: "../" is not a folder
+want: a folder path that ends with /, such as "orders/"
+fix: the text at 1:66
+
+r-start-actor.mlt
+what: no-main
+where: 1:1
+why: the parameter w of start is actor
+want: (fn start ((NAME CAPABILITY) ...) S (ensures E) BODY), or (res S) in place of S; no post and no actor
+fix: the text at 1:1
+
+r-start-called-from-turn.mlt
+what: unknown-function
+where: 2:62 turn body
+why: start is called by the system
+want: a function that is not the start of the program; only a test calls start, turn, or a main with capabilities
+fix: the text at 2:62
+
+r-start-other-state.mlt
+what: no-main
+where: 1:1
+why: start returns bool, and the state of turn is int
+want: (fn start ((NAME CAPABILITY) ...) S (ensures E) BODY), or (res S) in place of S; no post and no actor
+fix: the text at 1:1
+
+r-start-post.mlt
+what: no-main
+where: 1:1
+why: the parameter p of start is post
+want: (fn start ((NAME CAPABILITY) ...) S (ensures E) BODY), or (res S) in place of S; no post and no actor
+fix: the text at 1:1
+
+r-start-same-name-other-type.mlt
+what: no-main
+where: 1:1
+why: the parameter db is clock in start, but turn has db as store
+want: the same name and type in start and turn for the same capability
+fix: the text at 1:1
+
+r-start-store-other-name.mlt
+what: no-main
+where: 1:1
+why: the parameter d is store in start, but turn has its store under another name
+want: the same name and type in start and turn for the same capability
+fix: the text at 1:1
+
+r-start-without-turn-or-main.mlt
+what: no-main
+where: 1:1
+why: no function is named main
+want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY), or (fn main ((NAME CAPABILITY) ...) (res int) (ensures E) BODY), or start and turn
+fix: add a main function
+
+r-state-is-res.mlt
+what: no-main
+where: 2:1
+why: the state of turn is (res int)
+want: a state that is not itself a res, so that (res S) from start has one meaning
+fix: the text at 2:1
+
+r-stopped-outside-test.mlt
+what: test-only
+where: 1:33 f body
+why: stopped is outside a test
+want: stopped only inside (test ...)
+fix: the text at 1:33
+
+r-test-called.mlt
+what: unknown-function
+where: 2:33 main body
+why: t is not a function declared before this one
+want: a function or case declared earlier in the file
+fix: the text at 2:33
+
+r-test-calls-later.mlt
+what: unknown-function
+where: 1:16 t test
+why: main is this function or is declared later; only earlier functions can be called
+want: a function or case declared earlier in the file
+fix: the text at 1:16
+
+r-test-form.mlt
+what: bad-form
+where: 2:1
+why: (test t true)
+want: (test NAME ((NAME (fake CAPABILITY E ...)) ...) E)
+fix: the text at 2:1
+
+r-test-in-first-file.mlt
+what: wrong-type
+where: lib/note:3:41 in_first_file test
+why: (match (write db (fake actor "m") "a") ( is int
+want: bool for the last part of test
+fix: the text at lib/note:3:41
+
+r-test-name-taken.mlt
+what: name-in-use
+where: 2:7
+why: main is the name of this function or an earlier one
+want: a name that no visible value and no earlier function has
+fix: rename main at 2:7 and every use of it
+
+r-test-name-then-fn.mlt
+what: name-in-use
+where: 2:5
+why: t is the name of a test
+want: a name that no visible value and no earlier function, type, case or test has
+fix: rename t at 2:5 and every use of it
+
+r-test-name-twice.mlt
+what: name-in-use
+where: 3:7
+why: t is the name of a test
+want: a name that no visible value and no earlier function, type, case or test has
+fix: rename t at 3:7 and every use of it
+
+r-test-reserved-as-name.mlt
+what: bad-name
+where: 1:9 f parameters
+why: test is a reserved word
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename test at 1:9 and every use of it
+
+r-turn-actor.mlt
+what: no-main
+where: 2:1
+why: the parameter w of turn is actor
+want: (fn turn ((NAME S) (NAME Event) (NAME CAPABILITY) ...) S (ensures E) BODY); no files, no net and no actor
+fix: the text at 2:1
+
+r-turn-actor-state.mlt
+what: no-main
+where: 2:1
+why: turn has parameters (opt actor) Event and returns (opt actor)
+want: (fn turn ((NAME S) (NAME Event) (NAME CAPABILITY) ...) S (ensures E) BODY); no files, no net and no actor; the state S holds no actor
+fix: the text at 2:1
+
+r-turn-called.mlt
+what: unknown-function
+where: 3:40 f body
+why: turn is called by the system
+want: a function that is not the start of the program; only a test calls start, turn, or a main with capabilities
+fix: the text at 3:40
+
+r-turn-event-first.mlt
+what: no-main
+where: 2:1
+why: turn has parameters Event int and returns int
+want: (fn turn ((NAME S) (NAME Event) (NAME CAPABILITY) ...) S (ensures E) BODY); no files, no net and no actor; the state S holds no actor
+fix: the text at 2:1
+
+r-turn-extra-value.mlt
+what: no-main
+where: 2:1
+why: the parameter w of turn is int
+want: (fn turn ((NAME S) (NAME Event) (NAME CAPABILITY) ...) S (ensures E) BODY); no files, no net and no actor
+fix: the text at 2:1
+
+r-turn-files.mlt
+what: no-main
+where: 2:1
+why: the parameter d of turn is files
+want: (fn turn ((NAME S) (NAME Event) (NAME CAPABILITY) ...) S (ensures E) BODY); no files, no net and no actor
+fix: the text at 2:1
+
+r-turn-in-first-file.mlt
+what: no-main
+where: a:1:5
+why: turn is in a, which is not the last file
+want: turn only in the last file of the program
+fix: the text at a:1:5
+
+r-turn-net.mlt
+what: no-main
+where: 2:1
+why: the parameter d of turn is net
+want: (fn turn ((NAME S) (NAME Event) (NAME CAPABILITY) ...) S (ensures E) BODY); no files, no net and no actor
+fix: the text at 2:1
+
+r-turn-no-event.mlt
+what: no-main
+where: 2:1
+why: turn has parameters int and returns int
+want: (fn turn ((NAME S) (NAME Event) (NAME CAPABILITY) ...) S (ensures E) BODY); no files, no net and no actor; the state S holds no actor
+fix: the text at 2:1
+
+r-turn-other-result.mlt
+what: no-main
+where: 2:1
+why: turn has parameters int Event and returns bool
+want: (fn turn ((NAME S) (NAME Event) (NAME CAPABILITY) ...) S (ensures E) BODY); no files, no net and no actor; the state S holds no actor
+fix: the text at 2:1
+
+r-turn-two-posts.mlt
+what: no-main
+where: 2:1
+why: turn has two parameters of type post
+want: at most one post, so that one round is one write
+fix: the text at 2:1
+
+r-turn-without-start.mlt
+what: no-main
+where: 1:1
+why: turn has no start before it or after it
+want: (fn start ((NAME CAPABILITY) ...) S (ensures E) BODY), or (res S) in place of S; no post and no actor
+fix: the text at 1:1
+
+r-unhandled-res.mlt
+what: wrong-type
+where: 1:53 f body
+why: (do d append w "t" "x") is (res int)
+want: int for +
+fix: the text at 1:53
+
+r-unused-accumulator.mlt
+what: unused-result
+where: 1:68 f body
+why: r is (res int) and is never used
+want: match or try on it; to go on after a failure write the case ((Err _) E)
+fix: the text at 1:68
+
+r-unused-first-accumulator.mlt
+what: unused-result
+where: 1:68 f body
+why: r is (res int) and is never used
+want: match or try on it; to go on after a failure write the case ((Err _) E)
+fix: the text at 1:68
+
+r-unused-let.mlt
+what: unused-result
+where: 1:53 f body
+why: r is (res int) and is never used
+want: match or try on it; to go on after a failure write the case ((Err _) E)
+fix: the text at 1:53
+
+r-unused-let-in-step.mlt
+what: unused-result
+where: 1:73 f body
+why: r is (res int) and is never used
+want: match or try on it; to go on after a failure write the case ((Err _) E)
+fix: the text at 1:73
+
+r-unused-let-without-action.mlt
+what: unused-result
+where: 1:34 f body
+why: r is (res int) and is never used
+want: match or try on it; to go on after a failure write the case ((Err _) E)
+fix: the text at 1:34
+
+r-unused-match-name.mlt
+what: unused-result
+where: 1:76 f body
+why: b is (res raw) and is never used
+want: match or try on it; to go on after a failure write the case ((Err _) E)
+fix: the text at 1:76
+
+r-unused-parameter.mlt
+what: unused-result
+where: 1:9 f parameters
+why: r is (res int) and is never used
+want: match or try on it; to go on after a failure write the case ((Err _) E)
+fix: the text at 1:9
+
+r-unused-try-name.mlt
+what: unused-result
+where: 1:59 f body
+why: b is (res int) and is never used
+want: match or try on it; to go on after a failure write the case ((Err _) E)
+fix: the text at 1:59
+
+r-verb-not-a-word.mlt
+what: unknown-verb
+where: 1:44 f body
+why: (size) is not an action of store
+want: an action of store: append, save, erase, read, size, saved
+fix: the text at 1:44
+
+r-verb-of-other.mlt
+what: unknown-verb
+where: 1:44 f body
+why: now is not an action of store
+want: an action of store: append, save, erase, read, size, saved
+fix: the text at 1:44
+
+r-verb-unknown.mlt
+what: unknown-verb
+where: 1:60 f body
+why: delete is not an action of files
+want: an action of files: read, list, create, replace
+fix: the text at 1:60
+
+t-fail-actor-shown.mlt
+test a
+what: requires-false
+where: 2:35 f requires 1, called from 3:15 a
+why: who = (actor (name (len 4: 109 97 108 105)))
+want: (= (len (get who name)) 2)
+fix: the call at 3:15, or requires 1 of f
+
+t-fail-empty-actor.mlt
+test a
+what: requires-false
+where: 2:49 who body, called from 3:40 a
+why: the NAME of actor is empty; n = len 0
+want: a NAME with at least 1 byte
+fix: the expression at 2:49, or a requires of who that keeps such values out
+
+t-fail-empty-fake-actor.mlt
+test a
+what: requires-false
+where: 2:25 a test
+why: the NAME of actor is empty
+want: a NAME with at least 1 byte
+fix: the expression at 2:25
+
+t-fail-fake-files-path.mlt
+test a
+what: requires-false
+where: 2:25 a test
+why: the path len 4: 46 46 47 97 of fake files breaks the path rules
+want: paths of parts joined by /, no part empty, . or .., and no control byte, \ or :
+fix: the expression at 2:25
+
+t-fail-false.mlt
+test wrong
+what: test-false
+where: 3:16 wrong test
+why: the condition is false; it uses no names
+want: true
+fix: the test, or what it calls
+
+t-fail-main-not-a-byte.mlt
+test echo
+what: not-a-byte
+where: 1:39 main body, called from 2:23 echo
+why: element 0 of the result is 256; x = raw len 0
+want: every element from 0 to 255
+fix: the body of main at 1:39
+
+t-fail-not-a-byte.mlt
+test big
+what: not-a-byte
+where: 2:48 say body, called from 3:29 big
+why: element 0 of the BYTES of reply is 256; n = 256
+want: every element from 0 to 255
+fix: the expression at 2:48, or a requires of say that keeps such values out
+
+t-fail-only-when-action-fails.mlt
+test ok_until_it_fails when this fails: append at 2:68
+what: ensures-false
+where: 2:47 add ensures 1, called from 3:48 ok_until_it_fails
+why: result = 0
+want: (> result 0)
+fix: the body of add at 2:61, or ensures 1 of add
+
+t-fail-refuse.mlt
+test refuses
+what: test-false
+where: 2:18 refuses test
+why: main ended with refuse
+want: true
+fix: the test, or what it calls
+
+t-fail-round-write.mlt
+test two_rounds when this fails: the write at the end of turn, called at 13:79
+what: divide-by-zero
+where: 12:39 over body, called from 13:150 two_rounds
+why: (/ 6 0); n = 0
+want: a divisor that is not 0
+fix: the expression at 12:39, or a requires of over that keeps such values out
+
+t-fail-second-action.mlt
+test second when this fails: append at 2:102
+what: divide-by-zero
+where: 2:154 both body, called from 3:37 second
+why: (/ 1 0); a = 1
+want: a divisor that is not 0
+fix: the expression at 2:154, or a requires of both that keeps such values out
+
+t-fail-stop.mlt
+test wrong
+what: divide-by-zero
+where: 2:39 half body, called from 3:37 wrong
+why: (/ 10 0); n = 0
+want: a divisor that is not 0
+fix: the expression at 2:39, or a requires of half that keeps such values out
+
+t-fail-stop-in-test-itself.mlt
+test itself
+what: index-outside
+where: 2:40 itself test
+why: index 0, len 0
+want: an index from 0 to len - 1
+fix: the expression at 2:40
+
+t-fail-two.mlt
+test a
+what: test-false
+where: 2:12 a test
+why: the condition is false; it uses no names
+want: true
+fix: the test, or what it calls
+test c
+what: test-false
+where: 4:12 c test
+why: the condition is false; it uses no names
+want: true
+fix: the test, or what it calls
+
+t-reject.mlt
+what: wrong-type
+where: 2:14 bad test
+why: 1 is int
+want: bool for the last part of test
+fix: the text at 2:14

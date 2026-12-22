@@ -1,0 +1,2 @@
+(fn start () bool (ensures true) true)
+(fn turn ((n int) (ev Event) (db store)) int (ensures true) n)

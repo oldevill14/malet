@@ -1,0 +1,2 @@
+(fn f ((e Event)) int (ensures true) (match e ((Request _ _) 1) ((Answer _ b) 2) ((Tick _) 3)))
+(fn main () int (ensures true) 0)

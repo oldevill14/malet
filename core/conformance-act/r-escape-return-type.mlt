@@ -1,0 +1,2 @@
+(fn f ((d files)) files (ensures true) d)
+(fn main () int (ensures true) 0)

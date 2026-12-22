@@ -1,0 +1,2 @@
+(fn main () int (ensures true) 0)
+(test a ((d (fake files (mput (empty (map seq seq)) "../a" "1")))) (= (len (acted d)) 0))

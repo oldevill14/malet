@@ -1,0 +1,2 @@
+(fn main () int (ensures true) 0)
+(test a () (= (len (get (fake actor "") name)) 0))

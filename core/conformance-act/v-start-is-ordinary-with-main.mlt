@@ -1,0 +1,2 @@
+(fn start ((n int)) int (ensures true) (+ n 1))
+(fn main () int (ensures true) (start 4))

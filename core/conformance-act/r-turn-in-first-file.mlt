@@ -1,0 +1,4 @@
+(file a)
+(fn turn ((n int) (ev Event)) int (ensures true) n)
+(file b)
+(fn main () int (ensures true) 0)

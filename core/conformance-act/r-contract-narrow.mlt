@@ -1,0 +1,3 @@
+(fn g ((d files)) bool (ensures true) true)
+(fn f ((d files)) int (ensures (g (narrow d "a/"))) 1)
+(fn main () int (ensures true) 0)

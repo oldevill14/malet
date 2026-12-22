@@ -1,0 +1,1 @@
+(fn main ((p post)) (res int) (ensures true) (Ok 1))

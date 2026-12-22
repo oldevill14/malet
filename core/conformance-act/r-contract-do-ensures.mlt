@@ -1,0 +1,2 @@
+(fn f ((t clock)) int (ensures (> (do t now) 0)) 1)
+(fn main () int (ensures true) 0)

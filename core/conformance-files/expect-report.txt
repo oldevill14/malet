@@ -310,7 +310,7 @@ r-last-file-empty.mlt
 what: no-main
 where: app:1:1
 why: the file has no function
-want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY)
+want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY), or (fn main ((NAME CAPABILITY) ...) (res int) (ensures E) BODY), or start and turn
 fix: the text at app:1:1
 
 r-let-name-with-dot.mlt
@@ -373,7 +373,7 @@ r-no-main-in-last.mlt
 what: no-main
 where: app:1:1
 why: no function is named main
-want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY)
+want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY), or (fn main ((NAME CAPABILITY) ...) (res int) (ensures E) BODY), or start and turn
 fix: add a main function to app, the last file
 
 r-not-declared-in-other-file.mlt
@@ -408,21 +408,21 @@ r-note-before-export.mlt
 what: bad-form
 where: m:1:1
 why: a note before export
-want: a note directly before a data, fn or const, or before another note
+want: a note directly before a data, fn, const or test, or before another note
 fix: the text at m:1:1
 
 r-note-before-next-file.mlt
 what: bad-form
 where: m:3:1
 why: a note before the end of the file
-want: a note directly before a data, fn or const, or before another note
+want: a note directly before a data, fn, const or test, or before another note
 fix: the text at m:3:1
 
 r-note-before-use.mlt
 what: bad-form
 where: app:1:1
 why: a note before use
-want: a note directly before a data, fn or const, or before another note
+want: a note directly before a data, fn, const or test, or before another note
 fix: the text at app:1:1
 
 r-open-third-file-get.mlt

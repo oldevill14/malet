@@ -1,0 +1,2 @@
+(fn f ((a actor) (b actor)) int (ensures true) (compare a b))
+(fn main () int (ensures true) 0)
