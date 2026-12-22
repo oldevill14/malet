@@ -23,6 +23,19 @@ codesign --verify "$tmp/G2"
 echo "fixed point $(shasum -a 256 "$tmp/G2" | cut -c1-64)"
 python3 tests/suite.py -v --with "$tmp/G2"
 
+# Spilling: a compiler that hands out only registers 0, 9 and 20, or none, passes the cases,
+# and the compiler built by it still writes the same bytes.
+for few in '(or (= x 0) (or (= x 9) (= x 20)))' false; do
+  sed "s/^(fn usable .*/(fn usable ((x int)) bool (ensures true) $few)/" "$src" >"$tmp/few.mlt"
+  ! cmp -s "$src" "$tmp/few.mlt"
+  "$tmp/G2" <"$tmp/few.mlt" >"$tmp/few"
+  chmod +x "$tmp/few"
+  "$tmp/few" <"$src" >"$tmp/spilled"
+  chmod +x "$tmp/spilled"
+  "$tmp/spilled" <"$src" | cmp - "$tmp/G2"
+  python3 tests/suite.py -v --with "$tmp/few"
+done
+
 echo '(fn main () int (ensures true) (loop i 0 9223372036854775807 ((n 0) (s "")) (next (len s) (push s i))))' |
   "$tmp/G2" >"$tmp/endless"
 chmod +x "$tmp/endless"
@@ -62,3 +75,4 @@ exit \$rc
 END
 chmod +x "$tmp/as-seed"
 python3 core/fuzz.py --compiler "$tmp/as-seed" --workers 4 --count "${1:-1000}"
+python3 core/fuzz.py --compiler "$tmp/as-seed" --workers 4 --wide --count "${1:-1000}"

@@ -75,6 +75,98 @@ class Generator:
         return helpers + main
 
 
+def wide(r):
+    """A program that holds more values than a machine has registers: 26 to 40 names alive to the end, across calls,
+    pushes and nested loops, with accumulators that trade places and a function of 9 to 14 parameters."""
+    n = r.randint(9, 14)
+    typ = r.choice(['int', 'int', 'bool'])
+    params = [f'p{k}' for k in range(n)]
+    ints, seqs = [], []
+
+    def small(depth):
+        kind = r.choice(['name', 'op', 'op', 'op', 'if', 'at', 'call', 'many', 'let', 'risky', 'loop']) if depth else 'name'
+        e = lambda: small(depth - 1)
+        if kind == 'op':
+            return f'({r.choice(["bxor", "band", "bor", "bxor"])} {e()} {e()})'
+        if kind == 'risky':
+            return r.choice([f'(+ {e()} {r.choice(INTS + ["4095", "4096", "-4095", "-4096"])})', f'(- {e()} {e()})', f'(* {e()} {e()})',
+                             f'(/ {e()} {r.choice(["3", "-7", "-1", e()])})', f'(% {e()} {r.choice(["3", "-7", "-1", e()])})',
+                             f'(shr {e()} {r.choice(["0", "1", "63", "(band 63 " + e() + ")"])})', f'(shl {e()} {r.choice(["0", "1", "63"])})'])
+        if kind == 'if':
+            return f'(if {test(depth - 1)} {e()} {e()})'
+        if kind == 'at':
+            q = r.choice(seqs) if seqs else '"abc"'
+            return f'(let z{depth} {q} (if (> (len z{depth}) 0) (at z{depth} (% (band {e()} 1023) (len z{depth}))) {e()}))'
+        if kind == 'call':
+            return f'(mixed {e()} {e()})'
+        if kind == 'many' and ints[:1] != ['p0']:   # no recursion
+            return f'(many {" ".join(small(0) for _ in params)})'
+        if kind == 'let':
+            return f'(let y{depth} {e()} (bxor y{depth} (bor y{depth} {e()})))'
+        if kind == 'loop':
+            return f'(loop j{depth} 0 {r.randint(-1, 3)} ((w{depth} {e()}) (x{depth} {e()})) (next (bxor x{depth} {e()}) w{depth}))'
+        return r.choice(ints[-45:] + ['5']) if r.randrange(8) else r.choice(INTS)
+
+    def test(depth):
+        kind = r.choice(['cmp', 'cmp', 'and', 'or', 'not', 'if']) if depth else 'cmp'
+        if kind == 'cmp':
+            return f'({r.choice(["<", "<=", ">", ">=", "=", "!="])} {small(min(depth, 1))} {small(0)})'
+        if kind == 'if':
+            return f'(if {test(depth - 1)} {test(depth - 1)} {test(depth - 1)})'
+        return f'({kind} {test(depth - 1)})' if kind == 'not' else f'({kind} {test(depth - 1)} {test(depth - 1)})'
+
+    def nest(level):
+        """a loop form whose accumulators rotate, take new values, or stay"""
+        k = r.randint(2, 7)
+        accs = [f'a{level}{c}' for c in range(k)]
+        inits = [small(1) for _ in accs]
+        q, i = f'q{level}', f'i{level}'
+        start = r.choice(seqs)
+        ints.extend(accs + [i])
+        seqs.append(q)
+        inner = nest(level + 1) if level < 2 else small(2)
+        new = accs[:]
+        r.shuffle(new)
+        new = [a if r.randrange(3) else small(1) for a in new]
+        step = f'(next {" ".join(new)} (push {q} m{level}))'
+        ints.append(f'm{level}')
+        if r.randrange(2):
+            step = f'(done {test(1)} {small(1)} {step})'
+        step = f'(let m{level} {inner} {step})'
+        del ints[-(k + 2):]
+        seqs.pop()
+        return (f'(loop {i} {r.choice([0, 1, -1])} {r.randint(0, 2)} '
+                f'({" ".join(f"({a} {x})" for a, x in zip(accs, inits))} ({q} {start})) {step})')
+
+    ints[:] = params
+    many = small(2)
+    ints[:] = ['a', 'b']
+    mixed = small(0) if r.randrange(2) else '(bxor a (shr b 1))'
+    body, tail = '', ''
+    ints.clear()
+    for v in range(r.randint(26, 40)):
+        if v % 9 == 0:
+            value = f'(push {r.choice(seqs)} {small(1)})' if seqs else '"start"'
+            name = f's{v}'
+            keep = seqs
+        else:
+            value, name, keep = small(r.choice([0, 1, 1, 2])), f'v{v}', ints
+        body += f'(let {name} {value}\n'
+        tail += ')'
+        keep.append(name)
+    held = '0'
+    for name in ints:
+        held = f'(bxor {held} {name})'
+    for name in seqs:
+        held = f'(+ {held} (len {name}))'
+    last = f'(let first {nest(0)} (let second {nest(0)} (bxor first (bxor second {held}))))'
+    if typ == 'bool':
+        last = f'(< {last} {r.choice(INTS)})'
+    return (f'(fn mixed ((a int) (b int)) int (ensures (= result result)) {mixed})\n'
+            f'(fn many ({" ".join(f"({p} int)" for p in params)}) int (requires (= p{n - 1} p{n - 1})) (ensures (or (= p0 p0) (= result p8))) {many})\n'
+            f'(fn main () {typ} (ensures true) {body}{last}{tail})')
+
+
 def mutate(src, rng):
     edits = list(TOKENS.finditer(src))
     for _ in range(20):
@@ -86,8 +178,11 @@ def mutate(src, rng):
     return src + ')'
 
 
-def generate(seed, count):
+def generate(seed, count, is_wide=False):
     rng = random.Random(seed)
+    if is_wide:
+        yield from ((i, wide(rng)) for i in range(count))
+        return
     for i in range(count):
         gen = Generator(rng)
         src = gen.program()
@@ -236,6 +331,7 @@ def main():
     parser.add_argument('--workers', type=int, choices=range(1, 7), default=6)
     parser.add_argument('--timeout', type=float, default=2)
     parser.add_argument('--compiler', type=Path, default=BINARY)
+    parser.add_argument('--wide', action='store_true', help='programs with more live values than registers')
     parser.add_argument('--selftest', action='store_true')
     args = parser.parse_args()
     if args.count < 1 or args.timeout <= 0:
@@ -249,7 +345,7 @@ def main():
         return 0
     failed = False
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
-        runs = [(seed, list(generate(seed, args.count)), []) for seed in args.seed]
+        runs = [(seed, list(generate(seed, args.count, args.wide)), []) for seed in args.seed]
         for i in range(0, args.count, 50):
             for _, cases, jobs in runs:
                 jobs.append(pool.submit(batch, (cases[i:i + 50], args.timeout, compiler, False)))
