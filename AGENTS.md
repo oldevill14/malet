@@ -5,6 +5,7 @@
 - หลักของภาษาและสิ่งที่ตัดสินแล้ว: `docs/01-principles.md`
 - ข้อกำหนดของแกน: `docs/03-core-spec.md` ชุดทดสอบกลาง: `core/conformance/` `core/conformance-io/` `core/conformance-data/` `core/conformance-files/` และ `core/conformance-act/` (ชุดที่สองเมล็ดรองรับตั้งแต่รุ่นที่หก สามชุดหลังเมล็ดยังไม่รองรับ)
 - ที่มาของทุกอย่าง: `docs/00-history.md`
+- คู่มือเขียนโปรแกรมภาษานี้ (อังกฤษ): `docs/05-manual.md`
 
 ## กฎของสายเมล็ด
 
@@ -44,6 +45,7 @@ cd seed && ./test.sh                           # เทสต์ของเม�
 cd seed && ./limits.sh seed05                  # ขีดขนาด การอ่านเข้า และไฟล์ผลลัพธ์
 python3 core/fuzz.py --seed 1 --count 300      # สุ่มโปรแกรมเทียบผล เปลี่ยนเลข seed ทุกครั้งที่แก้เมล็ด
 cd seed && ./conform.sh seed05 -v              # เมล็ดกับชุดทดสอบกลาง แสดงกรณีที่ไม่ตรง
+python3 tests/manual.py                        # ทุกโปรแกรมใน docs/05-manual.md ให้ผลตรงกับที่เขียนไว้ แก้คู่มือหรือข้อกำหนดเมื่อใดให้รัน
 python3 tests/std/run.py                       # ไลบรารีพื้นฐานใน std/ เทียบกับไพธอน
 python3 tests/fuzz-data.py EXE --seed 1 --count 1500   # สุ่มโปรแกรมที่มี data opt res แถว compare muldiv และหลายไฟล์ เทียบตัวแปลที่แปลแล้ว (EXE) กับตัวรันอ้างอิง
 tests/self.sh                                 # ตัวแปลใน compiler/ แปลตัวเอง (จากเมล็ดและจากตัวรันอ้างอิง) แล้วรันทุกชุด

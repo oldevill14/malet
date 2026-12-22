@@ -320,6 +320,41 @@ why: t is not declared in this file
 want: a type, function or constant of this file
 fix: the text at a:1:9
 
+r-failed-as-name.mlt
+what: bad-name
+where: 1:37 main body
+why: failed is a reserved word
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename failed at 1:37 and every use of it
+
+r-failed-in-helper.mlt
+what: test-only
+where: 2:52 state_ok body
+why: failed is outside a test
+want: failed only inside (test ...)
+fix: the text at 2:52
+
+r-failed-not-a-name.mlt
+what: bad-form
+where: 2:58 t test
+why: (narrow d "in/")
+want: (failed NAME) with the name of a capability of this test
+fix: the text at 2:58
+
+r-failed-of-value.mlt
+what: wrong-type
+where: 2:57 t test
+why: n is int
+want: a capability: the name of a parameter, or (narrow CAP TEXT)
+fix: the text at 2:57
+
+r-failed-outside-test.mlt
+what: test-only
+where: 1:52 main body
+why: failed is outside a test
+want: failed only inside (test ...)
+fix: the text at 1:52
+
 r-fake-capability-in-body.mlt
 what: bad-form
 where: 2:27 t test
@@ -960,6 +995,30 @@ why: the NAME of actor is empty
 want: a NAME with at least 1 byte
 fix: the expression at 2:25
 
+t-fail-failed-forgives-nothing.mlt
+test first_line when this fails: append at 2:60
+what: index-outside
+where: 5:18 first_line test
+why: index 0, len 0
+want: an index from 0 to len - 1
+fix: the expression at 5:18
+
+t-fail-failed-kept-after-failure.mlt
+test keeps when this fails: append at 4:10
+what: test-false
+where: 8:3 keeps test
+why: the condition is false; it uses no names
+want: true
+fix: the test, or what it calls
+
+t-fail-failed-value-false-in-rerun.mlt
+test never_fails when this fails: append at 3:10
+what: test-false
+where: 3:3 never_fails test
+why: the condition is false; it uses no names
+want: true
+fix: the test, or what it calls
+
 t-fail-fake-files-path.mlt
 test a
 what: requires-false
@@ -1015,6 +1074,14 @@ where: 2:48 say body, called from 3:37 plain_words
 why: the BYTES of reply start with len 5: 115 97 118 101 100; s = len 5: 115 97 118 101 100
 want: CODE TYPE, a line feed and the body: CODE 200 to 599, TYPE html text json css js svg or png, and no body with 204 205 304
 fix: the expression at 2:48, or a requires of say that keeps such values out
+
+t-fail-requires-after-failure.mlt
+test uses_row when this fails: append at 3:60
+what: requires-false
+where: 2:34 need requires 1, called from 4:77 uses_row
+why: n = 0
+want: (> n 0)
+fix: the call at 4:77, or requires 1 of need
 
 t-fail-round-write.mlt
 test two_rounds when this fails: the write at the end of turn, called at 13:79

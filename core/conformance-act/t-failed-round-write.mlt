@@ -1,0 +1,11 @@
+(fn start ((db store)) int (ensures true) (do db size))
+(fn turn ((n int) (ev Event) (db store) (g gate) (out post)) int
+  (ensures true)
+  (match (do db append (do g actor "m") "t" "")
+    ((Ok k) (let sent (do out reply 1 "200 text\0asaved") k))
+    ((Err _) n)))
+(test dropped ((db (fake store)) (g (fake gate)) (out (fake post)))
+  (let n (turn (start db) (Tick (now 1)) db g out)
+    (if (failed db)
+      (and (= n 0) (and (= (len (acted db)) 0) (= (len (acted out)) 0)))
+      (and (= n 1) (= (len (acted out)) 1)))))

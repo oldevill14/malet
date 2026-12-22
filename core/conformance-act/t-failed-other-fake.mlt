@@ -1,0 +1,6 @@
+(fn main () int (ensures true) 0)
+(test only_the_store ((c (fake clock 5)) (db (fake store)))
+  (let t (do c now)
+    (match (do db append (fake actor "m") "t" "")
+      ((Ok _) (and (= t 5) (and (not (failed c)) (not (failed db)))))
+      ((Err _) (and (not (failed c)) (failed db))))))

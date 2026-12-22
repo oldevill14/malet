@@ -1,0 +1,8 @@
+(fn main () int (ensures true) 0)
+(fn save ((d files) (who actor)) bool
+  (ensures true)
+  (match (do d create who "a" "x") ((Ok _) true) ((Err _) false)))
+(test through_narrow ((d (fake files (empty (map seq seq)))))
+  (= (save (narrow d "in/") (fake actor "m")) (not (failed d))))
+(test not_found_is_not_failed ((d (fake files (empty (map seq seq)))))
+  (match (do d read "a") ((Ok _) false) ((Err f) (= (failed d) (= (get f code) 6)))))

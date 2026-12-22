@@ -1,0 +1,1 @@
+(fn main () int (ensures true) (let failed 1 failed))

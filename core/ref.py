@@ -39,7 +39,7 @@ ROOM = 2 ** 27
 RESERVED = set('fn requires ensures let loop next if and or not true false result int bool '
                'seq raw len at push done check refuse band bor bxor shl shr '
                'data get with match empty Some None Ok Err map opt res set mget mput mdel mkey compare muldiv const try use export file '
-               'actor files clock random net post store gate do narrow test fake acted stopped'.split())
+               'actor files clock random net post store gate do narrow test fake acted stopped failed'.split())
 INT_RE = re.compile(r'0|-?[1-9][0-9]*|0x(0|[1-9a-f][0-9a-f]*)')
 NAME_RE = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')
 OPS = {**{o: ('int', 'int') for o in ('+', '-', '*', '/', '%', 'band', 'bor', 'bxor', 'shl', 'shr')},
@@ -84,7 +84,7 @@ ACTIONS = {   # the actions of each capability (section 12): VERB -> (parts afte
 PART_TYPES = {'ACTOR': 'actor', **dict.fromkeys(('PATH', 'BYTES', 'DEST', 'TOPIC', 'NAME'), 'seq')}   # the others are int
 FAKE_PART = {'files': '(map seq seq)', 'net': '(map seq seq)', 'clock': 'int', 'random': 'int', 'actor': 'seq', 'raw': 'seq'}
 FAULTS = {1: 'not found', 2: 'already there', 3: 'not allowed', 4: 'timed out', 5: 'no room', 6: 'cut off'}
-RUN = {}                                     # the test being run: fallible actions so far, the one that must fail, its place
+RUN = {}                                     # the test being run: fallible actions so far, the one that must fail, its place, its world
 CTX = {}                                     # where the checker is and what it knows, see start
 USED = [0]                                   # elements stored by this run
 LATE = []                                    # when the running round must have ended, if it must (time.monotonic)
@@ -313,7 +313,7 @@ def used(n, kind='var'):
 
 class Stop(Exception):
     def __init__(self, what, n, env, why, want, fix):
-        self.own = len(STACK) == 1 or STACK[1][2].startswith('requires')   # in a test: the test's own mistake
+        self.own = len(STACK) == 1 or STACK[1][0] in CTX['cases']   # in a test: the test's own mistake, or a requires of data it makes
         shown = {k: env[k] for k in used(n) & set(env) if not isinstance(env[k], Cap)} | dict(used(n, 'const'))
         vals = ', '.join(f'{k} = {fmt(shown[k])}' for k in sorted(shown))
         self.lines = spelled(['stop', 'what: ' + what, f'where: {running(n)}',
@@ -801,7 +801,7 @@ def ck(x, seen, fns, taken, tail=False):
         for p, t in zip(a[3], types):
             must_use(p[0], t, body, final)
         return node(x, 'loop', str(var), lo, hi, accs, body, final), gives
-    if h in ('do', 'narrow', 'fake', 'acted', 'stopped'):
+    if h in ('do', 'narrow', 'fake', 'acted', 'stopped', 'failed'):
         return ck_act(x, str(h), a, need, sub, seen)
     if h in RESERVED:
         raise Reject('bad-form', x, f'{h} cannot start an expression', 'an operator, if, let, loop, check, ' + ', '.join(FORMS) + ', do, a case, or a function call')
@@ -848,11 +848,13 @@ def ck_act(x, h, a, need, sub, seen):
     if h == 'stopped':
         need(1)
         return node(x, h, sub(a[0])[0]), 'bool'
-    if h == 'acted':
+    if h in ('acted', 'failed'):
         need(1)
         if not isinstance(a[0], str):
-            raise Reject('bad-form', a[0], show(a[0])[:40], '(acted NAME) with the name of a capability of this test')
-        return node(x, h, cap(a[0], seen)[0]), made_type('seq', 'seq')
+            raise Reject('bad-form', a[0], show(a[0])[:40], f'({h} NAME) with the name of a capability of this test')
+        if h == 'failed':
+            CTX['strict'] = True
+        return node(x, h, cap(a[0], seen)[0]), 'bool' if h == 'failed' else made_type('seq', 'seq')
     if len(a) != 2 or a[0] not in ('raw', 'actor'):
         raise Reject('bad-form', x, show(x)[:40], '(fake raw E) or (fake actor E) here; the capabilities of a test are made in its list: ' + TEST_FORM)
     return node(x, h, str(a[0]), sub(a[1], 'seq')[0]), str(a[0])
@@ -1067,7 +1069,7 @@ def start():
                raw={'raw', 'Entry', 'Event'},                    # raw and the declared types with raw inside
                data='',                        # the type being declared
                consts={}, later_consts=set(),  # constants declared so far: name -> (value, type); names of all in the file
-               tests={}, test=False,           # the tests: name -> what run_test needs; a test is being checked
+               tests={}, test=False, strict=False,   # the tests: name -> what run_test needs; a test is being checked; it uses failed
                entry=set(), acts=False,        # functions that only the system calls; this program needs capabilities
                types=dict(BUILT_IN_TYPES), cases={c.name: (c, t) for t, cs in BUILT_IN_TYPES.items() for c in cs})   # declared so far
     for w in ('raw', 'int', '(seq seq)', '(seq Entry)'):
@@ -1293,7 +1295,7 @@ def check_test(f, taken):
     if len(f) != 4 or not isinstance(f[2], list):
         raise Reject('bad-form', f, show(f)[:40], TEST_FORM)
     name = fresh(f[1], {}, taken)
-    CTX['fn'], CTX['part'], CTX['test'] = str(name), 'test', True
+    CTX['fn'], CTX['part'], CTX['test'], CTX['strict'] = str(name), 'test', True, False
     taken, seen, fakes = taken | {key(name)}, {}, []
     for p in f[2]:
         if not isinstance(p, list) or len(p) != 2 or not isinstance(p[1], list) or len(p[1]) < 2 or p[1][0] != 'fake' or not isinstance(p[1][1], str) or p[1][1] not in ACTIONS:
@@ -1314,7 +1316,7 @@ def check_test(f, taken):
     if t != 'bool':
         raise Reject('wrong-type', f[3], f'{show(f[3])[:40]} is {t}', 'bool for the last part of test')
     CTX['test'] = False
-    CTX['tests'][str(key(name))] = fakes, body, f.pos
+    CTX['tests'][str(key(name))] = fakes, body, f.pos, CTX['strict']
 
 
 def check_file(forms, last):
@@ -1529,6 +1531,8 @@ def ev_data(k, e, env, fns):
         return act(e, env, fns)
     if k == 'acted':
         return given('(seq seq)', ev(e[1], env, fns).world.log)
+    if k == 'failed':
+        return RUN['world'] is ev(e[1], env, fns).world
     if k == 'fake':
         data = to_bytes(ev(e[2], env, fns), e, env, 'fake ' + e[1], fix_at(e, fns))
         if e[1] == 'actor':
@@ -1820,11 +1824,11 @@ def fault(code):
     return Val(ERR, [Val(CTX['cases']['Fault'][0], [code, given('seq', FAULTS[code].encode())])])
 
 
-def fails_now(what):
-    """Count one thing that can fail. True when this run of the test must make it fail."""
+def fails_now(what, world):
+    """Count one thing that world can fail at. True when this run of the test must make it fail."""
     RUN['count'] += 1
     if RUN['count'] == RUN['fail']:
-        RUN['note'] = what
+        RUN.update(note=what, world=world)   # not kept in the world: a dropped round would undo it
     return RUN['count'] == RUN['fail']
 
 
@@ -1843,7 +1847,7 @@ def act(e, env, fns):
     can_fail, inside = parts(gives)[0] == 'res', gives
     if can_fail:
         inside = parts(gives)[1][0]
-        if fails_now(f'{verb} at {at(e.pos)}'):
+        if fails_now(f'{verb} at {at(e.pos)}', c.world):
             return fault(6)
     try:
         got = getattr(c.world, verb)(STACK[-1][0].replace(SEP, '.').encode(), c.root, *vals)
@@ -1869,7 +1873,7 @@ def one_round(fns, name, args, pos):
     try:
         out = call(fns, name, args, pos)
         if not (may_fail and out.case is ERR):
-            kept = not any(isinstance(w, FakeStore) and w.changed() and (fails_now(f'the write at the end of {bare(name)}, called at {at(pos)}') or not w.keep())
+            kept = not any(isinstance(w, FakeStore) and w.changed() and (fails_now(f'the write at the end of {bare(name)}, called at {at(pos)}', w) or not w.keep())
                            for w in held)   # there is at most one store
             if not kept:
                 if name == key('turn'):
@@ -1893,10 +1897,11 @@ def plain(v):
 
 def run_test(fns, name, fail):
     """Run a test once, with fallible thing number fail failing (0: none). Returns the lines that say what is wrong, or None."""
-    fakes, body, pos = CTX['tests'][name]
+    fakes, body, pos, strict = CTX['tests'][name]
+    lax = fail and not strict
     del STACK[:]
     USED[0] = 0
-    RUN.update(count=0, fail=fail, note='')
+    RUN.update(count=0, fail=fail, note='', world=None)
     STACK.append([name, pos, 'test'])
     try:
         env = {}
@@ -1910,14 +1915,14 @@ def run_test(fns, name, fail):
                         raise Stop('requires-false', nodes[0], {}, f"the path {fmt(given('seq', k))} of fake files breaks the path rules",
                                    'paths of parts joined by /, no part empty, . or .., and no control byte, \\ or :', fix_at(nodes[0], fns))
             env[n] = Cap(FAKES[word](*vals))
-        if ev(body, env, fns) or fail:
+        if ev(body, env, fns) or lax:
             return None
         raise Stop('test-false', body, env, '', 'true', 'the test, or what it calls')
     except Stop as e:
-        return None if fail and e.own else e.lines[1:]
+        return None if lax and e.own else e.lines[1:]
     except Refuse:
         del STACK[1:]
-        return None if fail else ['what: test-false', f'where: {running(body)}', 'why: main ended with refuse', 'want: true', 'fix: the test, or what it calls']
+        return None if lax else ['what: test-false', f'where: {running(body)}', 'why: main ended with refuse', 'want: true', 'fix: the test, or what it calls']
     except NotOpened:
         return None
 

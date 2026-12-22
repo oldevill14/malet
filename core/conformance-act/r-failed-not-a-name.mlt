@@ -1,0 +1,2 @@
+(fn main () int (ensures true) 0)
+(test t ((d (fake files (empty (map seq seq))))) (failed (narrow d "in/")))

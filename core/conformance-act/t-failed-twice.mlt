@@ -1,0 +1,11 @@
+(fn main () int (ensures true) 0)
+(fn both ((db store) (who actor)) int
+  (ensures true)
+  (let a (match (do db append who "t" "a") ((Ok n) n) ((Err _) 0))
+    (let b (match (do db append who "t" "b") ((Ok n) n) ((Err _) 0))
+      (+ (* a 10) b))))
+(test before_and_after ((db (fake store)))
+  (let early (failed db)
+    (let got (both db (fake actor "m"))
+      (and (not early)
+        (if (failed db) (or (= got 1) (= got 10)) (= got 12))))))

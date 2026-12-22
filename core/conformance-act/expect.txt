@@ -53,6 +53,11 @@ r-escape-return-type.mlt reject
 r-escape-some.mlt reject
 r-escape-to-int-param.mlt reject
 r-export-test.mlt reject
+r-failed-as-name.mlt reject
+r-failed-in-helper.mlt reject
+r-failed-not-a-name.mlt reject
+r-failed-of-value.mlt reject
+r-failed-outside-test.mlt reject
 r-fake-capability-in-body.mlt reject
 r-fake-capability-in-let.mlt reject
 r-fake-count.mlt reject
@@ -149,6 +154,9 @@ t-example-orders.mlt pass 2 tests, 11 faults
 t-fail-actor-shown.mlt fail 1 of 1 tests, 0 faults
 t-fail-empty-actor.mlt fail 1 of 1 tests, 0 faults
 t-fail-empty-fake-actor.mlt fail 1 of 1 tests, 0 faults
+t-fail-failed-forgives-nothing.mlt fail 1 of 1 tests, 1 faults
+t-fail-failed-kept-after-failure.mlt fail 1 of 1 tests, 1 faults
+t-fail-failed-value-false-in-rerun.mlt fail 1 of 1 tests, 1 faults
 t-fail-fake-files-path.mlt fail 1 of 1 tests, 0 faults
 t-fail-false.mlt fail 1 of 2 tests, 0 faults
 t-fail-main-not-a-byte.mlt fail 1 of 1 tests, 0 faults
@@ -156,11 +164,18 @@ t-fail-not-a-byte.mlt fail 1 of 1 tests, 0 faults
 t-fail-only-when-action-fails.mlt fail 1 of 1 tests, 1 faults
 t-fail-refuse.mlt fail 1 of 1 tests, 0 faults
 t-fail-reply-form.mlt fail 1 of 1 tests, 0 faults
+t-fail-requires-after-failure.mlt fail 1 of 1 tests, 1 faults
 t-fail-round-write.mlt fail 1 of 1 tests, 2 faults
 t-fail-second-action.mlt fail 1 of 1 tests, 2 faults
 t-fail-stop.mlt fail 1 of 1 tests, 0 faults
 t-fail-stop-in-test-itself.mlt fail 1 of 1 tests, 0 faults
 t-fail-two.mlt fail 2 of 3 tests, 0 faults
+t-failed-narrowed.mlt pass 2 tests, 2 faults
+t-failed-other-fake.mlt pass 1 tests, 1 faults
+t-failed-round-write.mlt pass 1 tests, 2 faults
+t-failed-says-what-stays.mlt pass 1 tests, 1 faults
+t-failed-start-does-not-open.mlt pass 1 tests, 2 faults
+t-failed-twice.mlt pass 1 tests, 2 faults
 t-files-bad-paths.mlt pass 1 tests, 16 faults
 t-files-codes.mlt pass 1 tests, 11 faults
 t-files-create-replace.mlt pass 1 tests, 5 faults
@@ -176,7 +191,7 @@ t-narrow-is-handed-on.mlt pass 1 tests, 2 faults
 t-net-narrowed.mlt pass 1 tests, 14 faults
 t-net.mlt pass 1 tests, 13 faults
 t-no-tests.mlt pass 0 tests, 0 faults
-t-own-mistake-in-fault-run-is-fine.mlt pass 1 tests, 1 faults
+t-own-mistake-in-fault-run-is-fine.mlt pass 2 tests, 2 faults
 t-post.mlt pass 1 tests, 0 faults
 t-pure.mlt pass 2 tests, 0 faults
 t-random.mlt pass 1 tests, 0 faults

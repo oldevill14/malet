@@ -1,0 +1,1 @@
+(fn main ((db store)) (res int) (ensures true) (if (failed db) (Ok 1) (Ok 0)))

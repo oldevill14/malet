@@ -1,0 +1,1080 @@
+# Malet manual for AI writers
+
+Malet is a small statically checked language. Source files end in `.mlt`. Everything is one parenthesised prefix expression; there is one way to write each thing. The rules are in `03-core-spec.md`; this file is enough to write programs.
+
+Commands, from the repository root (`core/ref.py` is the reference runner):
+```sh
+python3 core/ref.py app.mlt                        # run one file that has no use or export line
+python3 core/ref.py --in data.bin app.mlt          # raw main: input from a file (else stdin)
+python3 core/ref.py --test app.mlt                 # run tests, then again with each action failing
+python3 core/ref.py --root . app > joined.mlt      # join app.mlt with the files it uses, then run joined.mlt
+python3 core/ref.py --grant g=gate app.mlt         # run with outside actions (section 13)
+```
+Every `mlt` block below is run by `tests/manual.py`. An `in` block is its stdin. The `out` block is what comes out (stdout and stderr together, trailing newlines dropped); an `exit N` line there is the exit code, not output.
+
+## 1. Shape of a program
+
+A file is a sequence of top-level forms: `fn`, `data`, `const`, `test`, `note` (and `use`, `export` for several files). Start each at column 1.
+```shape
+(fn NAME ((PARAM TYPE) ...) RESULT-TYPE
+  (requires BOOL) ...        ; zero or more, see only the parameters
+  (ensures BOOL) ...         ; ONE or more, see parameters and `result`
+  BODY)                      ; exactly one expression
+```
+(The `;` remarks in shape blocks are not Malet. Malet has no comments.)
+
+- A function may call only functions written above it. So no recursion, and `main` goes last.
+- There is no statement and no sequence: a body is one expression. Name steps with `let`.
+```mlt
+(const LIMIT 100)
+(fn clamp ((x int)) int
+  (requires (>= x 0))
+  (ensures (<= result LIMIT))
+  (if (< x LIMIT) x LIMIT))
+(fn main () int
+  (ensures true)
+  (let a (clamp 250)
+    (let b (clamp 7)
+      (+ a b))))
+```
+```out
+value 107
+```
+`main` takes one of three forms. A service has `start` and `turn` instead (section 12). Every program needs one or the other: a file with only tests still needs a `main`, such as `(fn main () int (ensures true) 0)`.
+
+| `main` | Meaning |
+|---|---|
+| `(fn main () int ...)` or `bool` | prints `value N`; reads no input |
+| `(fn main ((in raw)) seq ...)` | all input bytes in, the result bytes out, nothing added; also the way to print text without needing input (give it empty input) |
+| `(fn main ((disk files) (by actor)) (res int) ...)` | touches the outside; every parameter is a capability or `actor` |
+
+Input is `raw`: unreadable until `check` turns it into `seq`. `(refuse msg)` rejects the input (the message goes to stderr exactly as given, no newline added; always exit 2); it may stand only in tail position of `main`.
+```mlt
+(fn main ((in raw)) seq
+  (ensures true)
+  (check s in (> (len s) 0)
+    (push s 10)
+    (refuse "empty input")))
+```
+```in
+hello
+```
+```out
+hello
+```
+```mlt
+(fn main ((in raw)) seq
+  (ensures true)
+  (check s in (> (len s) 0) s (refuse "empty input")))
+```
+```out
+empty input
+exit 2
+```
+A run ends one of five ways: `value`/output (exit 0), `stop` (run-time failure; exit 1 with a `raw` main or capabilities, but the reference runner exits 0 for an `int`/`bool` main, so read the first line), refuse (exit 2), `reject` (bad program, nothing runs, exit 2), `limit` (machine too small, exit 3). A `raw` main writes `stop` to stderr and no output.
+
+## 2. Types and values
+
+| Type | Values | Written |
+|---|---|---|
+| `int` | 64-bit signed | `0` `42` `-7` `0xff` (no `007`, `+5`, `-0`, no capitals in hex) |
+| `bool` | | `true` `false` |
+| `seq` | row of int; also all text, as UTF-8 bytes | `"abc"`, empty is `""` |
+| `raw` | unchecked bytes from outside | only received |
+| `(seq T)` | row of T; `(seq int)` is rejected, write `seq` | `(empty (seq T))` |
+| `(map K V)` | sorted table, unique keys, no `raw` in K | `(empty (map K V))` |
+| `(opt T)` | `(Some T)` or `(None)` | `(Some x)`, `(None T)` |
+| `(res T)` | `(Ok T)` or `(Err Fault)` | `(Ok x)`, `(Err T f)` |
+| NAME | declared with `data` | `(CASE (FIELD v) ...)` |
+
+`Fault` exists already: `(data Fault (Fault (code int) (what seq)))`. All values are immutable. Names are letters, digits, `_`, not starting with a digit.
+
+Reserved, never usable as a name: `fn requires ensures let loop next if and or not true false result int bool seq raw len at push done check refuse band bor bxor shl shr data get with match empty Some None Ok Err map opt res set mget mput mdel mkey compare muldiv const try use export file actor files clock random net post store gate do narrow test fake acted stopped failed`.
+
+Strings: printable ASCII and any non-ASCII such as Thai, directly. Escapes are only `\hh` (two lowercase hex digits): newline `\0a`, tab `\09`, quote `\22`, backslash `\5c`. There is no `\n`. A byte that can be written directly must be. Length counts bytes: one Thai character is 3.
+
+## 3. Every form
+
+| Form | Types | Gives |
+|---|---|---|
+| `(+ a b)` `-` `*` `/` `%` | two int (exactly two) | int; overflow and divide by 0 stop; `/` truncates toward 0; `%` takes the sign of `a` |
+| `(< a b)` `<=` `>` `>=` | two int | bool |
+| `(= a b)` `(!= a b)` | two int or two bool ONLY | bool; other types: `(= (compare a b) 0)` |
+| `(and a b)` `(or a b)` `(not a)` | bool | bool; `b` is skipped when `a` decides |
+| `(band a b)` `bor` `bxor` `(shl a n)` `(shr a n)` | int; n in 0..63 | int; `shr` fills with zeros |
+| `(muldiv a b c ROUND)` | int; ROUND is `down` `up` `half_up` `half_even` | a*b/c, rounded once |
+| `(if c a b)` | c bool; a, b same type | else branch is required |
+| `(let NAME e body)` | one name | body |
+| `(len s)` | row or map | int |
+| `(at s i)` | row, or map (value of i-th key) | element; bad i stops |
+| `(push s v)` | row of T, T | new row, v appended |
+| `(set s i v)` | row, int in range, T | new row |
+| `(empty TYPE)` | `(seq T)` or `(map K V)` | empty one (`""` for plain seq) |
+| `(mget m k)` | map, K | `(opt V)` |
+| `(mput m k v)` | map, K, V | new map (add or replace) |
+| `(mdel m k)` | map, K | new map; missing key is fine |
+| `(mkey m i)` | map, int | i-th smallest key |
+| `(compare a b)` | same type, no raw inside | -1, 0, 1; works on text (byte order, not alphabet order), rows, data |
+| `(CASE (FIELD e) ...)` | every field, declared order | data value; no fields: `(CASE)` |
+| `(get e FIELD)` | data with exactly one case | field |
+| `(with e (FIELD v) ...)` | same; some fields, declared order | changed copy |
+| `(match e ((CASE b ...) a) ...)` | every case, declared order; `_` skips a field | same type from every arm |
+| `(Some e)` `(None T)` | | `(opt T)` |
+| `(Ok e)` `(Err T f)` | f is a Fault | `(res T)`; T is the Ok type |
+| `(try NAME e body)` | e `(res A)`, body `(res B)` | body with NAME = the Ok value, or e's Err |
+| `(check NAME e c a b)` | e raw; c bool | NAME is the bytes as `seq`, visible in c and a, NOT in b |
+| `(refuse e)` | seq; tail of `main` | ends the program |
+| `(FN arg ...)` `(file.FN arg ...)` | declared types | result |
+| `(loop VAR lo hi ((ACC init) ...) step [FINAL])` | section 5 | first ACC, or FINAL |
+| `(next e ...)` / `(done c e step)` | only as a loop step | section 5 |
+| `(do CAP VERB arg ...)` | a capability parameter | section 11 |
+| `(narrow CAP "dir/")` | files or net | smaller capability, section 11 |
+| `(fake KIND arg ...)` `(acted x)` `(stopped e)` `(failed x)` | tests only | section 12 |
+
+Scope: `let` `try` `check` `match` and `loop` names may not repeat a visible name, nor the name of a function, type, case or constant above (including the function you are writing). Separate branches may reuse a name.
+
+`data` and `const`:
+```shape
+(data NAME CASE ...)         ; CASE = (CNAME (FIELD TYPE) ... (requires BOOL) ...)
+(const NAME LITERAL)         ; a number, true, false or one string; no expressions
+```
+A type with one case usually shares its name: `(data Point (Point (x int) (y int)))`. Types, cases, functions, constants and tests share one namespace; declare before use; no type can contain itself.
+
+## 4. Contracts
+
+Every function needs at least one `ensures`; `(ensures true)` is legal when there is nothing to say. All `requires` come before all `ensures`. A false one stops the program and the report prints the condition and the values. A `data` case can have `requires` too: checked at every construction and at every `with` that touches a field it names. Put rules about data there once.
+```mlt
+(data Line (Line (qty int) (price int)
+  (requires (> qty 0))))
+(fn cost ((l Line)) int
+  (requires (>= (get l price) 0))
+  (ensures (>= result 0))
+  (* (get l qty) (get l price)))
+(fn main () int (ensures true)
+  (cost (with (Line (qty 2) (price 50)) (qty 0))))
+```
+```out
+stop
+what: data-invalid
+where: 2:13 Line requires 1, called from 8:9 main
+why: qty = 0
+want: (> qty 0)
+fix: the value made at 8:9, or requires 1 of Line
+exit 0
+```
+`(note "text")` is the only remark. It goes directly before a `data`, `fn`, `const` or `test`; nowhere else (not inside bodies, not at end of file, not before `use`/`export`).
+
+## 5. Loops
+
+`(loop VAR lo hi ((ACC init) ...) step)`
+
+- VAR runs lo, lo+1, ... hi. **hi is included.** For a row: `0 (- (len s) 1)`. `hi < lo` means no rounds.
+- At least one accumulator. `step` ends in `(next e1 e2 ...)`, one per accumulator; all are computed from the old values, then replaced together.
+- `step` may be `(next ...)`, `(let NAME e step)` or `(done c e step)`. `next`/`done` cannot be inside `if` or `match`: put the `if` inside `next`.
+- Value of the loop: the first accumulator, or `FINAL` if given (one expression after `step`, sees all accumulators, not VAR). FINAL may not be just the first accumulator.
+- `(done c e rest)`: if c, the loop ends now with e (FINAL is skipped). e has the type of the loop's value.
+- Running out of rounds is silent: make the value say "not found / not finished".
+
+Search with `done` (index of the first x, or None):
+```mlt
+(fn index_of ((s seq) (x int)) (opt int)
+  (ensures true)
+  (loop i 0 (- (len s) 1) ((none (None int)))
+    (done (= (at s i) x) (Some i)
+      (next none))))
+(fn main () int (ensures true)
+  (match (index_of "abc" 98)
+    ((Some i) i)
+    ((None) -1)))
+```
+```out
+value 1
+```
+Building a row:
+```mlt
+(fn squares ((n int)) seq
+  (requires (>= n 0))
+  (ensures (= (len result) n))
+  (loop i 1 n ((out ""))
+    (next (push out (* i i)))))
+(fn main () int (ensures true) (at (squares 4) 3))
+```
+```out
+value 16
+```
+Two accumulators and FINAL (mean):
+```mlt
+(fn mean ((s seq)) int
+  (requires (> (len s) 0))
+  (ensures true)
+  (loop i 0 (- (len s) 1) ((sum 0) (n 0))
+    (next (+ sum (at s i)) (+ n 1))
+    (/ sum n)))
+(fn main () int (ensures true)
+  (mean (push (push (push "" 10) 20) 60)))
+```
+```out
+value 30
+```
+"While" (unknown number of steps): give a safe upper bound, keep the position in an accumulator, leave with `done`, and let FINAL report failure.
+```mlt
+(fn halvings ((n int)) int
+  (requires (> n 0))
+  (ensures (>= result 0))
+  (loop step 0 63 ((x n))
+    (done (= x 1) step
+      (next (/ x 2)))
+    -1))
+(fn main () int (ensures true) (halvings 40))
+```
+```out
+value 5
+```
+Instead of recursion keep your own stack: a row plus a depth. There is no pop; lower the depth, and overwrite with `set` when `depth < (len stack)`, else `push`.
+```mlt
+(fn put ((stack seq) (depth int) (x int)) seq
+  (requires (and (>= depth 0) (<= depth (len stack))))
+  (ensures true)
+  (if (< depth (len stack)) (set stack depth x) (push stack x)))
+(note "Deepest nesting of brackets, -1 when they do not pair up.")
+(fn deepest ((s seq)) int
+  (ensures (>= result -1))
+  (loop i 0 (- (len s) 1) ((open "") (depth 0) (best 0))
+    (let c (at s i)
+      (let opens (or (= c 40) (= c 91))
+        (let closes (or (= c 41) (= c 93))
+          (done (and closes (= depth 0)) -1
+            (done (and closes (!= (at open (- depth 1)) (if (= c 41) 40 91))) -1
+              (next
+                (if opens (put open depth c) open)
+                (if opens (+ depth 1) (if closes (- depth 1) depth))
+                (if (and opens (> (+ depth 1) best)) (+ depth 1) best)))))))
+    (if (= depth 0) best -1)))
+(fn main () int (ensures true) (deepest "([()]())"))
+```
+```out
+value 3
+```
+`and`/`or` skip the right side, so guard indexes with them: `(and (< i (len s)) (= (at s i) 32))`.
+
+## 6. data, match, opt, res, try
+
+`match` must list every case, in declared order (`Some` then `None`, `Ok` then `Err`), with one binder or `_` per field. There is no "otherwise" arm. `get`/`with` work only on one-case types.
+```mlt
+(data Pay
+  (Cash)
+  (Card (fee int))
+  (Credit (days int) (fee int)))
+(fn fee_of ((p Pay)) int
+  (ensures true)
+  (match p
+    ((Cash) 0)
+    ((Card f) f)
+    ((Credit _ f) f)))
+(fn main () int (ensures true)
+  (+ (fee_of (Cash)) (+ (fee_of (Card (fee 3))) (fee_of (Credit (days 30) (fee 10))))))
+```
+```out
+value 13
+```
+`(res T)` is the only error mechanism. Make an error with `(Err T (Fault (code 100) (what "...")))`; program codes start at 100. `try` passes an Err on; `match` handles it. A **name** of a `res` type that is never used is rejected, so a failure is not dropped by accident (a `res` stored inside other `data` is not checked). `try` does not leave the function: it only skips its body.
+```mlt
+(fn digit ((c int)) (res int)
+  (ensures true)
+  (if (and (>= c 48) (<= c 57)) (Ok (- c 48))
+    (Err int (Fault (code 100) (what "not a digit")))))
+(fn number ((s seq)) (res int)
+  (ensures true)
+  (loop i 0 (- (len s) 1) ((acc (Ok 0)))
+    (next (try n acc
+            (try d (digit (at s i))
+              (Ok (+ (* n 10) d)))))))
+(fn main () int (ensures true)
+  (match (number "407")
+    ((Ok n) n)
+    ((Err f) (- 0 (get f code)))))
+```
+```out
+value 407
+```
+That `(res S)` accumulator with `(next (try st acc ...))` is the way to write any loop that can fail.
+
+## 7. Rows, maps, text, bytes
+
+Text is a `seq` of bytes. `(at "A" 0)` is 65; space 32, newline 10, `0` 48, comma 44. No character type and no `+` on text: append with a loop or `std/text`.
+```mlt
+(fn append ((a seq) (b seq)) seq
+  (ensures (= (len result) (+ (len a) (len b))))
+  (loop i 0 (- (len b) 1) ((out a))
+    (next (push out (at b i)))))
+(fn main ((in raw)) seq
+  (ensures true)
+  (check name in (< (len name) 100)
+    (append (append "hi " name) "\0a")
+    (refuse "name too long")))
+```
+```in
+mali
+```
+```out
+hi mali
+
+```
+A map keeps its keys sorted by `compare`. Walk it with `(mkey m i)` and `(at m i)`.
+```mlt
+(fn main () int
+  (ensures true)
+  (let words (push (push (push (empty (seq seq)) "b") "a") "b")
+    (let counts
+      (loop i 0 (- (len words) 1) ((m (empty (map seq int))))
+        (let w (at words i)
+          (let old (match (mget m w) ((Some n) n) ((None) 0))
+            (next (mput m w (+ old 1))))))
+      (+ (* 100 (len counts))
+         (+ (* 10 (at counts 1)) (at (mkey counts 0) 0))))))
+```
+```out
+value 317
+```
+Rows of data: `(empty (seq Line))`, `push`, `at`, `set`. To change one field of one element: `(set rows i (with (at rows i) (qty 2)))`. There is no sort or slice for rows: use a map for ordering, `std/text.slice` for bytes.
+
+## 8. Money
+
+Keep money as int in the smallest unit (satang, cents). No floats. Rates are integers with a scale. Always multiply before dividing with `muldiv`, which cannot overflow in the middle, and name the rounding.
+
+| ROUND | 5/2 | -5/2 | 7/2 |
+|---|---|---|---|
+| `down` (toward zero) | 2 | -2 | 3 |
+| `up` (away from zero) | 3 | -3 | 4 |
+| `half_up` (half goes away from zero) | 3 | -3 | 4 |
+| `half_even` (half goes to even) | 2 | -2 | 4 |
+
+To split a total so that the parts add up exactly, round the running total, not each part:
+```mlt
+(fn share ((total int) (weights seq) (i int)) int
+  (requires (and (>= total 0) (and (>= i 0) (< i (len weights)))))
+  (ensures (>= result 0))
+  (loop k 0 (- (len weights) 1) ((upto 0) (all 0))
+    (next (if (<= k i) (+ upto (at weights k)) upto) (+ all (at weights k)))
+    (- (muldiv total upto all down)
+       (muldiv total (- upto (at weights i)) all down))))
+(fn main () int (ensures true)
+  (let w (push (push (push "" 1) 1) 1)
+    (+ (* 10000 (share 100 w 0)) (+ (* 100 (share 100 w 1)) (share 100 w 2)))))
+```
+```out
+value 333334
+```
+`std/money.split` does this.
+
+## 9. Several files
+
+Each file is a module. Lines in order: `(use PATH)` ..., then at most one `(export NAME ...)`, then declarations. `PATH` is from the project root without `.mlt`; every part is a name (letters, digits, `_`; no `-`). A file with `use` or `export` never runs directly: join it first (`--root`), then run the joined file. The joined file holds the whole source of every used file, `std` included, so it is long and needs nothing beside it. Other files are reached by the last path part: `(use shop/price)` gives `price.`. Write the prefix on types, cases, functions and constants, never on field names or `Fault`; write your own file's names without prefix.
+
+- `export` lists types, functions, constants (a type brings its cases and fields; do not list case names). Export every own type that appears in an exported signature or field. No `export`, nothing visible.
+- A file cannot start with a `note` when it has `use` or `export`: put the note on the first declaration.
+- An unused `use` is rejected. `get`/`with`/`match` on another file's type need `use` of that file.
+- Only the start file (the one you name to `--root`) has `main`.
+- `(use a/order as a_order)`: `as` only when two uses end in the same part, and then the name is the path with `_`.
+```mlt file=shop/price
+(export Money RATE add_vat)
+(const RATE 7)
+(data Money (Money (satang int) (requires (>= satang 0))))
+(fn add_vat ((m Money)) Money
+  (ensures (>= (get result satang) (get m satang)))
+  (Money (satang (+ (get m satang) (muldiv (get m satang) RATE 100 half_up)))))
+```
+```mlt file=app
+(use shop/price)
+(fn main () int (ensures true)
+  (get (price.add_vat (price.Money (satang 1000))) satang))
+```
+```out
+value 1070
+```
+`std/` is used the same way: put your file next to the `std` folder, `(use std/text)`, run through `--root`.
+```mlt
+(use std/text)
+(fn main ((in raw)) seq
+  (ensures true)
+  (check s in true
+    (let parts (text.split (text.trim s) ",")
+      (loop i 0 (- (len parts) 1) ((sum 0))
+        (next (+ sum (match (text.to_int (text.trim (at parts i)))
+                       ((Some n) n)
+                       ((None) 0))))
+        (push (text.from_int sum) 10)))
+    ""))
+```
+```in
+4, 5, x, 33
+```
+```out
+42
+```
+## 10. The std library
+
+Each line is `name parameters` -> result; call it as `(text.append a b)`. Every `requires` is stated after the dash; breaking one stops the program. The data types have rules too: `Date` must be a real date, `Moment` needs second 0..86399 and offset -1439..1439, `Rand` state is not 0, `json.Number` must hold a fraction or exponent number, `json.Doc` needs nodes whose children come before their parent. Positions are byte offsets. Data types are built and matched like your own: cases take the file prefix too, `((json.Int n) ...)`, `(money.Money (units 5))`.
+
+`(use std/text)`
+
+- `text.append ((a seq) (b seq))` -> `seq`
+- `text.join ((parts (seq seq)) (between seq))` -> `seq`
+- `text.slice ((s seq) (from int) (to int))` -> `seq` - half open `from..to`; needs 0<=from<=to<=len, neither inside a UTF-8 character
+- `text.find ((s seq) (wanted seq) (from int))` -> `(opt int)` - needs 0<=from<=len
+- `text.split ((s seq) (between seq))` -> `(seq seq)` - needs `between` not empty
+- `text.trim ((s seq))` -> `seq` - space, tab, CR, LF
+- `text.from_int ((n int))` -> `seq`
+- `text.to_int ((s seq))` -> `(opt int)` - allows `-`; no `+` or spaces
+- `text.starts_with ((s seq) (start seq) (from int))` -> `bool` - does `start` occur at `from`; needs 0<=from<=len
+- `text.equal_ignoring_case ((a seq) (b seq))` -> `bool` - ASCII only
+
+`(use std/utf8)` - by Unicode code point (a Thai vowel or tone mark counts as one)
+
+- `utf8.valid ((s seq))` -> `bool`
+- `utf8.size_at ((s seq) (i int))` -> `int` - bytes of the character at i, 0 if none starts there; needs 0<=i<len
+- `utf8.count ((s seq))` -> `int` - needs valid s
+- `utf8.code_at ((s seq) (i int))` -> `int` - needs 0<=i<len and a character starting at i
+- `utf8.encode ((code int))` -> `seq` - needs code 0..0x10ffff, not 0xd800..0xdfff
+- `utf8.cut ((s seq) (room int))` -> `seq` - at most `room` bytes, no split character; needs room>=0 and valid s
+
+`(use std/money)` - `(data Money (Money (units int)))`, smallest unit
+
+- `money.add ((a money.Money) (b money.Money))` -> `money.Money`
+- `money.subtract ((a money.Money) (b money.Money))` -> `money.Money`
+- `money.times ((a money.Money) (quantity int))` -> `money.Money`
+- `money.tax ((a money.Money) (basis_points int))` -> `money.Money` - 700 is 7%; needs rate>=0; half away from zero
+- `money.split ((a money.Money) (weights seq))` -> `(seq money.Money)` - by weights; needs none below 0 and sum above 0; parts add up to `a`
+
+`(use std/rand)` - `(data Rand (Rand (state int)))`, `(data Drawn (Drawn (value int) (rand rand.Rand)))`; not for secrets
+
+- `rand.start ((seed int))` -> `rand.Rand`
+- `rand.between ((rand rand.Rand) (low int) (high int))` -> `rand.Drawn` - both ends included; needs low<=high and high-low < 0x7fffffffffffffff; pass the returned `rand` on
+- `rand.pick ((rand rand.Rand) (length int))` -> `rand.Drawn` - an index 0..length-1; needs length>0
+
+`(use std/date)` - `(data Date (Date (year int) (month int) (day int)))`, `(data Moment (Moment (date date.Date) (second int) (offset int)))`, offset in minutes from UTC
+
+- `date.make ((year int) (month int) (day int))` -> `(opt date.Date)`
+- `date.make_buddhist ((year int) (month int) (day int))` -> `(opt date.Date)` - year BE = CE + 543
+- `date.buddhist_year ((date date.Date))` -> `int`
+- `date.to_days ((date date.Date))` -> `int` - 0 is 1970-01-01
+- `date.from_days ((days int))` -> `date.Date` - needs -719162..2932896 (years 1..9999)
+- `date.weekday ((date date.Date))` -> `int` - 1 Monday .. 7 Sunday
+- `date.at_offset ((seconds int) (offset int))` -> `date.Moment` - needs -1440<offset<1440 and a local time within years 1..9999
+- `date.to_seconds ((moment date.Moment))` -> `int`
+
+`(use std/hash)`
+
+- `hash.sha256 ((s seq))` -> `seq` - 32 bytes; needs every element 0..255
+- `hash.hmac_sha256 ((key seq) (s seq))` -> `seq` - needs key and s to be bytes 0..255
+- `hash.equal_secret ((a seq) (b seq))` -> `bool`
+- `hash.to_hex ((s seq))` -> `seq` - needs bytes 0..255
+- `hash.from_hex ((s seq))` -> `(opt seq)`
+- `hash.to_base64 ((s seq))` -> `seq` - needs bytes 0..255
+- `hash.from_base64 ((s seq))` -> `(opt seq)`
+
+`(use std/json)`
+```shape
+(data Value (Null) (Bool (on bool)) (Int (value int)) (Number (source seq))
+            (Text (text seq)) (List (items seq)) (Object (members (map seq int))))
+(data Doc (Doc (nodes (seq Value))))   ; a flat tree: items and members hold node indexes; the root is the LAST node
+```
+- `json.read ((s seq))` -> `(res json.Doc)`
+- `json.write ((doc json.Doc))` -> `seq` - compact, names sorted
+- `json.member ((doc json.Doc) (index int) (key seq))` -> `(opt int)` - node index of a member of object node `index`; needs 0<=index<len nodes
+
+`(use std/web)` - `(data Call (Call (method seq) (path seq) (query seq) (body seq)))`
+
+- `web.read ((s seq))` -> `(opt web.Call)` - from a request's bytes; nothing is percent-decoded yet
+- `web.value ((pairs seq) (name seq))` -> `(opt seq)` - first value of `name` in a query or form body, decoded; needs name not empty
+- `web.decode ((s seq))` -> `(opt seq)`
+- `web.page ((html seq))` -> `seq` - 200 html
+- `web.plain ((s seq))` -> `seq` - 200 text
+- `web.json ((written seq))` -> `seq` - 200 json
+- `web.failure ((code int) (what seq))` -> `seq` - needs code 400..599
+- `web.escape ((s seq))` -> `seq` - for HTML text and quoted attributes
+```mlt
+(use std/json)
+(use std/money)
+(fn main () int
+  (ensures true)
+  (match (json.read "{\22total\22:1000}")
+    ((Ok doc)
+      (match (json.member doc (- (len (get doc nodes)) 1) "total")
+        ((Some i)
+          (match (at (get doc nodes) i)
+            ((json.Null) -1) ((json.Bool _) -1)
+            ((json.Int n) (get (money.tax (money.Money (units n)) 700) units))
+            ((json.Number _) -1)
+            ((json.Text _) -1) ((json.List _) -1) ((json.Object _) -1)))
+        ((None) -1)))
+    ((Err _) -2)))
+```
+```out
+value 70
+```
+## 11. Outside actions
+
+A function touches the outside only through a **capability** parameter, so its header says everything it can do. Capability types: `files` `clock` `random` `net` `post` `store` `gate`. A capability can only be: written after `do`, passed on to a parameter of the same type, narrowed, or given to `acted` or `failed` in a test. It cannot be stored, returned or bound with `let`. `actor` is who is responsible; get one from `(do gate actor NAME)` (NAME not empty) and read its name with `(get who name)`. No `do` in `requires`/`ensures`.
+
+`(do CAP VERB args...)`:
+
+| Capability | Verb and arguments | Result | Err codes |
+|---|---|---|---|
+| files | `read PATH` | `(res raw)` | 1 3 |
+| files | `list PATH` (`""` is the root; folders end in `/`) | `(res (seq seq))` | 1 3 |
+| files | `create ACTOR PATH BYTES` | `(res int)` | 2 3 |
+| files | `replace ACTOR PATH BYTES` | `(res int)` | 1 3 |
+| clock | `now` | int, ms since 1970 UTC | |
+| random | `bytes COUNT` | seq | |
+| net | `fetch ACTOR URL BYTES WAIT_MS` | `(res raw)` | 1 3 4 |
+| post | `reply ID BYTES` | bool (true if the request was still waiting) | |
+| post | `ask ACTOR TAG URL BYTES WAIT_MS` | TAG; the answer arrives later as `Answer` | |
+| store | `append ACTOR TOPIC BYTES` | `(res int)` entry number | |
+| store | `save ACTOR BYTES` (state snapshot) | `(res int)` | |
+| store | `erase ACTOR NO` | `(res int)` | 1 |
+| store | `read FROM COUNT` (entries are numbered from 1) | `(res (seq Entry))`; fewer or none when there are not COUNT, so `(do db read 1 0)` on an empty store is `Ok` of an empty row | |
+| store | `size` / `saved` | int | |
+| gate | `actor NAME` | actor | |
+
+Err codes: 1 not found, 2 already there, 3 not allowed, 4 timed out, 5 no room, 6 cut off. Every `res` verb can give 3, 5, 6.
+
+`(narrow CAP "dir/")` (files, net only) gives a smaller capability; the text is a literal or constant ending in `/`, for net a full `"https://host/"` prefix.
+
+Predeclared, no prefix:
+```shape
+(data Entry (Added (no int) (time int) (who seq) (from seq) (topic seq) (body raw))
+            (Saved (no int) (time int) (who seq) (body raw))
+            (Erased (no int) (time int) (who seq)))
+(data Event (Request (id int) (body raw))
+            (Answer (tag int) (body (res raw)))
+            (Tick (now int)))
+```
+Do actions in order with `let`. An action whose result you must inspect goes in `match` or `try`.
+
+A `main` with capabilities returns `(res int)`: `Ok` exits 0 and prints nothing; `Err` prints `what` and exits 2. Bytes read from outside are `raw`: `check` them.
+```mlt test
+(fn copy ((src files) (dst files) (by actor) (name seq)) (res int)
+  (ensures true)
+  (try got (do src read name)
+    (check s got (<= (len s) 1000000)
+      (do dst create by name s)
+      (Err int (Fault (code 100) (what "too large"))))))
+(fn main ((disk files) (by actor)) (res int) (ensures true)
+  (copy (narrow disk "in/") (narrow disk "out/") by "a.txt"))
+(test copies ((disk (fake files (mput (empty (map seq seq)) "in/a.txt" "hello"))))
+  (match (main disk (fake actor "mali"))
+    ((Ok n) (and (= n 5) (= (compare (at (acted disk) 0) "create mali out/a.txt hello") 0)))
+    ((Err _) false)))
+(test missing ((disk (fake files (empty (map seq seq)))))
+  (match (main disk (fake actor "mali"))
+    ((Ok _) false)
+    ((Err f) (and (= (get f code) 1) (= (len (acted disk)) 0)))))
+```
+```out
+pass 2 tests, 3 faults
+```
+## 12. Tests, services, web pages
+
+`(test NAME ((x (fake KIND E...)) ...) BOOL)`. The list may be empty: `(test t () BOOL)`. A test passes when it gives true. Tests are not run by a normal run. Fakes:
+
+| Fake | Behaviour |
+|---|---|
+| `(fake files M)` / `(fake net M)` | M is `(map seq seq)`: path or URL to bytes; missing is Err 1 |
+| `(fake clock T)` / `(fake random SEED)` | T, then T+1 ...; deterministic bytes |
+| `(fake store)` / `(fake post)` / `(fake gate)` | empty journal (time 0); every id waits; actors by name |
+| `(fake raw BYTES)` / `(fake actor NAME)` | build an input or an actor inside the test |
+
+`(acted x)` is `(seq seq)`: one line per successful acting verb and true `reply` done through that one fake (`(acted db)` has no replies; `(acted out)` has only post verbs), as `"reply 1 200 text\0asaved"` or `"append guest note milk"` (verb, then arguments, actor as name). `(stopped E)` is true when E stops.
+
+`--test` reruns each test making every `res` action (and every journal commit) fail once with code 6. **The program must not stop** in a rerun, so handle every Err, and never put `ensures` that assumes success.
+
+- A test without `failed`: its value is ignored in the reruns, and a stop in the test body itself, such as `(at (acted db) 0)`, is forgiven; a false `requires` of a function it calls is not. It cannot notice a wrong state after a failure.
+- `(failed x)` is true when an action through fake `x` was made to fail earlier in this run (a journal commit counts for the store). A test with `failed` in it must be true in **every** rerun, and nothing is forgiven; ask `failed` for each fake whose actions can fail. Only if `start` returns a plain STATE and its commit fails does the rerun end there without a fault.
+
+Use `failed` in every test of a program that changes state. Pattern: `(let before ... (let after ... (if (failed db) WHAT-MUST-HOLD-AFTER-A-FAILURE NORMAL-CHECK)))`. Write it after the action. In the failure branch check everything the program must **not** have done, not only the state:
+
+- the state is the old one; start from a state that is not empty, or a reset to zero looks right;
+- `(= (len (acted db)) 0)`: nothing else was written after the failure (count what earlier turns wrote);
+- `(not (do out reply 1 "500 text\0ax"))`: request 1 was answered (a second reply gives false);
+- the reply does not claim success. When the failure is the commit, the whole turn is dropped: old state, and no reply in `(acted out)`, because the system has answered; so check `(len (acted out))` before `at`.
+- When a call gives `res`, `((Err _) (failed db))` alone says only that an Err was expected; add what must not exist: `((Err _) (and (failed db) (= (len (acted db)) 0)))`.
+
+`failed` looks at the whole run so far. With two turns that write, a failure in the first one also takes the branch after the second. Ask between them: `(let early (failed db) ...)` after the first turn, then `(if early ONLY-THE-SECOND-COUNTED (if (failed db) ONLY-THE-FIRST-COUNTED BOTH-COUNTED))`. One writing turn per test is simpler.
+
+This program keeps a name although the append failed. The report names the action that was made to fail:
+```mlt test
+(fn keep ((names (seq seq)) (name seq) (db store) (who actor)) (seq seq)
+  (ensures true)
+  (match (do db append who "name" name)
+    ((Ok _) (push names name))
+    ((Err _) (push names name))))
+(test keeps ((db (fake store)))
+  (let after (keep (empty (seq seq)) "mali" db (fake actor "m"))
+    (if (failed db) (= (len after) 0) (= (len after) 1))))
+(fn main () int (ensures true) 0)
+```
+```out
+fail 1 of 1 tests, 1 faults
+test keeps when this fails: append at 3:10
+what: test-false
+where: 7:3 keeps test
+why: the condition is false; it uses no names
+want: true
+fix: the test, or what it calls
+```
+Both arms of the `match` push; `((Err _) names)` is right.
+
+A **service** has `start` and `turn` and no `main`:
+```shape
+(fn start ((db store)) STATE ...)                    ; or (res STATE); no post, no actor
+(fn turn ((st STATE) (ev Event) (db store) (g gate) (out post)) STATE ...)   ; no files, no net
+```
+Only a test may call `turn`, `start` of a service, or a `main` with capabilities. No other function, in any file, may be named `turn`; `start` is an ordinary name only in a program without `turn`.
+
+One `turn` handles one event and is all-or-nothing: `append`, `save`, `erase`, `reply`, `ask` take effect when the turn ends well. A turn that stops is discarded and the caller gets 500. A request body is `METHOD SP PATH LF content`. A reply must be `CODE SP TYPE LF content` with CODE 200..599 and TYPE `html text json css js svg png`; anything else stops the turn. Change nothing on `GET`.
+```mlt test
+(data State (State (count int)))
+(fn start ((db store)) State (ensures true)
+  (State (count (do db size))))
+(fn turn ((st State) (ev Event) (db store) (g gate) (out post)) State
+  (ensures (>= (get result count) (get st count)))
+  (match ev
+    ((Request id body)
+      (check s body (< (len s) 1000)
+        (match (do db append (do g actor "guest") "note" s)
+          ((Ok _) (let sent (do out reply id "200 text\0asaved")
+                    (with st (count (+ (get st count) 1)))))
+          ((Err _) (let sent (do out reply id "500 text\0anot saved") st)))
+        (let sent (do out reply id "400 text\0atoo long") st)))
+    ((Answer _ _) st)
+    ((Tick _) st)))
+(test one_note ((db (fake store)) (g (fake gate)) (out (fake post)))
+  (let before (start db)
+    (let a (turn before (Request (id 1) (body (fake raw "POST /\0amilk"))) db g out)
+      (if (failed db)
+        (and (= (get a count) (get before count))
+        (and (= (len (acted db)) 0)
+        (and (not (do out reply 1 "500 text\0ax"))
+          (or (= (len (acted out)) 0)
+              (= (compare (at (acted out) 0) "reply 1 500 text\0anot saved") 0)))))
+        (and (= (get a count) 1)
+             (= (compare (at (acted out) 0) "reply 1 200 text\0asaved") 0))))))
+```
+```out
+pass 1 tests, 2 faults
+```
+A service that rebuilds its state from the journal does it in `start` with `(do db read 1 (do db size))` and a loop that matches `Added`, `Saved`, `Erased`. For web pages use `std/web`: `read` the request, dispatch on `method` and `path`, answer with `page`/`plain`/`json`/`failure`, and pass every outside text through `web.escape`.
+```mlt test
+(use std/text)
+(use std/web)
+(data State (State (hits int)))
+(fn start ((db store)) State (ensures true) (State (hits 0)))
+(fn answer ((bytes seq)) seq
+  (ensures true)
+  (match (web.read bytes)
+    ((Some c)
+      (if (= (compare (get c path) "/hello") 0)
+        (match (web.value (get c query) "name")
+          ((Some n) (web.page (text.append "<p>hi " (web.escape n))))
+          ((None) (web.failure 400 "no name")))
+        (web.failure 404 "no such page")))
+    ((None) (web.failure 400 "bad request"))))
+(fn turn ((st State) (ev Event) (out post)) State
+  (ensures true)
+  (match ev
+    ((Request id body)
+      (check s body true
+        (let sent (do out reply id (answer s)) st)
+        st))
+    ((Answer _ _) st)
+    ((Tick _) st)))
+(test greets ((db (fake store)) (out (fake post)))
+  (let st (turn (start db) (Request (id 1) (body (fake raw "GET /hello?name=%3Cb\0a"))) out)
+    (= (compare (at (acted out) 0) "reply 1 200 html\0a<p>hi &lt;b") 0)))
+```
+```out
+pass 1 tests, 0 faults
+```
+## 13. Running with grants
+
+Nothing is given unless granted, one `--grant NAME=VALUE` per parameter name of `main`, or of `start` and `turn` together. A missing one means the program does not start (`limit`, exit 3).
+
+| Parameter type | VALUE |
+|---|---|
+| files | existing folder; also pass `--log FILE` outside it |
+| store | journal file (created, with a `.lock` file beside it that stays; one program at a time) |
+| clock, random, gate | the word itself: `t=clock` |
+| actor | a non-empty name |
+| net | `https://host/` or `http://host:port/` (repeatable) |
+| post | port on 127.0.0.1 (0 = any); extra URL grants allow `ask` |
+```sh
+python3 core/ref.py --grant db=/tmp/notes --grant g=gate --grant out=8080 app.mlt   # prints: ready 127.0.0.1:8080
+curl -d milk http://127.0.0.1:8080/
+```
+A POST or PUT without `Content-Length` (also a chunked one) gets 411 before the program sees it. `out=0` picks a free port; the `ready` line prints it. Options: `--tick MS` sends `Tick`, `--wait MS`, `--most BYTES`. Ctrl-C stops a service.
+```mlt grant=disk=@box,by=mali
+(fn main ((disk files) (by actor)) (res int) (ensures true)
+  (try n (do disk create by "note.txt" "hi")
+    (try got (do disk read "note.txt")
+      (check s got (= (len s) n)
+        (Ok n)
+        (Err int (Fault (code 100) (what "short file")))))))
+```
+```out
+```
+```mlt
+(fn main ((by actor)) (res int) (ensures true)
+  (Err int (Fault (code 100) (what (get by name)))))
+```
+```out
+limit
+what: direct-run-not-supported
+exit 3
+```
+## 14. Reading a report
+```shape
+reject | stop
+what:  a fixed word
+where: line:column function part[, called from line:column caller]   (PATH:line:column with several files)
+why:   what was found; for stop, the values of the names in the failing expression
+want:  what the rule needs
+fix:   where to edit, sometimes the exact shape: write (Line (qty E) (price E)) at 3:37
+```
+`reject` = fix the text; only the first fault is reported, so run again. `stop` = the text is legal but a value broke a rule: fix logic or guard it. `part` is `parameters`, `result type`, `requires N`, `ensures N` or `body`.
+
+## 15. The mistakes that happen most
+
+**1. No `ensures`**
+```mlt
+(fn main () int 1)
+```
+```out
+reject
+what: no-ensures
+where: 1:1 main
+why: main has no ensures
+want: at least one (ensures E) before the body
+fix: add (ensures E) before the body; (ensures true) if nothing can be promised
+```
+Right:
+```mlt
+(fn main () int (ensures true) 1)
+```
+```out
+value 1
+```
+**2. A comment**
+```mlt
+(fn main () int (ensures true) (+ 1 2) ; add)
+```
+```out
+reject
+what: bad-form
+where: 1:32 main conditions
+why: (+ 1 2)
+want: (requires E) or (ensures E) before the body; the body is one expression, the last part of fn
+fix: the text at 1:32
+```
+Right:
+```mlt
+(note "add")
+(fn main () int (ensures true) (+ 1 2))
+```
+```out
+value 3
+```
+**3. `if` without else**
+```mlt
+(fn main () int (ensures true) (if true 1))
+```
+```out
+reject
+what: wrong-count
+where: 1:32 main body
+why: if has 2 parts after it
+want: 3 parts after if
+fix: the text at 1:32
+```
+Right:
+```mlt
+(fn main () int (ensures true) (if true 1 0))
+```
+```out
+value 1
+```
+**4. Three operands**
+```mlt
+(fn main () int (ensures true) (+ 1 2 3))
+```
+```out
+reject
+what: wrong-count
+where: 1:32 main body
+why: + has 3 parts after it
+want: 2 parts after +
+fix: the text at 1:32
+```
+Right:
+```mlt
+(fn main () int (ensures true) (+ (+ 1 2) 3))
+```
+```out
+value 6
+```
+**5. `=` on text**
+```mlt
+(fn main () int (ensures true) (if (= "a" "a") 1 0))
+```
+```out
+reject
+what: wrong-type
+where: 1:39 main body
+why: "a" is seq
+want: int or bool for =; other types without raw are compared as (= (compare A B) 0)
+fix: the text at 1:39
+```
+Right:
+```mlt
+(fn main () int (ensures true) (if (= (compare "a" "a") 0) 1 0))
+```
+```out
+value 1
+```
+**6. `hi` is inclusive**
+```mlt
+(fn main () int (ensures true)
+  (loop i 0 (len "ab") ((sum 0))
+    (next (+ sum (at "ab" i)))))
+```
+```out
+stop
+what: index-outside
+where: 3:18 main body
+why: index 2, len 2; i = 2
+want: an index from 0 to len - 1
+fix: the expression at 3:18
+exit 0
+```
+Right:
+```mlt
+(fn main () int (ensures true)
+  (loop i 0 (- (len "ab") 1) ((sum 0))
+    (next (+ sum (at "ab" i)))))
+```
+```out
+value 195
+```
+**7. `next` inside `if`**
+```mlt
+(fn main () int (ensures true) (loop i 1 3 ((s 0)) (if (> i 1) (next (+ s i)) (next s))))
+```
+```out
+reject
+what: bad-form
+where: 1:52 main body
+why: (if (> i 1) (next (+ s i)) (next s))
+want: the loop step: (next E ...), possibly inside (let NAME E STEP) or (done C E STEP)
+fix: the text at 1:52
+```
+Right:
+```mlt
+(fn main () int (ensures true) (loop i 1 3 ((s 0)) (next (if (> i 1) (+ s i) s))))
+```
+```out
+value 5
+```
+**8. `(seq int)`**
+```mlt
+(fn main () int (ensures true) (len (empty (seq int))))
+```
+```out
+reject
+what: bad-form
+where: 1:37 main body
+why: (empty (seq int))
+want: a text of no characters, the one way to write the empty row of int
+fix: write "" at 1:37
+```
+Right:
+```mlt
+(fn main () int (ensures true) (len ""))
+```
+```out
+value 0
+```
+**9. A case without parentheses**
+```mlt
+(data P (Cash) (Card))
+(fn main () int (ensures true) (match Cash ((Cash) 1) ((Card) 2)))
+```
+```out
+reject
+what: unknown-name
+where: 2:39 main body
+why: Cash is a case, not a value by itself
+want: (Cash)
+fix: write (Cash) at 2:39
+```
+Right:
+```mlt
+(data P (Cash) (Card))
+(fn main () int (ensures true) (match (Cash) ((Cash) 1) ((Card) 2)))
+```
+```out
+value 1
+```
+**10. Not every case**
+```mlt
+(data P (Cash) (Card))
+(fn main () int (ensures true) (match (Cash) ((Cash) 1)))
+```
+```out
+reject
+what: missing-case
+where: 2:32 main body
+why: Card is missing
+want: every case of P once, in the declared order, and no other
+fix: write (match E ((Cash) E) ((Card) E)) at 2:32
+```
+Right:
+```mlt
+(data P (Cash) (Card))
+(fn main () int (ensures true) (match (Cash) ((Cash) 1) ((Card) 2)))
+```
+```out
+value 1
+```
+**11. Calling a function written below**
+```mlt
+(fn main () int (ensures true) (one))
+(fn one () int (ensures true) 1)
+```
+```out
+reject
+what: unknown-function
+where: 1:33 main body
+why: one is this function or is declared later; only earlier functions can be called
+want: a function or case declared earlier in the file
+fix: the text at 1:33
+```
+Right:
+```mlt
+(fn one () int (ensures true) 1)
+(fn main () int (ensures true) (one))
+```
+```out
+value 1
+```
+**12. A local named like a function**
+```mlt
+(fn total () int (ensures true) 5)
+(fn main () int (ensures true) (let total (total) total))
+```
+```out
+reject
+what: name-in-use
+where: 2:37 main body
+why: total is the name of this function or an earlier one
+want: a name that no visible value and no earlier function has
+fix: rename total at 2:37 and every use of it
+```
+Right:
+```mlt
+(fn total () int (ensures true) 5)
+(fn main () int (ensures true) (let sum (total) sum))
+```
+```out
+value 5
+```
+**13. `\n` in text**
+```mlt
+(fn main () int (ensures true) (len "a\n"))
+```
+```out
+reject
+what: bad-text
+where: 1:39
+why: the text opened at 1:37 contains \n"
+want: " then characters 32..126 except " and \, visible characters above 127, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+fix: the text at 1:39
+```
+Right:
+```mlt
+(fn main () int (ensures true) (len "a\0a"))
+```
+```out
+value 2
+```
+**14. Reading `raw` directly** (and `s` exists only in the `c` and `a` parts of `check`, so the else part is `""` or `refuse`)
+```mlt
+(fn main ((in raw)) seq (ensures true)
+  (push in 10))
+```
+```out
+reject
+what: wrong-type
+where: 2:9 main body
+why: in is raw
+want: seq or (seq T) for push
+fix: the text at 2:9
+```
+Right:
+```mlt
+(fn main ((in raw)) seq (ensures true)
+  (check s in true (push s 10) ""))
+```
+```out
+
+```
+**15. An ignored `res`**
+```mlt
+(fn one () (res int) (ensures true) (Ok 1))
+(fn main () int (ensures true) (let r (one) 0))
+```
+```out
+reject
+what: unused-result
+where: 2:37 main body
+why: r is (res int) and is never used
+want: match or try on it; to go on after a failure write the case ((Err _) E)
+fix: the text at 2:37
+```
+Right:
+```mlt
+(fn one () (res int) (ensures true) (Ok 1))
+(fn main () int (ensures true) (match (one) ((Ok n) n) ((Err _) 0)))
+```
+```out
+value 1
+```
+## 16. What is not there
+
+| Missing | Write instead |
+|---|---|
+| recursion, mutual calls | bounded `loop` with an explicit stack |
+| generics | one function per concrete type |
+| closures, function values, lambdas | a `data` with one case per operation, then `match` |
+| exceptions, `throw`, early return | `(res T)` with `try`; `done` to leave a loop |
+| floats, decimals | int in the smallest unit, `muldiv` |
+| mutation, assignment | new value: `set`, `with`, `mput`, loop accumulators |
+| statement sequence | nested `let` |
+| `else if` chains, `switch`, default arm | nested `if`; `match` with every case |
+| `null` | `(opt T)` |
+| comments | `(note "...")` before a declaration |
+| string `+`, formatting, interpolation | `push` loop, `std/text` |
+| `break`, `continue`, `while` | `done`; an `if` inside `next` |
+| unary minus of a name | `(- 0 x)` |
+| tuples, multiple returns | a `data` type |
+
+## 17. Where programs run
+
+- **Reference runner** (`core/ref.py`): everything in this manual.
+- **Native compiler** (`compiler/compiler.mlt`, macOS ARM64): data types, rows, text and several files (join first), including all of `std` except `std/json` (it uses `map`). Not `map`, not capabilities, `test` or services: a program with `map` gets `limit`, one with `test` or capabilities gets `reject`. Build it once, then feed it a program; it writes the executable to stdout:
+```sh
+python3 core/ref.py --in compiler/compiler.mlt compiler/compiler.mlt > mc && chmod +x mc
+./mc < joined.mlt > app && chmod +x app && ./app
+```
+- **Seed** (`seed/`, the hand-written first compiler): only the core of numbers and, from seed06, text, rows and input/output; no `data`, `match`, `const`, several files or anything later.
+
+Programs that must compile natively use no `map`, `test` or capability (`std/json` uses `map`).
