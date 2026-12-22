@@ -14,6 +14,9 @@ Usage: ref.py FILE.mlt          print the outcome: `value N`, `value true|false`
        ref.py --suite DIR       check every case in DIR/expect.txt (first line) and, when
                                 DIR/expect-report.txt exists, the report of every reject and stop
        ref.py --reports DIR     print the reports of all cases in the form of expect-report.txt
+       ref.py --root DIR PATH   join DIR/PATH.mlt and every file it uses into one program on standard
+                                output (section 5); when that fails, the report goes to the error
+                                channel and the exit code is 2
 
 shortcut: deep nesting is limited by Python's recursion limit, fine for the suite;
 replace when programs get long.
@@ -22,6 +25,7 @@ minimum of the specification; replace when that minimum has been measured.
 """
 from array import array
 from bisect import bisect_left, bisect_right
+from functools import lru_cache
 from itertools import accumulate
 import os, re, sys
 
@@ -29,7 +33,7 @@ MIN, MAX = -2 ** 63, 2 ** 63 - 1
 ROOM = 2 ** 27
 RESERVED = set('fn requires ensures let loop next if and or not true false result int bool '
                'seq raw len at push done check refuse band bor bxor shl shr '
-               'data get with match empty Some None Ok Err map opt res set mget mput mdel mkey compare muldiv const try'.split())
+               'data get with match empty Some None Ok Err map opt res set mget mput mdel mkey compare muldiv const try use export file'.split())
 INT_RE = re.compile(r'0|-?[1-9][0-9]*|0x(0|[1-9a-f][0-9a-f]*)')
 NAME_RE = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')
 OPS = {**{o: ('int', 'int') for o in ('+', '-', '*', '/', '%', 'band', 'bor', 'bxor', 'shl', 'shr')},
@@ -50,7 +54,11 @@ WORD_RE = re.compile(r'[()"]|[^ \t\n\r()"][^ \t\n\r()]*')   # a " here opens a t
 NAME_RULE = 'a name of letters, digits and _, not starting with a digit, not a reserved word'
 MAIN_FORMS = '(fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY)'
 FN_FORM = '(fn NAME ((PARAM TYPE) ...) TYPE (requires E)... (ensures E)... BODY)'
-TOP = ('fn', 'data', 'const')                # words that start a top-level form
+TOP = ('fn', 'data', 'const', 'use', 'export', 'file')   # words that start a top-level form
+FILE_RE = re.compile(r'(?:\A|(?<=[\r\n]))\(file ([!#-\x27*-~]+)\)(?=[\r\n]|\Z)')   # the line that starts a file
+PATH_RE = re.compile(NAME_RE.pattern + '(/' + NAME_RE.pattern + ')*')
+SEP = '\x01'                                 # PATH SEP NAME is a name in the whole program; no source text has this character
+KEY_RE = re.compile('([A-Za-z0-9_/]+)' + SEP + '([A-Za-z0-9_]+)')
 CONST_FORM = '(const NAME LITERAL)'
 CASE_FORM = '(CASE (FIELD TYPE) ... (requires E) ...)'
 TYPE_FORM = 'int, bool, seq, raw, a data type declared earlier, (seq TYPE), (map TYPE TYPE), (opt TYPE) or (res TYPE)'
@@ -232,22 +240,38 @@ def show(x):
 
 
 def at(pos):
-    return '%d:%d' % pos
+    """LINE:COLUMN, or PATH:LINE:COLUMN in a program of several files."""
+    return ':'.join(map(str, pos))
+
+
+def top():
+    """The start of the file being checked."""
+    return (CTX['file'], 1, 1) if CTX['file'] else (1, 1)
+
+
+def spelled(lines, view):
+    """The lines of a report with the names of types and cases as the file view must write them."""
+    names = {q: p for p, q in CTX['uses'].get(view, {}).items()}
+    return [KEY_RE.sub(lambda m: m[2] if m[1] == view else f'{names.get(m[1], m[1] if '/' in m[1] else '/' + m[1])}.{m[2]}', x) for x in lines]
+
+
+def bare(name):
+    return name.rpartition(SEP)[2]
 
 
 class Reject(Exception):
     def __init__(self, what, x, why, want, fix=None):
         pos = x if isinstance(x, tuple) else x.pos
         where = at(pos) + (f" {CTX['fn']} {CTX['part']}".rstrip() if CTX['fn'] else '')
-        self.lines = ['reject', 'what: ' + what, 'where: ' + where, 'why: ' + why, 'want: ' + want,
-                      'fix: ' + (fix or 'the text at ' + at(pos))]
+        self.lines = spelled(['reject', 'what: ' + what, 'where: ' + where, 'why: ' + why, 'want: ' + want,
+                              'fix: ' + (fix or 'the text at ' + at(pos))], CTX['file'])
 
 
 def running(n):
     """The where: of a running program: place, function, part, and the calls that led there."""
-    calls = ''.join(f', called from {at(p)} {STACK[i - 1][0]}' for i, (_, p, _) in
+    calls = ''.join(f', called from {at(p)} {bare(STACK[i - 1][0])}' for i, (_, p, _) in
                     reversed(list(enumerate(STACK))) if i > 0)
-    return f'{at(n.pos)} {STACK[-1][0]} {STACK[-1][2]}{calls}'
+    return f'{at(n.pos)} {bare(STACK[-1][0])} {STACK[-1][2]}{calls}'
 
 
 def used(n, kind='var'):
@@ -261,8 +285,8 @@ class Stop(Exception):
     def __init__(self, what, n, env, why, want, fix):
         shown = {k: env[k] for k in used(n) & set(env)} | dict(used(n, 'const'))
         vals = ', '.join(f'{k} = {fmt(shown[k])}' for k in sorted(shown))
-        self.lines = ['stop', 'what: ' + what, f'where: {running(n)}',
-                      'why: ' + ('; '.join(x for x in (why, vals) if x) or 'the condition is false; it uses no names'), 'want: ' + want, 'fix: ' + fix]
+        self.lines = spelled(['stop', 'what: ' + what, f'where: {running(n)}',
+                              'why: ' + ('; '.join(x for x in (why, vals) if x) or 'the condition is false; it uses no names'), 'want: ' + want, 'fix: ' + fix], n.pos[0])
 
 
 def fmt(v, levels=2, inside=False):
@@ -327,12 +351,12 @@ def text_end(src, start):
 
 def unbalanced(toks):
     """The report for a file whose brackets do not balance. A ( in column 1 before a word of TOP is taken as
-    the start of a top-level form, so the form that is open there is the one that is not closed."""
+    the start of a top-level form, so the form that is open there is the one that is not closed. A file must close its own forms."""
     want, depth, first, end = 'one ) for every (', 0, 0, 'the end of the file'
     for i, t in enumerate(toks):
         if t == '(':
-            if depth and t.pos[1] == 1 and toks[i + 1:i + 2] and toks[i + 1] in TOP:
-                end = at(t.pos)
+            if depth and t.pos[-1] == 1 and toks[i + 1:i + 2] and toks[i + 1] in TOP:
+                end = at(t.pos) if toks[i + 1] != 'file' else end
                 break
             first = first if depth else i
             depth += 1
@@ -340,7 +364,7 @@ def unbalanced(toks):
             if not depth:
                 return Reject('unbalanced-brackets', t, ') with no ( before it', want)
             depth -= 1
-    name = ' '.join(t for t in toks[first + 1:first + 3] if NAME_RE.fullmatch(t)) if toks[first + 1:first + 2] and toks[first + 1] in TOP else 'the form'
+    name = ' '.join(t for t in toks[first + 1:first + (2 if toks[first + 1] in ('use', 'export') else 3)] if NAME_RE.fullmatch(t)) if toks[first + 1:first + 2] and toks[first + 1] in TOP else 'the form'
     return Reject('unbalanced-brackets', toks[first], f'the ( here is not closed before {end}', want,
                   f"add {depth} ) to {name} at {at(toks[first].pos)}, somewhere before {end}")
 
@@ -372,7 +396,7 @@ def read(src):
         out = L()
         out.pos = t.pos
         while True:
-            if pos >= len(toks):
+            if pos >= len(toks) or toks[pos] == '(' and toks[pos].pos[1:] == (0, 1):   # the end of the file, or the line of the next one
                 raise unbalanced(toks)
             if toks[pos] == ')':
                 pos += 1
@@ -386,12 +410,53 @@ def read(src):
 
 
 def place(src, i):
-    """(line, column) of character i, both from 1. A line ends at LF, CR LF, or CR alone."""
-    ends = [m.end() for m in re.finditer(r'\r\n|\r|\n', src[:i])]
-    return len(ends) + 1, i - (ends[-1] if ends else 0) + 1
+    """(line, column) of character i, both from 1. A line ends at LF, CR LF, or CR alone.
+    In a program of several files (path, line, column), where the (file PATH) line is line 0."""
+    begins, paths = starts(src)
+    j = bisect_right(begins, i) - 1
+    start = begins[j] if j >= 0 else 0
+    ends = [m.end() for m in re.finditer(r'\r\n|\r|\n', src[start:i])]
+    pos = len(ends) + (j < 0), i - start - (ends[-1] if ends else 0) + 1
+    return pos if j < 0 else (paths[j], *pos)
+
+
+@lru_cache(1)
+def starts(src):
+    """Where each (file PATH) line begins, and its PATH."""
+    found = list(FILE_RE.finditer(src))
+    return [m.start() for m in found], [m[1] for m in found]
 
 
 # ---------- checking ----------
+
+def key(w):
+    """The name in the whole program of what the word w names in the file being checked: w itself in a
+    program without (file PATH), and for a word that cannot name a declared thing."""
+    if w in RESERVED or w == 'Fault' or not CTX['file']:
+        return w
+    if NAME_RE.fullmatch(w):
+        return CTX['file'] + SEP + w
+    p, _, n = w.partition('.')
+    if not NAME_RE.fullmatch(p) or not NAME_RE.fullmatch(n):
+        return w
+    uses = CTX['uses'][CTX['file']]
+    if p not in uses:
+        raise Reject('unknown-file', w, f'no use line of this file gives {p}.', 'the last part of the PATH of a use line, or its as name, before the dot' + (f': {", ".join(uses)}' if uses else ''))
+    CTX['used'].add(uses[p])
+    if n not in CTX['exports'][uses[p]]:
+        raise Reject('not-exported', w, f'{n} is not given by the export line of {uses[p]}', f'a name that {uses[p]} exports, or a case of a type that it exports')
+    return uses[p] + SEP + n
+
+
+def opened(t, x):
+    """Opening the value x of type t needs a use line for the file that declares t."""
+    path = t.partition(SEP)[0]
+    if SEP in t and t[0] != '(' and path != CTX['file']:
+        if path not in CTX['uses'][CTX['file']].values():
+            raise Reject('unknown-file', x, f'{show(x)[:40]} is {t}, and this file has no use line for {path}',
+                         f'a use line for the file that declares a type, to open its values', f'add (use {path}) at the start of {CTX["file"]}')
+        CTX['used'].add(path)
+
 
 def fresh(n, seen, taken):
     if not isinstance(n, str):
@@ -399,11 +464,12 @@ def fresh(n, seen, taken):
     if not NAME_RE.fullmatch(n) or n in RESERVED:
         raise Reject('bad-name', n, n + (' is a reserved word' if n in RESERVED else ' is not a name'), NAME_RULE,
                      f'rename {n} at {at(n.pos)} and every use of it')
-    if n in seen or n in taken or n in CTX['consts']:
-        kind, but = 'the name of this function or an earlier one' if n in taken else 'already visible here', 'function'
-        if n in taken and (n in CTX['types'] or n in CTX['cases'] or CTX['data'] and n not in CTX['fns']):
+    k = key(n)
+    if n in seen or k in taken or k in CTX['consts']:
+        kind, but = 'the name of this function or an earlier one' if k in taken else 'already visible here', 'function'
+        if k in taken and (k in CTX['types'] or k in CTX['cases'] or CTX['data'] and k not in CTX['fns']):
             kind, but = 'the name of a type or a case', 'function, type or case'
-        if n in CTX['consts']:
+        if k in CTX['consts']:
             kind, but = 'the name of a constant', 'function, type, case or constant'
         raise Reject('name-in-use', n, f'{n} is {kind}', f'a name that no visible value and no earlier {but} has',
                      f'rename {n} at {at(n.pos)} and every use of it')
@@ -418,16 +484,17 @@ def write(form, x):
 def typ(t):
     """Check a type. Returns its text, which is the same for the same type."""
     if isinstance(t, str):
-        if t in TYPES or t in CTX['types']:
-            return str(t)
-        if not NAME_RE.fullmatch(t) or t in RESERVED:
+        k = key(t)
+        if t in TYPES or k in CTX['types']:
+            return str(k)
+        if not NAME_RE.fullmatch(t) and k == t or t in RESERVED:
             raise Reject('bad-form', t, show(t), TYPE_FORM)
         why = f'{t} is not a type declared before this place'
-        if t == CTX['data']:
+        if k == CTX['data']:
             why = f'{t} is the type being declared; a type cannot hold itself'
-        elif t in CTX['cases']:
-            why = f"{t} is a case of the type {CTX['cases'][t][1]}, not a type"
-        elif t in CTX['later']:
+        elif k in CTX['cases']:
+            why = f"{t} is a case of the type {CTX['cases'][k][1]}, not a type"
+        elif k in CTX['later']:
             why = f'{t} is declared later; only earlier types can be used'
         raise Reject('unknown-type', t, why, TYPE_FORM)
     if not t or not isinstance(t[0], str) or t[0] not in SHAPES:
@@ -481,8 +548,9 @@ def ck(x, seen, fns, taken, tail=False):
             return node(x, 'lit', x == 'true'), 'bool'
         if x in seen:
             return node(x, 'var', str(x)), seen[x]
-        if x in CTX['consts']:
-            value, t = CTX['consts'][x]
+        k = key(x)
+        if k in CTX['consts']:
+            value, t = CTX['consts'][k]
             return node(x, 'const', (str(x), value)), t
         if re.fullmatch(r'[-+]?0[xX].*', x):
             raise Reject('bad-number', x, x, '0x0, or 0x and digits 0-9 a-f not starting with 0, with no sign in front')
@@ -491,18 +559,18 @@ def ck(x, seen, fns, taken, tail=False):
         why = f'{x} is not visible here'
         if x == 'result':
             why = 'result is known only inside ensures'
-        elif x in CTX['all']:
+        elif k in CTX['all']:
             why = f'{x} is a function, not a value'
-        elif x in CTX['later_consts']:
+        elif k in CTX['later_consts']:
             why = f'{x} is a constant declared later; only earlier constants can be used'
-        elif x in CTX['cases'] or x == 'None':
-            form = made(CTX['cases'][x][0]) if x in CTX['cases'] else FORMS[x]
+        elif k in CTX['cases'] or x == 'None':
+            form = made(CTX['cases'][k][0]) if k in CTX['cases'] else FORMS[x]
             raise Reject('unknown-name', x, f'{x} is a case, not a value by itself', form, write(form, x))
         raise Reject('unknown-name', x, why, ('a field of this case' if CTX['data'] else 'a parameter of this function') +
                      ', a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place')
     if not x or not isinstance(x[0], str) or x[0][0] == '"':
         raise Reject('bad-form', x, show(x)[:40], '(WORD part ...)')
-    h, a = x[0], x[1:]
+    h, a = key(x[0]), x[1:]
 
     def need(k):
         if len(a) != k:
@@ -585,13 +653,13 @@ def ck(x, seen, fns, taken, tail=False):
     if h not in fns:
         if h in CTX['types']:
             forms = ' or '.join(made(c) for c in CTX['types'][h])
-            raise Reject('unknown-function', h, f'{h} is a type; its values are made by its cases', forms)
+            raise Reject('unknown-function', x[0], f'{h} is a type; its values are made by its cases', forms)
         why = f'{h} is not a function or case declared before this place' if h in CTX['later'] else f'{h} is not a function declared before this one'
         if h in CTX['all']:
             why = f'{h} is this function or is declared later; only earlier functions can be called'
-        elif h in seen or h in CTX['consts']:
+        elif x[0] in seen or h in CTX['consts']:
             why = f'{h} is a value, not a function'
-        raise Reject('unknown-function', h, why, 'a function or case declared earlier in the file')
+        raise Reject('unknown-function', x[0], why, 'a function or case declared earlier in the file')
     if len(a) != len(fns[h]['ptypes']):
         raise Reject('wrong-count', x, f'{h} is called with {len(a)} values', f"{len(fns[h]['ptypes'])} values, one per parameter of {h}")
     args = [sub(y, t, f" for parameter {p} of {h}")[0] for y, t, p in zip(a, fns[h]['ptypes'], fns[h]['params'])]
@@ -685,6 +753,7 @@ def ck_data(x, h, a, need, sub, inner, name):
         return node(x, h, *nums, str(a[3])), 'int'
 
     n, t = sub(a[0])
+    opened(t, a[0])
     cases = cases_of(t)
     if h in ('get', 'with'):
         if len(cases) != 1:
@@ -712,7 +781,7 @@ def ck_data(x, h, a, need, sub, inner, name):
     for i, arm in enumerate(a[1:]):
         if not isinstance(arm, list) or len(arm) != 2 or not isinstance(arm[0], list) or not arm[0] or not isinstance(arm[0][0], str):
             bad('bad-form', arm, f'{show(arm)[:40]} is not ((CASE BIND ...) E)')
-        c = arm[0][0]
+        c = key(arm[0][0])
         if c not in names:
             bad('missing-case', arm, f'{c} is not a case of {t}')
         if c in names[:i]:
@@ -776,7 +845,9 @@ def step(x, seen, fns, taken, accs):
 def start():
     """Forget the last program. Fault is declared before every program."""
     fault = Case('Fault', 0, ['code', 'what'], ['int', 'seq'])
-    CTX.update(fn='', part='', io=False,       # the function or type being checked, its part; main takes raw
+    CTX.update(file='', uses={'': {}}, exports={}, used=set(),   # the file being checked ('' if there is no (file PATH)), for each
+               # file what its prefixes stand for and the names it exports, and the files this file has used
+               fn='', part='', io=False,       # the function or type being checked, its part; main takes raw
                all=set(), later=set(),        # names of all functions, and of all types and cases, in the file
                raw={'raw'},                    # raw and the declared types with raw inside
                data='',                        # the type being declared
@@ -792,17 +863,17 @@ def check_data(f, taken):
     if len(f) < 3:
         raise Reject('bad-form', f, show(f)[:40], f'(data NAME CASE ...) with at least one case {CASE_FORM}')
     name = fresh(f[1], {}, taken)
-    CTX['fn'] = CTX['data'] = str(name)
+    CTX['fn'], CTX['data'] = str(name), key(name)
     cases = []
     for c in f[2:]:
         CTX['part'] = ''
         if not isinstance(c, list) or not c:
             raise Reject('bad-form', c, show(c)[:40], CASE_FORM)
-        own = fresh(c[0], {}, taken | {d.name for d in cases} | ({name} if len(f) > 3 else set()))
+        own = fresh(c[0], {}, taken | {d.name for d in cases} | ({key(name)} if len(f) > 3 else set()))
         CTX['part'] = f'case {own}'
-        case, seen = Case(str(own), len(cases)), {}
+        case, seen = Case(str(key(own)), len(cases)), {}
         cases.append(case)
-        known = taken | {name} | {d.name for d in cases}
+        known = taken | {key(name)} | {d.name for d in cases}
         for p in c[1:]:
             CTX['part'] = f'case {own}'
             if not isinstance(p, list) or len(p) != 2:
@@ -820,10 +891,11 @@ def check_data(f, taken):
             if t != 'bool':
                 raise Reject('wrong-type', p[1], f'{show(p[1])[:40]} is {t}', 'bool for requires')
             case.req.append(n)
-    CTX['types'][str(name)] = cases
+    name = str(key(name))
+    CTX['types'][name] = cases
     if any(has_raw(t) for c in cases for t in c.ptypes):
-        CTX['raw'].add(str(name))
-    CTX['cases'].update({c.name: (c, str(name)) for c in cases})
+        CTX['raw'].add(name)
+    CTX['cases'].update({c.name: (c, name) for c in cases})
     CTX['data'] = ''
 
 
@@ -836,18 +908,132 @@ def check_const(f, taken):
     if not isinstance(f[2], str) or f[2] not in ('true', 'false') and not re.match('["0-9]|[-+][0-9]', f[2]):
         raise Reject('bad-form', f[2], f'{show(f[2])[:40]} is not a literal', 'a number, true, false or a text as the value of a constant')
     n, t = ck(f[2], {}, {}, taken)
-    CTX['consts'][str(name)] = n[1], t
+    CTX['consts'][str(key(name))] = n[1], t
+
+
+def use_path(f):
+    """The word PATH of a use form whose shape is right."""
+    if len(f) not in (2, 4) or not all(isinstance(w, str) for w in f) or len(f) == 4 and f[2] != 'as':
+        raise Reject('bad-form', f, show(f)[:40], '(use PATH), or (use PATH as NAME) when two last parts are the same')
+    return good_path(f[1])
+
+
+def good_path(w):
+    if not PATH_RE.fullmatch(w):
+        raise Reject('bad-name', w, f'{w} is not a path', 'names joined by / from the root folder, such as shop/price: no .. , no / at the start and no file extension')
+    return w
+
+
+def check_uses(forms):
+    """Check the use lines of a file and note what each prefix stands for."""
+    path, uses, seen = CTX['file'], {}, {}
+    for f in forms:
+        p = use_path(f)
+        if p in seen:
+            raise Reject('name-in-use', p, f'{p} is already used at {at(seen[p].pos)}', 'one use line for each file', f'remove {show(f)} at {at(f.pos)}')
+        if p not in CTX['exports']:
+            why = 'is this file' if p == path else 'comes later in the program' if p in CTX['paths'] else 'is not in the program'
+            raise Reject('unknown-file', p, f'{p} {why}', 'a file that comes earlier; files cannot use each other in a circle')
+        seen[p] = f
+    lasts = [p.split('/')[-1] for p in seen]
+    for (p, f), last in zip(seen.items(), lasts):
+        long = p.replace('/', '_')
+        clash = lasts.count(last) > 1 and long != last
+        prefix, form = (long, f'(use {p} as {long})') if clash else (last, f'(use {p})')
+        if show(f) != form:
+            if len(f) == 2:
+                raise Reject('name-in-use', p, f'{last} is also the last part of another use line', form, write(form, f))
+            raise Reject('bad-form', f, show(f), 'as only when two last parts are the same, and then the whole PATH with _ for /', write(form, f))
+        if prefix in uses:
+            raise Reject('name-in-use', p, f'{prefix}. already stands for {uses[prefix]}', 'a different prefix for each use line', f'rename the file {p} or {uses[prefix]}')
+        uses[prefix] = str(p)
+    CTX['uses'][path] = uses
+
+
+def check_names(f):
+    """Check the shape of an export form. Returns its names."""
+    if len(f) < 2 or not all(isinstance(n, str) for n in f):
+        raise Reject('bad-form', f, show(f)[:40], '(export NAME NAME ...) with at least one name')
+    for i, n in enumerate(f):
+        if n in f[:i]:
+            raise Reject('name-in-use', n, f'{n} is written twice', 'each name once in export', f'remove {n} at {at(n.pos)}')
+    return f[1:]
+
+
+def check_export(names):
+    """At the end of a file: check its export line and give its names to the files after it."""
+    given = CTX['exports'][CTX['file']] = {str(n) for n in names}
+    for n in names:
+        k, types = CTX['file'] + SEP + n, []   # not key: only what this file declares
+        if k in CTX['types']:
+            types = [t for c in CTX['types'][k] for t in c.ptypes]
+            if k in CTX['raw']:
+                raise Reject('wrong-type', n, f'the type {n} has raw inside', 'an exported type with no raw inside; a function may still take and return raw')
+        elif k in CTX['fns']:
+            types = CTX['fns'][k]['ptypes'] + [CTX['fns'][k]['ret']]
+        elif k not in CTX['consts']:
+            why = f"{n} is a case of the type {CTX['cases'][k][1]}; a type is exported with all its cases" if k in CTX['cases'] else f'{n} is not declared in this file'
+            raise Reject('unknown-name', n, why, 'a type, function or constant of this file')
+        for path, t in KEY_RE.findall(' '.join(types)):
+            if path == CTX['file'] and t not in names:
+                raise Reject('not-exported', n, f'{n} has the type {t} in its declaration, and {t} is not exported', 'every type that an exported thing shows, exported too',
+                             f'add {t} to the export at {at(n.pos)}')
+    given |= {bare(c.name) for n in names for c in CTX['types'].get(CTX['file'] + SEP + n, ())}
+
+
+def head(f):
+    return f[0] if isinstance(f, list) and f and isinstance(f[0], str) else ''
 
 
 def check(forms):
     """Check a whole program. Returns the table of functions."""
-    fns = CTX['fns'] = {}
-    if not forms:
-        raise Reject('no-main', (1, 1), 'the file has no function', MAIN_FORMS)
+    CTX['fns'] = {}
+    if not forms or head(forms[0]) != 'file':
+        check_file(forms, True)
+    else:
+        cuts = [i for i, f in enumerate(forms) if head(f) == 'file'] + [len(forms)]
+        CTX['paths'] = {show(forms[i][1]) for i in cuts[:-1] if len(forms[i]) > 1}   # all files of the program
+        for i, j in zip(cuts, cuts[1:]):
+            f = forms[i]
+            CTX['file'], CTX['used'] = '', set()
+            if len(f) != 2 or not isinstance(f[1], str) or f.pos != (f[1], 0, 1):
+                raise Reject('bad-form', f, show(f)[:40], '(file PATH) with one space, alone on its line, from column 1')
+            if good_path(f[1]) in CTX['exports']:
+                raise Reject('name-in-use', f[1], f'the program already has a file {f[1]}', 'each file once')
+            CTX['file'] = path = str(f[1])
+            CTX['uses'][path] = {}
+            body = i + 1
+            while body < j and head(forms[body]) == 'use':
+                body += 1
+            check_uses(forms[i + 1:body])
+            names = []
+            if body < j and head(forms[body]) == 'export':
+                names = check_names(forms[body])
+                body += 1
+            check_file(forms[body:j], j == len(forms))
+            check_export(names)
+            for f in forms[i + 1:body]:
+                if head(f) == 'use' and f[1] not in CTX['used']:
+                    raise Reject('unused-use', f, f'nothing of {f[1]} is used in this file', 'only use lines that are needed', f'remove {show(f)} at {at(f.pos)}')
+    fns, main = CTX['fns'], CTX['fns'].get(key('main'))
+    if not main:
+        raise Reject('no-main', top(), 'no function is named main', MAIN_FORMS, 'add a main function' + (f' to {CTX["file"]}, the last file' if CTX['file'] else ''))
+    CTX['io'] = main['ptypes'] == ['raw'] and main['ret'] == 'seq'
+    if not CTX['io'] and (main['params'] or main['ret'] not in ('int', 'bool')):
+        why = f"main has parameters {' '.join(main['ptypes'])} and returns {main['ret']}" if main['params'] else f"main has no parameters and returns {main['ret']}"
+        raise Reject('no-main', main['pos'], why, MAIN_FORMS)
+    return fns
+
+
+def check_file(forms, last):
+    """Check the declarations of one file and add its functions to the table. last: main belongs here."""
+    fns = CTX['fns']
+    if not forms and last:
+        raise Reject('no-main', top(), 'the file has no function', MAIN_FORMS)
     named = [f for f in forms if isinstance(f, list) and len(f) > 1]
-    CTX['all'] = {str(f[1]) for f in named if f[0] not in ('data', 'const') and isinstance(f[1], str)}
-    CTX['later_consts'] = {str(f[1]) for f in named if f[0] == 'const' and isinstance(f[1], str)}
-    CTX['later'] = {str(n) for f in named if f[0] == 'data' for n in [f[1]] + [c[0] for c in f[2:] if isinstance(c, list) and c] if isinstance(n, str)}
+    CTX['all'] = set(fns) | {str(key(f[1])) for f in named if f[0] not in ('data', 'const') and isinstance(f[1], str) and NAME_RE.fullmatch(f[1])}
+    CTX['later_consts'] = {str(key(f[1])) for f in named if f[0] == 'const' and isinstance(f[1], str) and NAME_RE.fullmatch(f[1])}
+    CTX['later'] = {str(key(n)) for f in named if f[0] == 'data' for n in [f[1]] + [c[0] for c in f[2:] if isinstance(c, list) and c] if isinstance(n, str) and NAME_RE.fullmatch(n)}
     for f in forms:
         CTX['fn'] = CTX['part'] = ''
         names = set(fns) | set(CTX['types']) | set(CTX['cases'])
@@ -857,12 +1043,17 @@ def check(forms):
         if isinstance(f, list) and f and f[0] == 'const':
             check_const(f, names)
             continue
+        if head(f) in ('use', 'export', 'file'):
+            raise Reject('bad-form', f, show(f)[:40], 'every use first, then one export, then the declarations' if CTX['file'] else
+                         'a program whose first line is (file PATH); a file with use or export must be joined with the files it uses first')
         if not isinstance(f, list) or len(f) < 5 or f[0] != 'fn' or not isinstance(f[2], list):
             other = '' if isinstance(f, list) and f and f[0] == 'fn' else f', (data NAME CASE ...) or {CONST_FORM}'
             raise Reject('bad-form', f, show(f)[:40], FN_FORM + other)
         name = fresh(f[1], {}, names)
+        if name == 'main' and not last:
+            raise Reject('no-main', name, f'main is in {CTX["file"]}, which is not the last file', 'main only in the last file of the program')
         CTX['fn'], CTX['part'] = str(name), 'parameters'
-        taken = names | {name}
+        taken = names | {key(name)}
         seen = {}
         for p in f[2]:
             if not isinstance(p, list) or len(p) != 2:
@@ -896,16 +1087,8 @@ def check(forms):
         body, t = ck(f[-1], seen, fns, taken, name == 'main' and list(seen.values()) == ['raw'] and ret == 'seq')
         if t != ret:
             raise Reject('wrong-type', f[-1], f'the body is {t}', f'{ret}, the declared result type of {name}')
-        fns[str(name)] = dict(params=list(seen), ptypes=list(seen.values()), ret=ret, req=req, ens=ens, body=body, pos=f.pos)
+        fns[str(key(name))] = dict(params=list(seen), ptypes=list(seen.values()), ret=ret, req=req, ens=ens, body=body, pos=f.pos)
     CTX['fn'] = CTX['part'] = ''
-    if 'main' not in fns:
-        raise Reject('no-main', (1, 1), 'no function is named main', MAIN_FORMS, 'add a main function')
-    main = fns['main']
-    CTX['io'] = main['ptypes'] == ['raw'] and main['ret'] == 'seq'
-    if not CTX['io'] and (main['params'] or main['ret'] not in ('int', 'bool')):
-        why = f"main has parameters {' '.join(main['ptypes'])} and returns {main['ret']}" if main['params'] else f"main has no parameters and returns {main['ret']}"
-        raise Reject('no-main', main['pos'], why, MAIN_FORMS)
-    return fns
 
 
 # ---------- running ----------
@@ -1092,7 +1275,7 @@ def call(fns, name, args, pos):
         STACK[-1][2] = f'ensures {i + 1}'
         if not ev(r, env, fns):
             raise Stop('ensures-false', r, env, '', r.src, f'the body of {name} at {at(f["body"].pos)}, or ensures {i + 1} of {name}')
-    if name == 'main' and CTX['io']:
+    if CTX['io'] and name == key('main'):
         STACK[-1][2] = 'body'
         res = to_bytes(res, f['body'], env, 'result', f'the body of main at {at(f["body"].pos)}')
     STACK.pop()
@@ -1109,13 +1292,13 @@ def outcome(src, give=lambda: b''):
     try:
         fns = check(read(src))
         if not CTX['io']:
-            return ['value ' + fmt(call(fns, 'main', [], (0, 0)))]
+            return ['value ' + fmt(call(fns, key('main'), [], (0, 0)))]
         try:
             data = give()
         except OSError:
             raise Limit('input-unreadable')
         use(len(data))
-        return ['output', call(fns, 'main', [Raw(Box(array('q', list(data))), len(data))], (0, 0))]
+        return ['output', call(fns, key('main'), [Raw(Box(array('q', list(data))), len(data))], (0, 0))]
     except Refuse as e:
         return ['refuse', e.args[0]]
     except (Reject, Stop, Limit) as e:
@@ -1128,6 +1311,51 @@ def outcome(src, give=lambda: b''):
 
 def text(path):
     return open(path, encoding='utf-8', errors='surrogateescape', newline='').read()
+
+
+def bundle(root, start):
+    """The files that start needs and start itself, joined into one program: what a file uses comes before it."""
+    done, open_ = {}, []
+    real_root = os.path.realpath(root)
+
+    def add(p, x):
+        """Join the file with path p, asked for at x."""
+        def bad(why, want='a file under the root folder'):
+            raise Reject('unknown-file', x, why, want)
+        if p in open_:
+            bad(' uses '.join(open_[open_.index(p):] + [p]), 'files that do not use each other in a circle')
+        if p in done:
+            return
+        name = real_root
+        for part in (p + '.mlt').split('/'):   # listdir: the case of letters counts on every disk
+            if not os.path.isdir(name) or not os.access(name, os.R_OK) or part not in os.listdir(name):
+                bad(f'there is no file {p}.mlt under the root folder')
+            name = os.path.realpath(os.path.join(name, part))
+            if os.path.commonpath([real_root, name]) != real_root:
+                bad(f'{p}.mlt leads outside the root folder')
+        if not os.path.isfile(name):
+            bad(f'{p}.mlt is not a file')
+        if not os.access(name, os.R_OK):
+            bad(f'{p}.mlt cannot be read')
+        src = f'(file {p})\n' + text(name)
+        src += '' if src[-1] in '\r\n' else '\n'
+        open_.append(p)
+        forms = read(src)[1:]
+        for i in starts(src)[0][1:]:
+            raise Reject('bad-form', (p, len(re.findall(r'\r\n|\r|\n', src[:i])), 1), 'a file form in a file', 'no file form; the tool that joins files writes it')
+        for f in forms:
+            if head(f) == 'file':
+                raise Reject('bad-form', f, 'a file form in a file', 'no file form; the tool that joins files writes it')
+            if head(f) == 'use':
+                q = use_path(f)
+                add(str(q), q)
+        open_.pop()
+        done[p] = src
+
+    first = T(start)
+    first.pos = (start, 0, 1)
+    add(str(good_path(first)), first)
+    return ''.join(done.values())
 
 
 def contents(path):
@@ -1219,6 +1447,12 @@ if __name__ == '__main__':
         print(reports(sys.argv[2]), end='')
     elif len(sys.argv) == 3 and sys.argv[1] == '--short':
         print(outcome(text(sys.argv[2]), lambda: contents(0))[0])
+    elif len(sys.argv) == 4 and sys.argv[1] == '--root':
+        try:
+            put(1, bundle(sys.argv[2], sys.argv[3]).encode('utf-8'))
+        except Reject as e:
+            put(2, ('\n'.join(e.lines) + '\n').encode('utf-8'))
+            sys.exit(2)
     elif len(sys.argv) == 4 and sys.argv[1] == '--in':
         sys.exit(run_file(sys.argv[3], sys.argv[2]))
     elif len(sys.argv) == 2:

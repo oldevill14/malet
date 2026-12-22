@@ -1,0 +1,4 @@
+(file m)
+(file app)
+(data Fault (Fault))
+(fn main () int (ensures true) 1)

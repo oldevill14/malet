@@ -1,0 +1,7 @@
+(file m)
+(export T f)
+(data T (T (n int)))
+(fn f ((t T)) int (requires (> (get t n) 5)) (ensures true) 1)
+(file app)
+(use m)
+(fn main () int (ensures true) (m.f (m.T (n 1))))

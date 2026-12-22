@@ -1,0 +1,6 @@
+(file a)
+(use b)
+(file b)
+(use a)
+(file app)
+(fn main () int (ensures true) 1)

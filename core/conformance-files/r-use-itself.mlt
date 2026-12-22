@@ -1,0 +1,3 @@
+(file app)
+(use app)
+(fn main () int (ensures true) 1)

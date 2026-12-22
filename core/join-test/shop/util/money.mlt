@@ -1,0 +1,6 @@
+(export Money add)
+(data Money (Money (satang int) (requires (>= satang 0))))
+
+(fn add ((a Money) (b Money)) Money
+  (ensures true)
+  (Money (satang (+ (get a satang) (get b satang)))))

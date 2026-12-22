@@ -1,0 +1,6 @@
+(file m)
+(export bad)
+(fn bad () (res int) (ensures true) (Err int (Fault (code 5) (what ""))))
+(file app)
+(use m)
+(fn main () int (ensures true) (match (m.bad) ((Ok n) n) ((Err f) (get f code))))

@@ -1,0 +1,7 @@
+(file m)
+(export f)
+(fn f () int (ensures true) 1)
+(file M)
+(file app)
+(use m)
+(fn main () int (ensures true) (m.f))

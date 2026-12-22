@@ -1,0 +1,3 @@
+(file app)
+(use shop/price)
+(fn main () int (ensures true) 1)

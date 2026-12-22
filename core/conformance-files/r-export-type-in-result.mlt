@@ -1,0 +1,6 @@
+(file m)
+(export f)
+(data T (T (n int)))
+(fn f () (opt (seq T)) (ensures true) (None (seq T)))
+(file app)
+(fn main () int (ensures true) 1)

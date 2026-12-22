@@ -1,0 +1,6 @@
+(file data/map)
+(export f)
+(fn f () int (ensures true) 1)
+(file app)
+(use data/map)
+(fn main () int (ensures true) (map.f))

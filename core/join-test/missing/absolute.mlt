@@ -1,0 +1,2 @@
+(use /etc/hosts)
+(fn main () int (ensures true) 1)

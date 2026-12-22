@@ -1,0 +1,678 @@
+r-as-missing-on-one.mlt
+what: name-in-use
+where: app:2:6
+why: t is also the last part of another use line
+want: (use b/t as b_t)
+fix: write (use b/t as b_t) at app:2:1
+
+r-as-missing.mlt
+what: name-in-use
+where: app:1:6
+why: t is also the last part of another use line
+want: (use a/t as a_t)
+fix: write (use a/t as a_t) at app:1:1
+
+r-as-not-needed.mlt
+what: bad-form
+where: app:1:1
+why: (use shop/price as shop_price)
+want: as only when two last parts are the same, and then the whole PATH with _ for /
+fix: write (use shop/price) at app:1:1
+
+r-as-other-name.mlt
+what: bad-form
+where: app:1:1
+why: (use a/t as x)
+want: as only when two last parts are the same, and then the whole PATH with _ for /
+fix: write (use a/t as a_t) at app:1:1
+
+r-as-still-same.mlt
+what: name-in-use
+where: app:3:6
+why: a_t. already stands for a/t
+want: a different prefix for each use line
+fix: rename the file a_t or a/t
+
+r-as-without-name.mlt
+what: bad-form
+where: app:1:1
+why: (use a/t as)
+want: (use PATH), or (use PATH as NAME) when two last parts are the same
+fix: the text at app:1:1
+
+r-brackets-extra-in-first-file.mlt
+what: unbalanced-brackets
+where: m:1:12
+why: ) with no ( before it
+want: one ) for every (
+fix: the text at m:1:12
+
+r-brackets-first-file.mlt
+what: unbalanced-brackets
+where: m:2:1
+why: the ( here is not closed before the end of the file
+want: one ) for every (
+fix: add 1 ) to fn f at m:2:1, somewhere before the end of the file
+
+r-brackets-missing-then-extra-in-next-file.mlt
+what: unbalanced-brackets
+where: m:1:1
+why: the ( here is not closed before the end of the file
+want: one ) for every (
+fix: add 1 ) to const K at m:1:1, somewhere before the end of the file
+
+r-brackets-use-line.mlt
+what: unbalanced-brackets
+where: m:1:1
+why: the ( here is not closed before the end of the file
+want: one ) for every (
+fix: add 1 ) to use at m:1:1, somewhere before the end of the file
+
+r-case-as-type-across.mlt
+what: unknown-type
+where: app:2:11 f parameters
+why: price.Cash is a case of the type price.Pay, not a type
+want: int, bool, seq, raw, a data type declared earlier, (seq TYPE), (map TYPE TYPE), (opt TYPE) or (res TYPE)
+fix: the text at app:2:11
+
+r-case-as-value-across.mlt
+what: unknown-name
+where: app:2:39 main body
+why: price.Cash is a case, not a value by itself
+want: (price.Cash)
+fix: write (price.Cash) at app:2:39
+
+r-character-in-second-file.mlt
+what: bad-character
+where: app:1:32
+why: byte value 224
+want: only ASCII 32..126, tab, line feed, carriage return, and inside a text also UTF-8 characters above 127
+fix: the text at app:1:32
+
+r-const-called-across.mlt
+what: unknown-function
+where: app:2:33 main body
+why: price.RATE is a value, not a function
+want: a function or case declared earlier in the file
+fix: the text at app:2:33
+
+r-dot-name-without-file.mlt
+what: unknown-name
+where: 1:32 main body
+why: price.RATE is not visible here
+want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+fix: the text at 1:32
+
+r-error-in-first-file-first.mlt
+what: wrong-type
+where: m:3:3 f body
+why: the body is bool
+want: int, the declared result type of f
+fix: the text at m:3:3
+
+r-export-case.mlt
+what: unknown-name
+where: m:1:13
+why: Cash is a case of the type Pay; a type is exported with all its cases
+want: a type, function or constant of this file
+fix: the text at m:1:13
+
+r-export-empty.mlt
+what: bad-form
+where: m:1:1
+why: (export)
+want: (export NAME NAME ...) with at least one name
+fix: the text at m:1:1
+
+r-export-fault.mlt
+what: unknown-name
+where: m:1:9
+why: Fault is not declared in this file
+want: a type, function or constant of this file
+fix: the text at m:1:9
+
+r-export-is-reserved.mlt
+what: bad-name
+where: 1:5
+why: export is a reserved word
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename export at 1:5 and every use of it
+
+r-export-name-of-other-file.mlt
+what: unknown-name
+where: m:2:9
+why: price.RATE is not declared in this file
+want: a type, function or constant of this file
+fix: the text at m:2:9
+
+r-export-twice-in-line.mlt
+what: name-in-use
+where: m:1:11
+why: f is written twice
+want: each name once in export
+fix: remove f at m:1:11
+
+r-export-two-lines.mlt
+what: bad-form
+where: m:2:1
+why: (export g)
+want: every use first, then one export, then the declarations
+fix: the text at m:2:1
+
+r-export-type-in-field.mlt
+what: not-exported
+where: m:1:9
+why: U has the type T in its declaration, and T is not exported
+want: every type that an exported thing shows, exported too
+fix: add T to the export at m:1:9
+
+r-export-type-in-parameter.mlt
+what: not-exported
+where: m:1:9
+why: f has the type T in its declaration, and T is not exported
+want: every type that an exported thing shows, exported too
+fix: add T to the export at m:1:9
+
+r-export-type-in-result.mlt
+what: not-exported
+where: m:1:9
+why: f has the type T in its declaration, and T is not exported
+want: every type that an exported thing shows, exported too
+fix: add T to the export at m:1:9
+
+r-export-type-with-raw.mlt
+what: wrong-type
+where: m:1:9
+why: the type T has raw inside
+want: an exported type with no raw inside; a function may still take and return raw
+fix: the text at m:1:9
+
+r-export-unknown.mlt
+what: unknown-name
+where: m:1:11
+why: g is not declared in this file
+want: a type, function or constant of this file
+fix: the text at m:1:11
+
+r-export-without-file.mlt
+what: bad-form
+where: 1:1
+why: (export main)
+want: a program whose first line is (file PATH); a file with use or export must be joined with the files it uses first
+fix: the text at 1:1
+
+r-fault-declared-in-second-file.mlt
+what: name-in-use
+where: app:1:7
+why: Fault is the name of a type or a case
+want: a name that no visible value and no earlier function, type or case has
+fix: rename Fault at app:1:7 and every use of it
+
+r-fault-with-prefix.mlt
+what: not-exported
+where: app:2:38 main body
+why: Fault is not given by the export line of shop/price
+want: a name that shop/price exports, or a case of a type that it exports
+fix: the text at app:2:38
+
+r-field-order-across.mlt
+what: bad-field
+where: app:3:50 main body
+why: when is written where id must be
+want: every field of order.Order once, in the declared order
+fix: write (order.Order (id E) (when E)) at app:3:37
+
+r-field-unknown-across.mlt
+what: bad-field
+where: app:2:62 main body
+why: baht is not a field of price.Money
+want: one of the fields of price.Money: satang
+fix: the text at app:2:62
+
+r-field-with-prefix.mlt
+what: bad-field
+where: app:2:62 main body
+why: price.RATE is not a field of price.Money
+want: one of the fields of price.Money: satang
+fix: the text at app:2:62
+
+r-file-after-declarations.mlt
+what: bad-form
+where: app:0:1
+why: (file app)
+want: a program whose first line is (file PATH); a file with use or export must be joined with the files it uses first
+fix: the text at app:0:1
+
+r-file-inside-function.mlt
+what: unbalanced-brackets
+where: app:1:1
+why: the ( here is not closed before the end of the file
+want: one ) for every (
+fix: add 1 ) to fn main at app:1:1, somewhere before the end of the file
+
+r-file-is-reserved.mlt
+what: bad-name
+where: 1:9 f parameters
+why: file is a reserved word
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename file at 1:9 and every use of it
+
+r-file-no-path.mlt
+what: bad-form
+where: 1:1
+why: (file)
+want: (file PATH) with one space, alone on its line, from column 1
+fix: the text at 1:1
+
+r-file-not-at-line-start.mlt
+what: bad-form
+where: m:1:2
+why: (file app)
+want: (file PATH) with one space, alone on its line, from column 1
+fix: the text at m:1:2
+
+r-file-something-after.mlt
+what: bad-form
+where: 1:1
+why: (file app)
+want: (file PATH) with one space, alone on its line, from column 1
+fix: the text at 1:1
+
+r-file-twice.mlt
+what: name-in-use
+where: app:0:7
+why: the program already has a file app
+want: each file once
+fix: the text at app:0:7
+
+r-file-two-spaces.mlt
+what: bad-form
+where: 1:1
+why: (file app)
+want: (file PATH) with one space, alone on its line, from column 1
+fix: the text at 1:1
+
+r-function-as-type-across.mlt
+what: unknown-type
+where: app:2:11 f parameters
+why: price.total is not a type declared before this place
+want: int, bool, seq, raw, a data type declared earlier, (seq TYPE), (map TYPE TYPE), (opt TYPE) or (res TYPE)
+fix: the text at app:2:11
+
+r-function-as-value-across.mlt
+what: unknown-name
+where: app:2:32 main body
+why: price.total is a function, not a value
+want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+fix: the text at app:2:32
+
+r-last-file-empty.mlt
+what: no-main
+where: app:1:1
+why: the file has no function
+want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY)
+fix: the text at app:1:1
+
+r-let-name-with-dot.mlt
+what: bad-name
+where: app:2:37 main body
+why: price.x is not a name
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename price.x at app:2:37 and every use of it
+
+r-lines-end-with-cr-lf.mlt
+what: wrong-type
+where: app:2:32 main body
+why: the body is bool
+want: int, the declared result type of main
+fix: the text at app:2:32
+
+r-main-not-in-last.mlt
+what: no-main
+where: m:1:5
+why: main is in m, which is not the last file
+want: main only in the last file of the program
+fix: the text at m:1:5
+
+r-main-only-in-first.mlt
+what: no-main
+where: app:1:5
+why: main is in app, which is not the last file
+want: main only in the last file of the program
+fix: the text at app:1:5
+
+r-match-case-missing.mlt
+what: missing-case
+where: app:2:32 main body
+why: price.Card is missing
+want: every case of price.Pay once, in the declared order, and no other
+fix: write (match E ((price.Cash) E) ((price.Card _) E)) at app:2:32
+
+r-name-with-dot-declared.mlt
+what: bad-name
+where: app:2:5
+why: price.total is not a name
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename price.total at app:2:5 and every use of it
+
+r-no-main-in-last.mlt
+what: no-main
+where: app:1:1
+why: no function is named main
+want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY)
+fix: add a main function to app, the last file
+
+r-not-declared-in-other-file.mlt
+what: not-exported
+where: app:2:33 main body
+why: nothing is not given by the export line of shop/price
+want: a name that shop/price exports, or a case of a type that it exports
+fix: the text at app:2:33
+
+r-not-exported-const.mlt
+what: not-exported
+where: app:2:32 main body
+why: HIDDEN is not given by the export line of shop/price
+want: a name that shop/price exports, or a case of a type that it exports
+fix: the text at app:2:32
+
+r-not-exported-function.mlt
+what: not-exported
+where: app:2:33 main body
+why: hidden is not given by the export line of shop/price
+want: a name that shop/price exports, or a case of a type that it exports
+fix: the text at app:2:33
+
+r-not-exported-type.mlt
+what: not-exported
+where: app:2:11 f parameters
+why: T is not given by the export line of m
+want: a name that m exports, or a case of a type that it exports
+fix: the text at app:2:11
+
+r-open-third-file-get.mlt
+what: unknown-file
+where: app:2:37 main body
+why: (order.when (order.make 1)) is util/date.Date, and this file has no use line for util/date
+want: a use line for the file that declares a type, to open its values
+fix: add (use util/date) at the start of app
+
+r-open-third-file-match.mlt
+what: unknown-file
+where: app:2:39 main body
+why: (order.when (order.make 1)) is util/date.Date, and this file has no use line for util/date
+want: a use line for the file that declares a type, to open its values
+fix: add (use util/date) at the start of app
+
+r-open-third-file-with.mlt
+what: unknown-file
+where: app:2:45 main body
+why: (order.when (order.make 1)) is util/date.Date, and this file has no use line for util/date
+want: a use line for the file that declares a type, to open its values
+fix: add (use util/date) at the start of app
+
+r-own-prefix.mlt
+what: unknown-file
+where: app:2:32 main body
+why: no use line of this file gives app.
+want: the last part of the PATH of a use line, or its as name, before the dot
+fix: the text at app:2:32
+
+r-path-absolute.mlt
+what: bad-name
+where: /app:0:7
+why: /app is not a path
+want: names joined by / from the root folder, such as shop/price: no .. , no / at the start and no file extension
+fix: the text at /app:0:7
+
+r-path-dots.mlt
+what: bad-name
+where: ../app:0:7
+why: ../app is not a path
+want: names joined by / from the root folder, such as shop/price: no .. , no / at the start and no file extension
+fix: the text at ../app:0:7
+
+r-path-extension.mlt
+what: bad-name
+where: app.mlt:0:7
+why: app.mlt is not a path
+want: names joined by / from the root folder, such as shop/price: no .. , no / at the start and no file extension
+fix: the text at app.mlt:0:7
+
+r-path-in-text.mlt
+what: bad-name
+where: app:1:6
+why: "m" is not a path
+want: names joined by / from the root folder, such as shop/price: no .. , no / at the start and no file extension
+fix: the text at app:1:6
+
+r-path-slash-at-end.mlt
+what: bad-name
+where: app:1:6
+why: m/ is not a path
+want: names joined by / from the root folder, such as shop/price: no .. , no / at the start and no file extension
+fix: the text at app:1:6
+
+r-prefix-of-third-file.mlt
+what: unknown-function
+where: app:2:38 main body
+why: order.date.day is not a function declared before this one
+want: a function or case declared earlier in the file
+fix: the text at app:2:38
+
+r-prefix-without-use.mlt
+what: unknown-file
+where: app:1:32 main body
+why: no use line of this file gives price.
+want: the last part of the PATH of a use line, or its as name, before the dot
+fix: the text at app:1:32
+
+r-same-type-name-in-seq.mlt
+what: wrong-type
+where: app:3:69 main body
+why: (Money (satang 1)) is Money
+want: price.Money for push
+fix: the text at app:3:69
+
+r-same-type-name-two-files.mlt
+what: wrong-type
+where: app:3:47 main body
+why: (Money (satang 1)) is Money
+want: price.Money for parameter m of price.add_vat
+fix: the text at app:3:47
+
+r-short-case-in-match.mlt
+what: missing-case
+where: app:2:52 main body
+why: Cash is not a case of price.Pay
+want: every case of price.Pay once, in the declared order, and no other
+fix: write (match E ((price.Cash) E) ((price.Card _) E)) at app:2:32
+
+r-short-name-of-other-file.mlt
+what: unknown-function
+where: app:2:33 main body
+why: total is not a function declared before this one
+want: a function or case declared earlier in the file
+fix: the text at app:2:33
+
+r-text-in-second-file.mlt
+what: bad-text
+where: app:2:11
+why: the text opened at app:2:10 contains \zz
+want: " then characters 32..126 except " and \, visible characters above 127, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+fix: the text at app:2:11
+
+r-type-as-function-across.mlt
+what: unknown-function
+where: app:2:33 main body
+why: price.Pay is a type; its values are made by its cases
+want: (price.Cash) or (price.Card (last4 E))
+fix: the text at app:2:33
+
+r-use-after-declaration.mlt
+what: bad-form
+where: app:2:1
+why: (use shop/price)
+want: every use first, then one export, then the declarations
+fix: the text at app:2:1
+
+r-use-after-export.mlt
+what: bad-form
+where: app:2:1
+why: (use shop/price)
+want: every use first, then one export, then the declarations
+fix: the text at app:2:1
+
+r-use-case-of-path.mlt
+what: unknown-file
+where: app:1:6
+why: shop/Price is not in the program
+want: a file that comes earlier; files cannot use each other in a circle
+fix: the text at app:1:6
+
+r-use-is-reserved.mlt
+what: bad-name
+where: 1:37 main body
+why: use is a reserved word
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename use at 1:37 and every use of it
+
+r-use-itself.mlt
+what: unknown-file
+where: app:1:6
+why: app is this file
+want: a file that comes earlier; files cannot use each other in a circle
+fix: the text at app:1:6
+
+r-use-later-file.mlt
+what: unknown-file
+where: a:1:6
+why: b comes later in the program
+want: a file that comes earlier; files cannot use each other in a circle
+fix: the text at a:1:6
+
+r-use-missing-file.mlt
+what: unknown-file
+where: app:1:6
+why: shop/price is not in the program
+want: a file that comes earlier; files cannot use each other in a circle
+fix: the text at app:1:6
+
+r-use-no-path.mlt
+what: bad-form
+where: app:1:1
+why: (use)
+want: (use PATH), or (use PATH as NAME) when two last parts are the same
+fix: the text at app:1:1
+
+r-use-not-used.mlt
+what: unused-use
+where: app:1:1
+why: nothing of shop/price is used in this file
+want: only use lines that are needed
+fix: remove (use shop/price) at app:1:1
+
+r-use-path-in-brackets.mlt
+what: bad-form
+where: app:1:1
+why: (use (m))
+want: (use PATH), or (use PATH as NAME) when two last parts are the same
+fix: the text at app:1:1
+
+r-use-twice.mlt
+what: name-in-use
+where: app:2:6
+why: shop/price is already used at app:1:1
+want: one use line for each file
+fix: remove (use shop/price) at app:2:1
+
+r-use-two-paths.mlt
+what: bad-form
+where: app:1:1
+why: (use a/t b/t)
+want: (use PATH), or (use PATH as NAME) when two last parts are the same
+fix: the text at app:1:1
+
+r-use-without-file.mlt
+what: bad-form
+where: 1:1
+why: (use shop/price)
+want: a program whose first line is (file PATH); a file with use or export must be joined with the files it uses first
+fix: the text at 1:1
+
+r-whole-path-as-prefix.mlt
+what: unknown-name
+where: app:2:32 main body
+why: shop/price.RATE is not visible here
+want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+fix: the text at app:2:32
+
+r-wrong-type-shown-without-use.mlt
+what: wrong-type
+where: app:2:37 main body
+why: (order.when (order.make 1)) is util/date.Date
+want: int for +
+fix: the text at app:2:37
+
+s-const-shown.mlt
+what: divide-by-zero
+where: app:2:32 main body
+why: (/ 1 0); price.RATE = 7
+want: a divisor that is not 0
+fix: the expression at app:2:32
+
+s-data-made-across.mlt
+what: data-invalid
+where: shop/price:3:43 Money requires 1, called from app:2:37 main
+why: satang = -1
+want: (>= satang 0)
+fix: the value made at app:2:37, or requires 1 of Money
+
+s-data-requires-calls-across.mlt
+what: requires-false
+where: shop/price:6:36 hidden requires 1, called from shop/price:7:40 total, called from app:2:33 Q, called from app:3:37 main
+why: n = 1000
+want: (< n 1000)
+fix: the call at shop/price:7:40, or requires 1 of hidden
+
+s-ensures-across.mlt
+what: ensures-false
+where: m:3:12 f ensures 1, called from app:2:32 main
+why: result = 0
+want: (> result 0)
+fix: the body of f at m:4:3, or ensures 1 of f
+
+s-private-helper-called-across.mlt
+what: requires-false
+where: shop/price:6:36 hidden requires 1, called from shop/price:7:40 total, called from app:3:3 main
+why: n = 1000
+want: (< n 1000)
+fix: the call at shop/price:7:40, or requires 1 of hidden
+
+s-value-of-file-without-use.mlt
+what: requires-false
+where: app:2:39 f requires 1, called from app:3:32 main
+why: o = (order.Order (id 4) (when (util/date.Date (n 5))))
+want: (< (get o id) 1)
+fix: the call at app:3:32, or requires 1 of f
+
+s-value-shown-as-this-file-writes.mlt
+what: requires-false
+where: app:2:37 f requires 1, called from app:3:32 main
+why: p = (price.Card (last4 3))
+want: (= (compare p (price.Cash)) 0)
+fix: the call at app:3:32, or requires 1 of f
+
+s-value-shown-in-own-file.mlt
+what: requires-false
+where: m:3:29 f requires 1, called from app:2:32 main
+why: t = (T (n 1))
+want: (> (get t n) 5)
+fix: the call at app:2:32, or requires 1 of f
+
+s-value-shown-with-as.mlt
+what: requires-false
+where: app:3:33 f requires 1, called from app:4:32 main
+why: x = (a_t.T (n 1))
+want: (= (get x n) (b_t.f))
+fix: the call at app:4:32, or requires 1 of f

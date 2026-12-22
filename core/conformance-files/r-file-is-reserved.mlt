@@ -1,0 +1,2 @@
+(fn f ((file int)) int (ensures true) file)
+(fn main () int (ensures true) 1)

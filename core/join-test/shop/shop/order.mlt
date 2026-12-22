@@ -1,0 +1,7 @@
+(use util/money)
+(export total)
+
+(fn total ((qty int)) money.Money
+  (requires (> qty 0))
+  (ensures true)
+  (money.Money (satang (* qty 100))))

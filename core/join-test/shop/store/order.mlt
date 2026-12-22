@@ -1,0 +1,3 @@
+(use util/money)
+(export cost)
+(fn cost ((qty int)) money.Money (ensures true) (money.Money (satang (* qty 30))))

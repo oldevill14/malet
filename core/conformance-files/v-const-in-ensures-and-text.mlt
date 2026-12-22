@@ -1,0 +1,6 @@
+(file m)
+(export WORD)
+(const WORD "abc")
+(file app)
+(use m)
+(fn main () int (ensures (= result (len m.WORD))) (len m.WORD))

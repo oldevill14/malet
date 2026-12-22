@@ -1,0 +1,2 @@
+(use shop/Price)
+(fn main () int (ensures true) Price.K)

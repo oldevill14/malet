@@ -1,0 +1,2 @@
+ (file other)
+(fn main () int (ensures true) 1)

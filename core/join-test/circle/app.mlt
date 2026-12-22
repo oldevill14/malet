@@ -1,0 +1,2 @@
+(use a/x)
+(fn main () int (ensures true) (x.f))

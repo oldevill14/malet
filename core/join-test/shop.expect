@@ -1,0 +1,27 @@
+(file util/money)
+(export Money add)
+(data Money (Money (satang int) (requires (>= satang 0))))
+
+(fn add ((a Money) (b Money)) Money
+  (ensures true)
+  (Money (satang (+ (get a satang) (get b satang)))))
+(file shop/order)
+(use util/money)
+(export total)
+
+(fn total ((qty int)) money.Money
+  (requires (> qty 0))
+  (ensures true)
+  (money.Money (satang (* qty 100))))
+(file store/order)
+(use util/money)
+(export cost)
+(fn cost ((qty int)) money.Money (ensures true) (money.Money (satang (* qty 30))))
+(file app)
+(use shop/order as shop_order)
+(use store/order as store_order)
+(use util/money)
+
+(fn main () int
+  (ensures (> result 0))
+  (get (money.add (shop_order.total 3) (store_order.cost 2)) satang))

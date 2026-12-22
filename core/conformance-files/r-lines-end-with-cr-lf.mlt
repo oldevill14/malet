@@ -1,0 +1,5 @@
+(file m)
+(const K 1)
+(file app)
+(const K 2)
+(fn main () int (ensures true) true)

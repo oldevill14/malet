@@ -1,0 +1,6 @@
+(file m)
+(export f)
+(data T (T (n int)))
+(fn f ((t T)) int (ensures true) 1)
+(file app)
+(fn main () int (ensures true) 1)

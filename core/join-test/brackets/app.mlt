@@ -1,0 +1,2 @@
+(use b)
+(fn main () int (ensures true) b.K)

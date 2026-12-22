@@ -1,0 +1,7 @@
+(file m)
+(export f)
+(fn f ((r raw)) seq (ensures true) (check s r true s ""))
+(file app)
+(use m)
+(fn g ((r raw)) seq (ensures true) (m.f r))
+(fn main () int (ensures true) 1)

@@ -1,0 +1,2 @@
+(use ../missing/app)
+(fn main () int (ensures true) 1)

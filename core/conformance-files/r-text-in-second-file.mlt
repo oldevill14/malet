@@ -1,0 +1,6 @@
+(file m)
+(const A "a")
+(file app)
+
+(const B "\zz")
+(fn main () int (ensures true) 1)

@@ -1,0 +1,132 @@
+f-refuse-across.mlt refuse
+r-as-missing-on-one.mlt reject
+r-as-missing.mlt reject
+r-as-not-needed.mlt reject
+r-as-other-name.mlt reject
+r-as-still-same.mlt reject
+r-as-without-name.mlt reject
+r-brackets-extra-in-first-file.mlt reject
+r-brackets-first-file.mlt reject
+r-brackets-missing-then-extra-in-next-file.mlt reject
+r-brackets-use-line.mlt reject
+r-case-as-type-across.mlt reject
+r-case-as-value-across.mlt reject
+r-character-in-second-file.mlt reject
+r-const-called-across.mlt reject
+r-dot-name-without-file.mlt reject
+r-error-in-first-file-first.mlt reject
+r-export-case.mlt reject
+r-export-empty.mlt reject
+r-export-fault.mlt reject
+r-export-is-reserved.mlt reject
+r-export-name-of-other-file.mlt reject
+r-export-twice-in-line.mlt reject
+r-export-two-lines.mlt reject
+r-export-type-in-field.mlt reject
+r-export-type-in-parameter.mlt reject
+r-export-type-in-result.mlt reject
+r-export-type-with-raw.mlt reject
+r-export-unknown.mlt reject
+r-export-without-file.mlt reject
+r-fault-declared-in-second-file.mlt reject
+r-fault-with-prefix.mlt reject
+r-field-order-across.mlt reject
+r-field-unknown-across.mlt reject
+r-field-with-prefix.mlt reject
+r-file-after-declarations.mlt reject
+r-file-inside-function.mlt reject
+r-file-is-reserved.mlt reject
+r-file-no-path.mlt reject
+r-file-not-at-line-start.mlt reject
+r-file-something-after.mlt reject
+r-file-twice.mlt reject
+r-file-two-spaces.mlt reject
+r-function-as-type-across.mlt reject
+r-function-as-value-across.mlt reject
+r-last-file-empty.mlt reject
+r-let-name-with-dot.mlt reject
+r-lines-end-with-cr-lf.mlt reject
+r-main-not-in-last.mlt reject
+r-main-only-in-first.mlt reject
+r-match-case-missing.mlt reject
+r-name-with-dot-declared.mlt reject
+r-no-main-in-last.mlt reject
+r-not-declared-in-other-file.mlt reject
+r-not-exported-const.mlt reject
+r-not-exported-function.mlt reject
+r-not-exported-type.mlt reject
+r-open-third-file-get.mlt reject
+r-open-third-file-match.mlt reject
+r-open-third-file-with.mlt reject
+r-own-prefix.mlt reject
+r-path-absolute.mlt reject
+r-path-dots.mlt reject
+r-path-extension.mlt reject
+r-path-in-text.mlt reject
+r-path-slash-at-end.mlt reject
+r-prefix-of-third-file.mlt reject
+r-prefix-without-use.mlt reject
+r-same-type-name-in-seq.mlt reject
+r-same-type-name-two-files.mlt reject
+r-short-case-in-match.mlt reject
+r-short-name-of-other-file.mlt reject
+r-text-in-second-file.mlt reject
+r-type-as-function-across.mlt reject
+r-use-after-declaration.mlt reject
+r-use-after-export.mlt reject
+r-use-case-of-path.mlt reject
+r-use-is-reserved.mlt reject
+r-use-itself.mlt reject
+r-use-later-file.mlt reject
+r-use-missing-file.mlt reject
+r-use-no-path.mlt reject
+r-use-not-used.mlt reject
+r-use-path-in-brackets.mlt reject
+r-use-twice.mlt reject
+r-use-two-paths.mlt reject
+r-use-without-file.mlt reject
+r-whole-path-as-prefix.mlt reject
+r-wrong-type-shown-without-use.mlt reject
+s-const-shown.mlt stop
+s-data-made-across.mlt stop
+s-data-requires-calls-across.mlt stop
+s-ensures-across.mlt stop
+s-private-helper-called-across.mlt stop
+s-value-of-file-without-use.mlt stop
+s-value-shown-as-this-file-writes.mlt stop
+s-value-shown-in-own-file.mlt stop
+s-value-shown-with-as.mlt stop
+v-as-both.mlt value 12
+v-as-is-a-name.mlt value 2
+v-as-type-same-elsewhere.mlt value 3
+v-as-with-root-file.mlt value 14
+v-const-in-ensures-and-text.mlt value 3
+v-const.mlt value 7
+v-example.mlt value 107
+v-export-function-with-raw.mlt value 1
+v-export-in-last-file.mlt value 1
+v-fault-everywhere.mlt value 5
+v-file-not-used-and-empty.mlt value 1
+v-file-without-export.mlt value 1
+v-main-takes-raw.mlt output
+v-main-type-not-function.mlt value 1
+v-map-key-and-compare.mlt value -1
+v-match-cases.mlt value 42
+v-match-one-case-type.mlt value 8
+v-one-file.mlt value 1
+v-only-in-requires-of-data.mlt value 2
+v-own-name-as-exported.mlt value 6
+v-own-type-as-exported.mlt value 12
+v-path-with-reserved-words.mlt value 1
+v-paths-differ-in-case.mlt value 1
+v-private-helper-same-name.mlt value 11
+v-private-type-with-raw.mlt value 1
+v-third-file-type-opened-with-use.mlt value 5
+v-third-file-type-passed.mlt value 0
+v-two-forms-in-one-line.mlt value 1
+v-type-in-signature-and-field.mlt value 100
+v-type-inside-made-types.mlt value 3
+v-type-same-through-two-ways.mlt value 6
+v-value-named-as-exported.mlt value 4
+v-value-named-as-prefix.mlt value 4
+v-with.mlt value 9

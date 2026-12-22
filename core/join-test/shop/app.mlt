@@ -1,0 +1,7 @@
+(use shop/order as shop_order)
+(use store/order as store_order)
+(use util/money)
+
+(fn main () int
+  (ensures (> result 0))
+  (get (money.add (shop_order.total 3) (store_order.cost 2)) satang))

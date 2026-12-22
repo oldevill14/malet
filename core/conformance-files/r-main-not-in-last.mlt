@@ -1,0 +1,4 @@
+(file m)
+(fn main () int (ensures true) 1)
+(file app)
+(fn main () int (ensures true) 1)

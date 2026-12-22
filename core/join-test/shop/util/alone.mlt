@@ -1,0 +1,1 @@
+(fn f () int (ensures true) not_used_by_app)

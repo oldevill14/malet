@@ -1,0 +1,5 @@
+(file m)
+(export Pay Cash)
+(data Pay (Cash) (Card))
+(file app)
+(fn main () int (ensures true) 1)

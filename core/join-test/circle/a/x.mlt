@@ -1,0 +1,3 @@
+(use a/y)
+(export f)
+(fn f () int (ensures true) (y.g))

@@ -1,0 +1,4 @@
+(file m)
+(const A "a")
+(file app)
+(fn main () int (ensures true) ก)

@@ -1,0 +1,6 @@
+(file m)
+(export id)
+(fn id ((s seq)) seq (ensures true) s)
+(file app)
+(use m)
+(fn main ((r raw)) seq (ensures true) (check s r true (m.id s) (refuse "x")))

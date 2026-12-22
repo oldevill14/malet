@@ -3,7 +3,7 @@
 ## อ่านก่อนลงมือ
 
 - หลักของภาษาและสิ่งที่ตัดสินแล้ว: `docs/01-principles.md`
-- ข้อกำหนดของแกน: `docs/03-core-spec.md` ชุดทดสอบกลาง: `core/conformance/` `core/conformance-io/` และ `core/conformance-data/` (ชุดที่สองเมล็ดรองรับตั้งแต่รุ่นที่หก ชุดที่สามเมล็ดยังไม่รองรับ)
+- ข้อกำหนดของแกน: `docs/03-core-spec.md` ชุดทดสอบกลาง: `core/conformance/` `core/conformance-io/` `core/conformance-data/` และ `core/conformance-files/` (ชุดที่สองเมล็ดรองรับตั้งแต่รุ่นที่หก สองชุดหลังเมล็ดยังไม่รองรับ)
 - ที่มาของทุกอย่าง: `docs/00-history.md`
 
 ## กฎของสายเมล็ด
@@ -29,6 +29,9 @@
 python3 core/ref.py --suite core/conformance   # ตัวรันอ้างอิงกับชุดทดสอบกลาง
 python3 core/ref.py --suite core/conformance-io   # ข้อความ แถว การรับส่งข้อมูล คำสั่งระดับบิต
 python3 core/ref.py --suite core/conformance-data   # ข้อมูลที่ประกาศเอง แถวของชนิดอื่น ตารางค้น muldiv UTF-8 ในข้อความ ค่าคงที่ เลขฐานสิบหก try (เมล็ดยังไม่รองรับ)
+python3 core/ref.py --suite core/conformance-files   # โปรแกรมหลายไฟล์ (เมล็ดยังไม่รองรับ)
+core/join-test/test.sh                         # เทสต์ของเครื่องมือรวมไฟล์
+python3 core/ref.py --root DIR PATH > OUT.mlt  # รวม DIR/PATH.mlt กับทุกไฟล์ที่มันใช้เป็นโปรแกรมก้อนเดียว
 python3 core/model.py --seed 1                 # สุ่มเทียบแถว ตาราง set compare muldiv กับแบบจำลองไพธอน เปลี่ยนเลข seed ทุกครั้งที่แก้
 python3 core/ref.py --in DATA FILE.mlt         # รันโปรแกรมเดียวโดยให้ไฟล์ DATA เป็นข้อมูลเข้า ถ้าไม่ใส่ --in อ่านจาก stdin
 cd seed && ./build.sh seed05                   # สร้างเมล็ดจากไฟล์ .hex

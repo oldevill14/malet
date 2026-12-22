@@ -1,0 +1,5 @@
+(file m)
+(export T)
+(data T (T (r (opt raw))))
+(file app)
+(fn main () int (ensures true) 1)

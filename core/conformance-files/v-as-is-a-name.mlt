@@ -1,0 +1,3 @@
+(file app)
+(fn as ((as_of int)) int (ensures true) as_of)
+(fn main () int (ensures true) (let half_up 2 (as half_up)))

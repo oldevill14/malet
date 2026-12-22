@@ -1,0 +1,6 @@
+(file m)
+(data T (T))
+(file app)
+(use m)
+(fn f ((t m.T)) int (ensures true) 1)
+(fn main () int (ensures true) 1)

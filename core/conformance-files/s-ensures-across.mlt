@@ -1,0 +1,8 @@
+(file m)
+(export f)
+(fn f ((n int)) int
+  (ensures (> result 0))
+  n)
+(file app)
+(use m)
+(fn main () int (ensures true) (m.f 0))

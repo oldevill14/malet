@@ -1,0 +1,7 @@
+(file m)
+(export f)
+(data R (R (r raw)))
+(fn f () int (ensures true) 1)
+(file app)
+(use m)
+(fn main () int (ensures true) (m.f))

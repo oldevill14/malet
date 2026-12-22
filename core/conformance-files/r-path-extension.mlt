@@ -1,0 +1,2 @@
+(file app.mlt)
+(fn main () int (ensures true) 1)
