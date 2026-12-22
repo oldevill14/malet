@@ -3,7 +3,7 @@
 ## อ่านก่อนลงมือ
 
 - หลักของภาษาและสิ่งที่ตัดสินแล้ว: `docs/01-principles.md`
-- ข้อกำหนดของแกน: `docs/03-core-spec.md` ชุดทดสอบกลาง: `core/conformance/` `core/conformance-io/` `core/conformance-data/` `core/conformance-files/` `core/conformance-act/` และ `core/conformance-par/` (ชุดที่สองเมล็ดรองรับตั้งแต่รุ่นที่หก สี่ชุดหลังเมล็ดยังไม่รองรับ ชุดสุดท้ายตัวแปลก็ยังไม่รองรับ)
+- ข้อกำหนดของแกน: `docs/03-core-spec.md` ชุดทดสอบกลาง: `core/conformance/` `core/conformance-io/` `core/conformance-data/` `core/conformance-files/` `core/conformance-act/` และ `core/conformance-par/` (ชุดที่สองเมล็ดรองรับตั้งแต่รุ่นที่หก สี่ชุดหลังเมล็ดยังไม่รองรับ)
 - ที่มาของทุกอย่าง: `docs/00-history.md`
 - คู่มือเขียนโปรแกรมภาษานี้ (อังกฤษ): `docs/05-manual.md`
 
@@ -13,7 +13,9 @@
 - เครื่องมือที่ใช้ได้: ตัวเขียนไบต์ลงไฟล์ (`sed` `xxd`) ตัวคำนวณค่าตรวจสอบ (`shasum`) และเครื่องมืออ่านอย่างเดียวเพื่อตรวจ
 - `core/ref.py` `core/real.py` `core/fuzz.py` `core/model.py` และเครื่องมือใน `measure-*/` เป็นไพธอน อยู่นอกสายของเมล็ด ใช้เทียบผลเท่านั้น
 - ในไฟล์ `.hex` เว้นระหว่างไบต์ช่องเดียว `xxd -r` หยุดอ่านบรรทัดเมื่อเจอสองช่องว่าง
-- รูทีนตอนรันของตัวแปล (`runtime_plain` `runtime_checked` ใน `compiler/compiler.mlt`) แก้ที่ `compiler/runtime.asm` แล้วรัน `tests/runtime.sh write` ซึ่งใช้ตัวประกอบรหัสของเราเอง `compiler/assemble.mlt` ห้ามแก้ตัวเลขในตัวแปลด้วยมือ และห้ามใช้ตัวประกอบรหัสของภาษาอื่น
+- รูทีนตอนรันของตัวแปล (`runtime_plain` `acts_plain` `runtime_checked` `acts_checked` ใน `compiler/compiler.mlt`) แก้ที่ `compiler/runtime.asm` แล้วรัน `tests/runtime.sh write` ซึ่งใช้ตัวประกอบรหัสของเราเอง `compiler/assemble.mlt` ห้ามแก้ตัวเลขในตัวแปลด้วยมือ และห้ามใช้ตัวประกอบรหัสของภาษาอื่น
+- การกระทำของจริงในตัวแปล (`act_text` ใน `compiler/compiler.mlt`) เขียนด้วยภาษานี้เอง ชื่อขึ้นต้นด้วย `$` ซึ่งผู้ใช้เขียนไม่ได้ รหัสเครื่องที่เพิ่มมีแค่ส่วนหลัง `only acts` ใน `runtime.asm` แก้แล้วรัน `tests/native-act.py` ทั้งตัวแปลปกติและแบบตรวจ
+- `par` ในตัวแปล (`par_text` ใน `compiler/compiler.mlt`) เขียนด้วยภาษานี้เอง ใช้เลขของที่อยู่ล้วน ไม่มีการนับผู้ถือ จึงห้ามถือค่าของผู้ใช้ไว้ คำที่เพิ่ม (`$ask` `$store` `$base` `$carve` `$clock` `$pace`) วางรหัสในที่ ไม่แตะ `runtime.asm` ปกติ `par` เล็ก ๆ ไม่ใช้ผู้ช่วยคำนวณเลย เมื่อแก้จึงต้องรัน `tests/par.py` และ `tests/fuzz-data.py --par` กับตัวแปลที่ตั้ง `par_wait` เป็น -1 ซึ่งใช้ผู้ช่วยคำนวณทุกครั้ง (`tests/self.sh` สร้างให้)
 - ถ้าที่อยู่ของรูทีนเลื่อน ตัวประกอบรหัสจะปฏิเสธพร้อมเลขใหม่ ให้แก้บรรทัด `place` ใน `runtime.asm` และค่าคงที่ `..._CODE` ใน `compiler.mlt` ให้ตรงกัน
 - ฐานต้องใช้ได้ทุกอุปกรณ์ ฐานที่ติดระบบเดียวถือว่าผิด
 
@@ -35,7 +37,7 @@ python3 core/ref.py --suite core/conformance-io   # ข้อความ แถ
 python3 core/ref.py --suite core/conformance-data   # ข้อมูลที่ประกาศเอง แถวของชนิดอื่น ตารางค้น muldiv UTF-8 ในข้อความ ค่าคงที่ เลขฐานสิบหก try ผลของ loop note (เมล็ดยังไม่รองรับ)
 python3 core/ref.py --suite core/conformance-files   # โปรแกรมหลายไฟล์ (เมล็ดยังไม่รองรับ)
 python3 core/ref.py --suite core/conformance-act   # การกระทำภายนอก เทสต์ในโปรแกรม บริการ กับของจำลอง (เมล็ดยังไม่รองรับ)
-python3 core/ref.py --suite core/conformance-par   # การคำนวณขนาน par (เมล็ดและตัวแปลยังไม่รองรับ)
+python3 core/ref.py --suite core/conformance-par   # การคำนวณขนาน par (เมล็ดยังไม่รองรับ)
 python3 core/ref.py --test FILE.mlt            # รันทุก test ในโปรแกรม แล้วรันซ้ำโดยให้การกระทำล้มทีละครั้ง
 python3 core/ref.py --grant db=FILE --grant g=gate --grant out=8080 FILE.mlt   # รันบริการหรือ main ที่มีสิทธิ์กับของจริง (ข้อกำหนด 12.8)
 python3 core/real-test/run.py --seed 1         # เทสต์ของการรันกับของจริง เฉพาะ 127.0.0.1 และโฟลเดอร์ชั่วคราว ราวสองนาที
@@ -48,11 +50,14 @@ cd seed && ./test.sh                           # เทสต์ของเม�
 cd seed && ./limits.sh seed05                  # ขีดขนาด การอ่านเข้า และไฟล์ผลลัพธ์
 python3 core/fuzz.py --seed 1 --count 300      # สุ่มโปรแกรมเทียบผล เปลี่ยนเลข seed ทุกครั้งที่แก้เมล็ด
 cd seed && ./conform.sh seed05 -v              # เมล็ดกับชุดทดสอบกลาง แสดงกรณีที่ไม่ตรง
+python3 tests/suite.py -v --with EXE core/conformance-act   # ตัวแปลที่แปลแล้ว (EXE) ตรวจกฎของข้อกำหนดส่วนที่ 12 ตรงกับตัวรันอ้างอิง บริการและ main ที่มี net gate ได้ limit เทสต์ในโปรแกรมถูกตรวจแล้วทิ้ง
+python3 tests/native-act.py EXE                # โปรแกรมที่ main มี files store clock random เป็นไฟล์ที่รันได้ เทียบกับ ref.py --grant ในสองโฟลเดอร์ที่เหมือนกัน รวมสมุดบันทึกที่เสีย ถูกฆ่ากลางทาง และเปิดสลับกัน ตัวแปลแบบตรวจเติมคำว่า checking เติมชื่อส่วนเพื่อรันเฉพาะส่วน เช่น journal
 python3 tests/manual.py                        # ทุกโปรแกรมใน docs/05-manual.md ให้ผลตรงกับที่เขียนไว้ แก้คู่มือหรือข้อกำหนดเมื่อใดให้รัน
 python3 tests/std/run.py                       # ไลบรารีพื้นฐานใน std/ เทียบกับไพธอน
 python3 tests/fuzz-data.py EXE --seed 1 --count 1500   # สุ่มโปรแกรมที่มี data opt res แถว compare muldiv และหลายไฟล์ เทียบตัวแปลที่แปลแล้ว (EXE) กับตัวรันอ้างอิง
 python3 core/ref.py --in FILE.mlt tools/format.mlt   # จัดหน้าโปรแกรมเป็นรูปเดียว (กฎในข้อ 19 ของคู่มือ) ไฟล์เดิมใน std/ และ compiler/ ยังไม่ได้จัด
 python3 tests/format.py                        # ตัวจัดหน้ากับ .mlt ทุกไฟล์: คำเดิม ผลเดิม รูปเดียว ปฏิเสธถูกที่ ราวหนึ่งนาที แก้ tools/format.mlt เมื่อใดให้รัน
+python3 tests/par.py EXE                       # ผู้ช่วยคำนวณของ par: ไม่เหลือโปรเซส ไฟล์ หรือหน่วยความจำ เมื่อตัวใดตัวหนึ่งถูกฆ่า ผลใหญ่ ช่วงใหญ่ และเหตุหยุดของ NAME ที่น้อยที่สุด
 tests/self.sh                                 # ตัวแปลใน compiler/ แปลตัวเอง (จากเมล็ดและจากตัวรันอ้างอิง) แล้วรันทุกชุด
 tests/runtime.sh                              # รูทีนตอนรันจาก compiler/runtime.asm ตรงกับที่อยู่ในตัวแปล และทุกคำสั่งอ่านกลับได้ตรง
 cd seed && ./conform-io.sh seed06 -v           # เมล็ดรุ่นที่หกกับชุดทดสอบข้อความ แถว การรับส่งข้อมูล คำสั่งระดับบิต

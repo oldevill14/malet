@@ -45,16 +45,39 @@
 (fn USE () int (ensures true) 63)
 (fn EXPORT () int (ensures true) 64)
 (fn FILE () int (ensures true) 65)
+(fn ACTOR () int (ensures true) 66)
+(fn GATE () int (ensures true) 73)
+(fn DO () int (ensures true) 74)
+(fn NARROW () int (ensures true) 75)
+(fn TEST () int (ensures true) 76)
+(fn FAKE () int (ensures true) 77)
+(fn ACTED () int (ensures true) 78)
+(fn STOPPED () int (ensures true) 79)
+(fn FAILS () int (ensures true) 80)
 (fn WORD_AT () int (ensures true) 86)
+(note "($sys a b c d e f n) calls the system with number n: its answer, or 0 less the number of the error. ($put a v) stores the low byte of v at address a and gives a. ($raw s) is s as bytes from outside.")
+(fn SYS () int (ensures true) 87)
+(fn BYTE () int (ensures true) 88)
+(fn RAW_OF () int (ensures true) 89)
 (fn NAME () int (ensures true) 90)
 (fn NUMBER () int (ensures true) 91)
 (fn TEXT () int (ensures true) 92)
 (fn BUILD () int (ensures true) 95)
+(note "The words that only the functions of par use: ($p_ask a b c d e f n) is $sys written in place, ($p_store a v) stores the word v at address a and gives a, ($p_base 0) is where storage begins, ($p_carve n) takes n new words of storage and gives their address, ($p_clock 0) counts and ($p_pace 0) says how often a second.")
+(fn ASK () int (ensures true) 96)
+(fn PACE () int (ensures true) 101)
+(fn is_inline ((h int)) bool (ensures true) (and (>= h (ASK)) (<= h (PACE))))
+(fn PAR () int (ensures true) 104)
 (fn DOTTED () int (ensures true) 93)
 (fn PATH () int (ensures true) 94)
 (fn keyword_text () seq (ensures true)
   "( ) fn requires ensures let loop next if and or not true false result int bool + - * / % < <= > >= = != band bor bxor shl shr at push len seq raw done check refuse data get with match empty Some None Ok Err map opt res set mget mput mdel mkey compare muldiv const try use export file actor files clock random net post store gate do narrow test fake acted stopped failed")
 (fn first_line () seq (ensures true) "(data Fault (Fault (code int) (what seq)))\0a")
+(note "What a program that has a word of section 12 begins with, and the numbers of the types that its actions give: (res int), (seq seq), (res (seq seq)), (res raw), Entry, (seq Entry), (res (seq Entry)). Entry begins at token 15.")
+(fn acts_line () seq (ensures true) "(data Fault (Fault (code int) (what seq))) (data Entry (Added (no int) (time int) (who seq) (from seq) (topic seq) (body raw)) (Saved (no int) (time int) (who seq) (body raw)) (Erased (no int) (time int) (who seq))) (data Event (Request (id int) (body raw)) (Answer (tag int) (body (res raw))) (Tick (now int)))\0a")
+(fn acts_types () seq (ensures true) "*\00\00\005\10\00\00%%\00\005B\00\005&\00\01*\0f\00\01%E\00\015F\00\01")
+(fn RES_INT () int (ensures true) 65)
+(fn SEQS () int (ensures true) 66)
 (fn FAULT () int (ensures true) 64)
 (fn FIRST () int (ensures true) 15)
 (fn FUNC () int (ensures true) 1)
@@ -81,6 +104,22 @@
 (fn FIELD () int (ensures true) 22)
 (fn ROUND () int (ensures true) 23)
 (fn MAKER () int (ensures true) 24)
+(fn VERB () int (ensures true) 25)
+(fn TESTER () int (ensures true) 26)
+(fn FAKES () int (ensures true) 27)
+(fn FAKED () int (ensures true) 28)
+(fn FAKING () int (ensures true) 29)
+(fn SORT () int (ensures true) 30)
+(note "The types of section 12 are numbered below every other type: an actor, then the capabilities in the order of their words.")
+(fn PERSON () int (ensures true) 3)
+(fn FILES () int (ensures true) 4)
+(fn CLOCK () int (ensures true) 5)
+(fn RANDOM () int (ensures true) 6)
+(fn NET () int (ensures true) 7)
+(fn POST () int (ensures true) 8)
+(fn STORE () int (ensures true) 9)
+(fn sort_type ((k int)) int (ensures true) (- k 63))
+(fn is_cap ((y int)) bool (ensures true) (and (>= y (FILES)) (<= y (sort_type (GATE)))))
 (fn is_digit ((c int)) bool (ensures true) (and (>= c 48) (<= c 57)))
 (fn is_letter ((c int)) bool (ensures true)
   (or (= c 95) (or (and (>= c 65) (<= c 90)) (and (>= c 97) (<= c 122)))))
@@ -109,7 +148,7 @@
 (fn word_key ((s seq) (a int) (n int)) int (ensures true)
   (if (> n 8) -1
     (loop k 0 (- n 1) ((v 0)) (let c (at s (+ a k)) (done (> c 126) -1 (next (+ (* v 256) c)))))))
-(fn internal_words () seq (ensures true) " $add $sub $mul $high $udiv $load")
+(fn internal_words () seq (ensures true) " $add $sub $mul $high $udiv $load $sys $put $raw ( ( ( ( ( ( $p_ask $p_store $p_base $p_carve $p_clock $p_pace")
 (fn given_names () seq (ensures true) " ( ( ( ( ( ( ( ( ( ( ( ( ( ( ( Entry Added Saved Erased Event Request Answer Tick")
 (fn word_keys ((s seq)) seq (ensures true)
   (let words (scan s)
@@ -205,8 +244,8 @@
           (NUMBER) 0))))))
 (fn classify ((s seq) (a int) (n int) (keys seq)) int (ensures true)
   (let v (word_key s a n)
-    (let k (loop i 0 (- (len keys) 1) ((found 0)) (done (= (at keys i) v) (+ i 1) (next 0)))
-      (if (> k 0) k (free_word s a n)))))
+    (let k (if (= v 7364978) (PAR) (loop i 0 (- (len keys) 1) ((found 0)) (done (= (at keys i) v) (+ i 1) (next 0))))
+      (if (> k 0) k (if (if (> (len keys) 80) (and (= (at keys 80) 610362468) (= (at s a) 36)) false) (if (all_in_name s (+ a 1) (- n 1) true) (NAME) 0) (free_word s a n))))))
 (fn links ((s seq) (words seq) (keys seq)) seq
   (ensures (= (% (len result) 5) 0))
   (let n (/ (len words) 2)
@@ -276,7 +315,7 @@
       (done (and (and (!= want (ANY)) (> (end t f) i)) (= (at s 0) 40)) -1
         (let h (head_of t f)
           (let hit
-              (if (and (or (= h want) (and (= want (ANY)) (or (= h (FN)) (or (= h (DATA)) (= h (NAMED))))))
+              (if (and (or (= h want) (and (= want (ANY)) (or (or (= h (FN)) (= h (TEST))) (or (= h (DATA)) (= h (NAMED))))))
                     (and (= (size t (+ f 2)) n) (same s (origin t (+ f 2)) s a n))) (+ f 2)
                 (if (and (= h (DATA)) (or (= want (ANY)) (= want (CASE)))) (case_named s t f i a n) -1))
             (done (>= hit 0) hit (next -1 (+ (end t f) 1)))))))))
@@ -319,16 +358,20 @@
   (if (or (is_binary h) (or (= h (AND)) (= h (OR)))) 3
     (if (or (= h (IF)) (or (= h (LET)) (or (= h (TRY)) (= h (REPLACE))))) 4
       (if (or (= h (LOOP)) (= h (CHECK))) 6
-        (if (= h (MULDIV)) 5
+        (if (or (= h (MULDIV)) (= h (PAR))) 5
+        (if (is_inline h) (if (= h (ASK)) 8 (if (= h 97) 3 2))
         (if (= h 56) 4
-        (if (or (or (= h (PICK)) (= h (ERR))) (and (>= h (MGET)) (<= h (MKEY)))) 3
-          (if (or (or (= h (NOT)) (or (= h (LEN)) (= h (REFUSE)))) (and (>= h (EMPTY)) (<= h (OK)))) 2 -1))))))))
+        (if (= h (SYS)) 8
+        (if (= h (BYTE)) 3
+        (if (= h (RAW_OF)) 2
+        (if (or (or (= h (PICK)) (= h (ERR))) (or (and (>= h (MGET)) (<= h (MKEY))) (or (= h (NARROW)) (= h (FAKE))))) 3
+          (if (or (or (= h (NOT)) (or (= h (LEN)) (= h (REFUSE)))) (or (and (>= h (EMPTY)) (<= h (OK))) (and (>= h (ACTED)) (<= h (FAILS))))) 2 -1))))))))))))
 (fn role_in_form ((t seq) (p int) (k int) (parent_role int) (maker bool)) int (ensures true)
   (let h (head_of t p)
     (if maker (GIVEN)
     (if (= h (LET)) (if (= k 1) (FRESH) (if (= k 3) parent_role (EXPR)))
     (if (= h (LOOP)) (if (= k 1) (FRESH) (if (= k 4) (ACCS) (if (= k 5) (STEP) (EXPR))))
-    (if (or (= h (CHECK)) (= h (TRY))) (if (= k 1) (FRESH) (EXPR))
+    (if (or (= h (PAR)) (or (= h (CHECK)) (= h (TRY)))) (if (= k 1) (FRESH) (EXPR))
     (if (= h (MATCH)) (if (= k 1) (EXPR) (ARM))
     (if (= h (WITH)) (if (= k 1) (EXPR) (GIVEN))
     (if (= h (PICK)) (if (= k 1) (EXPR) (FIELD))
@@ -336,13 +379,19 @@
     (if (or (= h (EMPTY)) (= h (NONE))) (TYPE)
     (if (= h (ERR)) (if (= k 1) (TYPE) (EXPR))
     (if (and (= h (DONE)) (= k 3)) (STEP)
-      (EXPR))))))))))))))
+    (if (and (= h (DO)) (= k 2)) (VERB)
+    (if (and (= h (FAKE)) (= k 1)) (SORT)
+      (EXPR))))))))))))))))
 (fn role_from_parent ((t seq) (i int) (p int) (parent_role int) (maker bool)) int (ensures true)
   (let k (nth t i)
     (if (= parent_role (FUNC))
       (if (= k 0) (HEAD) (if (= k 1) (FRESH) (if (= k 2) (PARAMS) (if (= k 3) (TYPE)
         (if (< k (- (arity t p) 1)) (CLAUSE)
           (if (= (kind t (+ (up t (- i 1)) 1)) (ENSURES)) (EXPR) 0))))))
+    (if (= parent_role (TESTER)) (if (= k 0) (HEAD) (if (= k 1) (FRESH) (if (= k 2) (FAKES) (EXPR))))
+    (if (= parent_role (FAKES)) (FAKED)
+    (if (= parent_role (FAKED)) (if (= k 0) (FRESH) (FAKING))
+    (if (= parent_role (FAKING)) (if (= k 0) (HEAD) (if (= k 1) (SORT) (EXPR)))
     (if (= parent_role (PARAMS)) (PARAM)
     (if (= parent_role (PARAM)) (if (= k 0) (FRESH) (TYPE))
     (if (= parent_role (ACCS)) (ACC)
@@ -357,12 +406,15 @@
     (if (= parent_role (LINE)) (WORD)
     (if (= parent_role (TYPE)) (TYPE)
     (if (= parent_role (CLAUSE)) (EXPR)
-      (role_in_form t p k parent_role maker))))))))))))))))))
+      (role_in_form t p k parent_role maker))))))))))))))))))))))
 (fn list_fits ((t seq) (i int) (r int)) bool (ensures true)
   (let n (arity t i)
     (let h (kind t (+ i 1))
       (if (= r (FUNC)) (and (>= n 6) (= h (FN)))
-      (if (= r (PARAMS)) true
+      (if (or (= r (PARAMS)) (= r (FAKES))) true
+      (if (= r (TESTER)) (= n 4)
+      (if (= r (FAKED)) (= n 2)
+      (if (= r (FAKING)) (and (= h (FAKE)) (<= n 3))
       (if (= r (PARAM)) (and (= n 2) (or (<= (nth t i) 1) (or (= (kind t (- i 1)) (NAME)) (!= (head_of t (up t (- i 1))) (REQUIRES)))))
       (if (or (= r (ACC)) (or (= r (GIVEN)) (= r (ARM)))) (= n 2)
       (if (or (= r (ACCS)) (or (= r (CASE)) (= r (PATTERN)))) (>= n 1)
@@ -373,19 +425,21 @@
         (and (= n 2) (or (= h (ENSURES))
           (and (= h (REQUIRES)) (or (!= (head_of t (up t i)) (FN)) (or (= (nth t i) 4) (= (kind t (+ (up t (- i 1)) 1)) (REQUIRES)))))))
       (if (= r (STEP)) (or (= h (NEXT)) (and (or (= h (LET)) (= h (DONE))) (= n 4)))
-      (if (= r (EXPR)) (or (is_id h) (or (or (= n (parts h)) (and (= h (LOOP)) (= n 7))) (and (>= n 3) (or (= h (WITH)) (= h (MATCH))))))
-        false))))))))))))))
+      (if (= r (EXPR)) (or (is_id h) (or (or (= n (parts h)) (and (= h (LOOP)) (= n 7))) (and (>= n 3) (or (= h (DO)) (or (= h (WITH)) (= h (MATCH)))))))
+        false)))))))))))))))))
 (fn is_literal ((k int)) bool (ensures true) (or (or (= k (NUMBER)) (= k (TEXT))) (or (= k (TRUE)) (= k (FALSE)))))
 (fn word_fits ((k int) (r int)) bool (ensures true)
   (if (or (= r (HEAD)) (or (= r (MAKER)) (= r (WORD)))) true
   (if (or (= r (FRESH)) (or (= r (FIELD)) (or (= r (BIND)) (= r (ROUND))))) (= k (NAME))
-  (if (= r (TYPE)) (or (is_id k) (or (or (= k (INT)) (= k (BOOL))) (or (= k (SEQ)) (= k (RAW)))))
+  (if (= r (TYPE)) (or (is_id k) (or (or (= k (INT)) (= k (BOOL))) (or (or (= k (SEQ)) (= k (RAW))) (and (>= k (ACTOR)) (<= k (GATE))))))
+  (if (= r (VERB)) (or (= k (NAME)) (= k (ACTOR)))
+  (if (= r (SORT)) (or (= k (RAW)) (and (>= k (ACTOR)) (<= k (GATE))))
   (if (= r (LITERAL)) (is_literal k)
-    (and (= r (EXPR)) (or (is_literal k) (or (is_id k) (= k (RESULT))))))))))
+    (and (= r (EXPR)) (or (is_literal k) (or (is_id k) (= k (RESULT))))))))))))
 (fn top_role ((t seq) (i int)) int (ensures true)
   (if (!= (kind t i) (OPEN)) 0
     (let h (head_of t i)
-      (if (= h (FN)) (FUNC) (if (= h (DATA)) (DECL) (if (= h (NAMED)) (CONSTANT) (if (>= h (USE)) (if (<= h (FILE)) (LINE) 0) 0)))))))
+      (if (= h (FN)) (FUNC) (if (= h (DATA)) (DECL) (if (= h (NAMED)) (CONSTANT) (if (= h (TEST)) (TESTER) (if (>= h (USE)) (if (<= h (FILE)) (LINE) 0) 0))))))))
 (fn role ((s seq) (t seq) (roles seq) (i int)) int (ensures true)
   (let p (up t i)
     (let k (kind t i)
@@ -427,13 +481,16 @@
         (and (and (= (arity t f) 2) (and (> (names_joined s (origin t w) (size t w) 47) 0) (= (file_with s t w) -1)))
           (and (and (or (= (at s (- a 1)) 10) (= (at s (- a 1)) 13)) (= (origin t w) (+ a 6)))
             (and (= (origin t (end t f)) (- z 1)) (or (= z (len s)) (or (= (at s z) 10) (= (at s z) 13))))))))))
+(fn program_start ((s seq) (t seq)) int (ensures true)
+  (let z (loop k 0 (len s) ((v 0)) (done (= (at s k) 10) k (next 0)))
+    (loop i 0 (count t) ((f 0)) (done (> (origin t i) z) i (next 0)))))
 (fn lines_fit ((s seq) (t seq)) bool (ensures true)
-  (loop k 0 (count t) ((ok true) (f (FIRST)) (before 0))
+  (loop k 0 (count t) ((ok true) (f (program_start s t)) (before 0))
     (done (>= f (count t)) true
       (done (!= (kind t f) (OPEN)) false
       (let h (head_of t f)
         (done (and (= (top_role t f) (LINE))
-            (or (!= (head_of t (FIRST)) (FILE))
+            (or (!= (head_of t (program_start s t)) (FILE))
               (or (loop j (+ f 1) (- (end t f) 1) ((bad false)) (done (<= (kind t j) (CLOSE)) true (next bad)))
               (not (if (= h (FILE)) (file_fits s t f)
                 (and (or (= before (FILE)) (= before (USE)))
@@ -450,10 +507,10 @@
 (fn bound_by ((s seq) (t seq) (p int) (k int) (i int)) int (ensures (< result i))
   (let h (kind t (+ p 1))
     (if (= (kind t i) (RESULT)) (if (= h (ENSURES)) (up t p) -1)
-    (if (and (or (= h (LET)) (= h (TRY))) (= k 3)) (if (twin s t (+ p 2) i) (+ p 2) -1)
+    (if (or (and (= h (PAR)) (= k 4)) (and (or (= h (LET)) (= h (TRY))) (= k 3))) (if (twin s t (+ p 2) i) (+ p 2) -1)
     (if (and (= h (LOOP)) (>= k 5)) (if (and (= k 5) (twin s t (+ p 2) i)) (+ p 2) (pair_named s t (+ (child t p 4) 1) (arity t (child t p 4)) i))
     (if (and (= h (CHECK)) (or (= k 3) (= k 4))) (if (twin s t (+ p 2) i) (+ p 2) -1)
-    (if (and (= h (FN)) (>= k 4)) (pair_named s t (+ p 4) (arity t (+ p 3)) i)
+    (if (or (and (= h (FN)) (>= k 4)) (and (= h (TEST)) (= k 3))) (pair_named s t (+ p 4) (arity t (+ p 3)) i)
     (if (and (= h (OPEN)) (= k 1)) (if (= (head_of t (up t p)) (MATCH)) (bind_named s t (+ p 1) i) -1)
     (if (and (>= k 1) (!= (up t p) -1)) (if (= (head_of t (up t p)) (DATA)) (pair_named s t (+ p 2) (- (arity t p) 1) i) -1)
       -1)))))))))
@@ -470,16 +527,22 @@
         (and (= (declared s t i (NAMED)) -1) (= (pair_named s t (+ (up t p) 2) (arity t (up t p)) i) -1))
       (let hit (declared s t i (ANY))
       (if (= r (CASE)) (or (= hit -1) (and (= hit (+ (up t p) 2)) (= (arity t (up t p)) 3)))
-      (if (or (= r (FUNC)) (or (= r (DECL)) (= r (CONSTANT))))
-        (and (= hit -1) (or (not (and (= r (FUNC)) (is_word s t i "main"))) (= (home_of t i) (home_of t (- (count t) 1)))))
+      (if (or (or (= r (FUNC)) (= r (TESTER))) (or (= r (DECL)) (= r (CONSTANT))))
+        (and (= hit -1) (or (not (and (= r (FUNC)) (or (is_word s t i "main") (is_word s t i "turn")))) (= (home_of t i) (home_of t (- (count t) 1)))))
         (and (= hit -1)
           (and (= (visible s t i) -1)
             (and (or (!= r (PATTERN)) (= (bind_named s t p i) -1))
-            (or (not (or (= r (PARAM)) (= r (ACC))))
+            (or (not (or (or (= r (PARAM)) (= r (FAKED))) (= r (ACC))))
               (and (= (pair_named s t (+ (up t p) 1) (arity t (up t p)) i) -1)
-                (or (= r (PARAM)) (not (twin s t (+ (up t (up t p)) 2) i)))))))))))))))
+                (or (!= r (ACC)) (not (twin s t (+ (up t (up t p)) 2) i)))))))))))))))
 (fn rounding ((s seq) (t seq) (i int)) int (ensures true)
   (if (is_word s t i "down") 0 (if (is_word s t i "up") 1 (if (is_word s t i "half_up") 2 (if (is_word s t i "half_even") 3 -1)))))
+(fn verb_names () seq (ensures true) "read list create replace now bytes fetch reply ask append save erase size saved actor")
+(fn verb_of ((s seq) (t seq) (i int)) int (ensures true)
+  (let names (verb_names)
+    (let words (scan names)
+      (loop j 0 (- (/ (len words) 2) 1) ((found -1))
+        (done (and (= (at words (+ (* 2 j) 1)) (size t i)) (same names (at words (* 2 j)) s (origin t i) (size t i))) j (next -1))))))
 (fn less ((hit int) (n int)) int (ensures true) (if (= hit -1) -1 (- hit n)))
 (fn meaning ((s seq) (t seq) (roles seq) (i int)) int (ensures (>= result -2))
   (let r (at roles i)
@@ -490,9 +553,10 @@
         (if (= r (MAKER)) (less (declared s t i (CASE)) 1)
         (if (and (= r (TYPE)) (is_id k)) (less (declared s t i (DATA)) 2)
         (if (= r (ROUND)) (rounding s t i)
+        (if (= r (VERB)) (verb_of s t i)
         (if (and (= r (EXPR)) (or (is_id k) (= k (RESULT))))
           (let hit (if (= k (DOTTED)) -1 (visible s t i)) (if (or (>= hit 0) (= k (RESULT))) hit (declared s t i (NAMED))))
-          i))))))
+          i)))))))
         (if (= found -1) -2 found)))))
 (note "Storage begins with the heads of the lists of free boxes, then three empty rows (of plain values, rows, boxes), the texts of the program, and the table of what boxes hold. A row has three words before its values: holders, kind of the values, capacity and use. The holder count of a constant starts so high that it never comes to 0.")
 (fn HEADS () int (ensures true) 1056)
@@ -525,7 +589,11 @@
   (loop k (FAULT) (+ (FAULT) (/ (len defs) 4)) ((y 64))
     (done (= (* 4 (- k (FAULT))) (len defs)) k
       (done (and (= (def defs k 2) (at want 2)) (and (= (def defs k 0) (at want 0)) (= (def defs k 1) (at want 1)))) k (next y)))))
-(fn has_raw ((defs seq) (y int)) bool (ensures true) (or (= y (RAW)) (= (def defs y 3) 1)))
+(note "Also true for an actor: neither can be compared.")
+(fn has_raw ((defs seq) (y int)) bool (ensures true) (or (or (= y (RAW)) (= y (PERSON))) (= (def defs y 3) 1)))
+(fn has_actor ((defs seq) (y int)) bool (ensures true)
+  (loop k 0 (len defs) ((hit false) (x y))
+    (done (= x (PERSON)) true (done (and (!= (def defs x 0) (OPT)) (!= (def defs x 0) (RES))) false (next hit (def defs x 1))))))
 (fn element ((defs seq) (y int)) int (ensures true) (if (= y (SEQ)) (INT) (if (= (def defs y 0) (SEQ)) (def defs y 1) (if (= (def defs y 0) (MAP)) (def defs y 2) 0))))
 (fn only_case ((t seq) (defs seq) (y int)) int (ensures true)
   (if (!= (def defs y 0) (DATA)) -1 (if (= (arity t (def defs y 1)) 3) (+ (def defs y 1) 3) -1)))
@@ -563,7 +631,7 @@
             (= (head_of t p) (+ j (if (= (def defs y 0) (OPT)) (SOME) (OK))))))))))
 (fn opens ((s seq) (t seq) (d int) (i int)) bool (ensures true)
   (let source (home_of t d)
-    (or (or (= d 0) (= source (home_of t i)))
+    (or (or (= source 0) (= source (home_of t i)))
       (loop k 0 i ((found false) (g (+ (end t (home_of t i)) 1)))
         (done (!= (head_of t g) (USE)) false
           (done (twin s t (+ g 2) (+ source 2)) true (next found (+ (end t g) 1))))))))
@@ -572,20 +640,36 @@
 (fn name_type ((t seq) (roles seq) (types seq) (defs seq) (m int)) int (ensures true)
   (if (= (at roles m) (FUNC)) (given_type t types m)
     (if (= (at roles m) (BIND)) (at types m)
-    (if (= (kind t (- m 1)) (LOOP)) (INT)
+    (if (or (= (kind t (- m 1)) (LOOP)) (= (kind t (- m 1)) (PAR))) (INT)
     (if (= (kind t (- m 1)) (CHECK)) (SEQ)
     (if (= (kind t (- m 1)) (TRY)) (def defs (at types (end t (+ m 1))) 1)
       (at types (end t (+ m 1)))))))))
+(fn under ((t seq) (roles seq) (i int) (want int)) bool (ensures true)
+  (loop depth 0 i ((found false) (x i)) (done (= x -1) false (done (= (at roles x) want) true (next found (up t x))))))
+(note "Where a capability may be named: after do, narrow, acted and failed, and where a function is called; never in a condition.")
+(fn cap_place ((t seq) (roles seq) (i int)) bool (ensures true)
+  (let p (up t i)
+    (let h (head_of t p)
+      (if (under t roles i (CLAUSE)) false
+        (or (and (= (nth t i) 1) (or (or (= h (DO)) (= h (NARROW))) (and (or (= h (ACTED)) (= h (FAILS))) (!= (kind t i) (OPEN)))))
+          (and (and (= (at roles p) (EXPR)) (= (at roles (+ p 1)) (HEAD))) (is_id h)))))))
+(fn simple_type ((t seq) (roles seq) (i int)) int (ensures true)
+  (let k (kind t i)
+    (if (< k (ACTOR)) k
+      (if (or (= k (ACTOR)) (and (= (at roles (up t i)) (PARAM)) (= (at roles (up t (up t i))) (PARAMS)))) (sort_type k) 0))))
+(fn literal_of ((t seq) (roles seq) (means seq) (i int)) int (ensures true)
+  (let m (if (and (= (at roles i) (EXPR)) (is_id (kind t i))) (at means i) 0)
+    (if (= m 0) i (if (= (kind t (- m 1)) (NAMED)) (+ m 1) i))))
 (fn word_type ((s seq) (t seq) (roles seq) (means seq) (types seq) (defs seq) (i int)) int (ensures true)
   (let k (kind t i)
     (let r (at roles i)
-    (if (= r (TYPE)) (if (is_id k) (if (< (end t (at means i)) (len types)) (at types (end t (at means i))) (+ (FAULT) (/ (len defs) 4))) k)
+    (if (= r (TYPE)) (if (is_id k) (if (< (end t (at means i)) (len types)) (at types (end t (at means i))) (+ (FAULT) (/ (len defs) 4))) (simple_type t roles i))
     (if (= r (BIND)) (bind_type t types defs i)
     (if (not (or (= r (EXPR)) (= r (LITERAL)))) 1
     (if (= k (NUMBER)) (if (= (len (number s (origin t i) (size t i))) 1) (INT) 0)
     (if (or (= k (TRUE)) (= k (FALSE))) (BOOL)
     (if (= k (TEXT)) (SEQ)
-      (name_type t roles types defs (at means i)))))))))))
+      (let y (name_type t roles types defs (at means i)) (if (and (is_cap y) (not (cap_place t roles i))) 0 y)))))))))))
 (fn values_fit ((t seq) (types seq) (p int) (list int)) bool (ensures true)
   (and (= (- (arity t p) 1) (arity t list))
     (loop k 1 (arity t list) ((ok true) (a (+ p 2)) (q (+ list 1)))
@@ -600,6 +684,7 @@
   (let y (child_type t types p 1)
     (let last (at types (- (end t p) 1))
       (if (not (if (= (def defs y 0) (DATA)) (opens s t (def defs y 1) p) true)) 0
+        (if (= y (PERSON)) (if (and (= h (PICK)) (is_word s t (- (end t p) 1) "name")) (SEQ) 0)
         (if (= h (MATCH))
           (if (!= (- (arity t p) 2) (case_count t defs y)) 0
             (loop k 2 (- (arity t p) 1) ((same_type last)) (done (!= (child_type t types p k) last) 0 (next same_type))))
@@ -607,7 +692,7 @@
             (if (= c -1) 0
               (if (= h (PICK))
                 (let f (field_index s t c (- (end t p) 1)) (if (= f 0) 0 (field_type t types c f)))
-                (if (givens_fit s t types p (+ (end t (+ p 2)) 1) c false) y 0)))))))))
+                (if (givens_fit s t types p (+ (end t (+ p 2)) 1) c false) y 0))))))))))
 (note "mget has a type of its own, made by new_type; here it only shows that it did not fit.")
 (fn map_form_type ((t seq) (types seq) (defs seq) (p int) (h int) (y int) (last int)) int (ensures true)
   (if (or (!= (def defs y 0) (MAP)) (= h (MGET))) 0
@@ -636,15 +721,231 @@
         (loop k p (end t p) ((same_type y) (x (child t p 5)))
           (let h (head_of t x)
             (done (= h (NEXT)) y (done (and (= h (DONE)) (!= (child_type t types x 2) y)) 0 (next same_type (child t x 3))))))))))
+(note "PATH and the text of narrow, section 12.2 rules 3 and 4 and section 12.1 rule 4.")
+(fn path_fits ((b seq) (from int) (to int)) bool (ensures true)
+  (loop k from to ((ok true) (began from) (skip 0))
+    (let c (if (= k to) 47 (at b k))
+      (done (and (= c 47) (or (= k began) (and (<= (- k began) 2) (and (= (at b began) 46) (= (at b (- k 1)) 46))))) false
+        (done (or (or (< c 32) (= c 127)) (or (= c 92) (= c 58))) false
+          (let v (if (or (< c 128) (> skip 0)) 0 (wide_char b k false))
+            (done (= v -1) false
+              (next ok (if (= c 47) (+ k 1) began) (if (> skip 0) (- skip 1) (if (= v 0) 0 (if (< v 2048) 1 (if (< v 65536) 2 3))))))))))))
+(fn is_encoded ((b seq) (k int)) bool (ensures true)
+  (let x (coded_byte b (+ k 1) false)
+    (let y (bor (coded_byte b (+ k 2) false) 32)
+      (and (= (at b k) 37) (or (and (= x 50) (or (= y 101) (= y 102))) (and (= x 53) (= y 99)))))))
+(fn net_part_fits ((b seq) (from int)) bool (ensures true)
+  (let last (- (len b) 1)
+    (and (and (>= last from) (= (coded_byte b (if (>= last 0) last 0) false) 47))
+      (and (path_fits b from last)
+        (loop k from last ((ok true))
+          (let c (at b k) (done (or (or (< c 33) (> c 126)) (or (or (= c 63) (= c 35)) (is_encoded b k))) false (next ok))))))))
+(note "The first place from which on b has no more bytes of a sort: 0 of a scheme, 1 of a host, 2 of a host in [ ], 3 of a port.")
+(fn run_end ((b seq) (from int) (sort int)) int (ensures (>= result from))
+  (loop k from (+ from (len b)) ((z from))
+    (let c (coded_byte b k false)
+      (let plain (or (is_digit c) (and (is_letter c) (!= c 95)))
+        (done (not (if (= sort 0) (or plain (or (= c 43) (or (= c 45) (= c 46))))
+                (if (= sort 1) (or plain (or (= c 95) (or (= c 45) (= c 46))))
+                (if (= sort 2) (or (>= (hex_digit (if (is_letter c) (bor c 32) c)) 0) (or (= c 58) (= c 46)))
+                  (is_digit c))))) k (next (+ k 1)))))))
+(fn net_start_fits ((b seq)) bool (ensures true)
+  (let a (run_end b 0 0)
+    (let h (+ a 3)
+      (let wide (= (coded_byte b h false) 91)
+        (let z (if wide (run_end b (+ h 1) 2) (run_end b h 1))
+          (let host_end (if wide (+ z 1) z)
+            (let port (= (coded_byte b host_end false) 58)
+              (let e (if port (run_end b (+ host_end 1) 3) host_end)
+                (and (and (and (> a 0) (and (is_letter (coded_byte b 0 false)) (!= (at b 0) 95)))
+                      (and (= (coded_byte b a false) 58) (and (= (coded_byte b (+ a 1) false) 47) (= (coded_byte b (+ a 2) false) 47))))
+                  (and (and (if wide (and (> z (+ h 1)) (= (coded_byte b z false) 93))
+                              (and (> z h) (and (!= (coded_byte b h false) 46) (and (!= (coded_byte b h false) 45) (!= (coded_byte b h false) 95)))))
+                         (or (not port) (> e (+ host_end 1))))
+                    (and (= (coded_byte b e false) 47) (or (= (+ e 1) (len b)) (net_part_fits b (+ e 1))))))))))))))
+(fn narrow_type ((s seq) (t seq) (roles seq) (means seq) (types seq) (p int)) int (ensures true)
+  (let y (child_type t types p 1)
+    (let w (child t p 2)
+      (let j (if (= (kind t w) (OPEN)) w (literal_of t roles means w))
+        (if (or (or (!= (kind t j) (TEXT)) (and (!= y (FILES)) (!= y (NET)))) (not (cap_place t roles p))) 0
+          (let b (text_bytes "" s (origin t j) (size t j))
+            (let last (- (len b) 1)
+              (if (if (= y (FILES)) (if (< last 1) false (and (= (at b last) 47) (path_fits b 0 last)))
+                    (if (= (kind t (+ p 2)) (OPEN)) (net_part_fits b 0) (net_start_fits b))) y 0))))))))
+(note "The actions: for capability y and the number of a verb the types of its parts, then the type of its result.")
+(fn action ((y int) (v int)) seq (ensures true)
+  (if (= y (FILES)) (if (= v 0) "%D" (if (= v 1) "%C" (if (or (= v 2) (= v 3)) "\03%%A" "")))
+  (if (= y (CLOCK)) (if (= v 4) "\10" "")
+  (if (= y (RANDOM)) (if (= v 5) "\10%" "")
+  (if (= y (NET)) (if (= v 6) "\03%%\10D" "")
+  (if (= y (POST)) (if (= v 7) "\10%\11" (if (= v 8) "\03\10%%\10\10" ""))
+  (if (= y (STORE)) (if (= v 0) "\10\10G" (if (= v 9) "\03%%A" (if (= v 10) "\03%A" (if (= v 11) "\03\10A" (if (or (= v 12) (= v 13)) "\10" "")))))
+  (if (is_cap y) (if (= v 14) "%\03" "")
+    ""))))))))
+(fn act_type ((s seq) (t seq) (roles seq) (means seq) (types seq) (p int) (h int)) int (ensures true)
+  (let y (at types (- (end t p) 1))
+    (if (= h (NARROW)) (narrow_type s t roles means types p)
+    (if (= h (DO))
+      (let takes (action (child_type t types p 1) (at means (child t p 2)))
+        (if (or (!= (arity t p) (+ (len takes) 2)) (under t roles p (CLAUSE))) 0
+          (loop k 3 (arity t p) ((given 0))
+            (done (= k (arity t p)) (at takes (- k 3)) (done (!= (child_type t types p k) (at takes (- k 3))) 0 (next given))))))
+    (if (not (under t roles p (TESTER))) 0
+    (if (= h (ACTED)) (if (is_cap y) (SEQS) 0)
+    (if (= h (FAILS)) (if (is_cap y) (BOOL) 0)
+    (if (= h (STOPPED)) (BOOL)
+      (if (!= y (SEQ)) 0 (if (= (kind t (+ p 2)) (RAW)) (RAW) (if (= (kind t (+ p 2)) (ACTOR)) (PERSON) 0)))))))))))
+(fn fake_type ((t seq) (types seq) (defs seq) (p int)) int (ensures true)
+  (let y (sort_type (kind t (+ p 2)))
+    (let last (at types (- (end t p) 1))
+      (if (not (is_cap y)) 0
+        (if (or (= y (FILES)) (= y (NET))) (if (and (= (arity t p) 3) (and (= (def defs last 0) (MAP)) (and (= (def defs last 1) (SEQ)) (= (def defs last 2) (SEQ))))) y 0)
+        (if (or (= y (CLOCK)) (= y (RANDOM))) (if (and (= (arity t p) 3) (= last (INT))) y 0)
+          (if (= (arity t p) 2) y 0)))))))
+(fn last_fn ((s seq) (t seq) (w seq)) int (ensures true)
+  (loop n 1 (count t) ((found -1) (f (home_of t (- (count t) 1))))
+    (done (>= f (count t)) -1
+      (done (and (= (head_of t f) (FN)) (is_word s t (+ f 2) w)) f
+        (next -1 (+ (end t f) 1))))))
+(note "Whether function f has a capability in its head, or also an actor.")
+(fn takes_cap ((t seq) (types seq) (f int) (actors bool)) bool (ensures true)
+  (loop k 1 (arity t (+ f 3)) ((found false) (c (+ f 4)))
+    (let y (at types (- (end t c) 1)) (done (or (is_cap y) (and actors (= y (PERSON)))) true (next found (+ (end t c) 1))))))
+(note "The actions on real things, written in the language itself and put before a program whose main has capabilities. A capability is a row: the address of a buffer, for files then the open folder, the journal of --log, where the root starts in the row, the name of the parameter of main with a colon, and the bytes of the root that narrow gave; for store only its journal. The buffer has the name in hand at 0, a second name at 2048, what the system tells of a file at 4096, and 64 KB for contents at 8192. An answer below 0 is an error: of the system until $kept makes it 0 less a code of section 12.2. The first letter says who needs the function: A all, F files, R read, L list, C create and replace, S store, Q random. No user can write a name that begins with $.")
+(note "A journal is a number j, the address of 2^33 bytes that take room only where they are used: a buffer as above, at word 10240 what $state gives, at 82432 the path, at word 11264 the table of $crc, from word 16384 on the address of the record of each entry, and from 2^32 on those from before the first erase of the round. $state: 0 the open file, 1 where its last round ends, 2 whether nobody knows what the disk holds, 3 the entries at the start of the round, 4 the entries, 5 whether the round erased, 6 the address of the bytes of the file, 7 where the next record goes, 8 the last saved state, 9 the same at the start of the round.")
+(note "What a service needs: ($journal PATH WHERE) opens a journal and gives j or the report; the capability store is the row of j; ($keep j) writes the round, waits for the disk and begins the next: 0, or below 0 when it failed, and then ($drop j) must follow; ($drop j) is also what a round that stopped or gave Err needs; ($error r) says why.")
+(note "shortcut: a journal has room for 2^36 bytes of file and round and 2^29 entries, until somebody keeps more.")
+(note "shortcut: 2^27 bytes in one read, not in the whole run as in ref.py, until the runtime counts what a run stores.")
+(fn act_text ((k int)) seq (ensures true)
+  (if (= k 0) "A(fn $byte ((a int)) int (ensures true) (band (shr ($load (band a -8) 0) (* 8 (band a 7))) 255))"
+  (if (= k 1) "A(fn $text ((a int)) seq (ensures true) (loop i 0 1000000000 ((o \22\22)) (let c ($byte (+ a i)) (done (= c 0) o (next (push o c))))))"
+  (if (= k 2) "A(fn $same ((a seq) (b seq)) bool (ensures true) (= (compare a b) 0))"
+  (if (= k 3) "A(fn $join ((a seq) (b seq)) seq (ensures true) (loop i 0 (- (len b) 1) ((o a)) (next (push o (at b i)))))"
+  (if (= k 4) "A(fn $only ((s seq)) int (requires (loop i 0 (- (len s) 1) ((ok true)) (done (!= (band (at s i) 255) (at s i)) false (next ok)))) (ensures true) 0)"
+  (if (= k 5) "A(fn $flush ((fd int) (a int) (n int)) int (ensures true) (loop k 0 n ((o 0)) (done (= o n) 0 (let w ($sys fd (+ a o) (- n o) 0 0 0 4) (done (< w 0) w (next (+ o w)))))))"
+  (if (= k 6) "A(fn $write ((b int) (fd int) (d seq)) int (ensures true) (loop i 0 (- (len d) 1) ((r 0)) (let x ($put (+ (+ b 8192) (band i 65535)) (at d i)) (let w (if (or (= (band i 65535) 65535) (= i (- (len d) 1))) ($flush fd (+ b 8192) (+ (band i 65535) 1)) 0) (done (< w 0) w (next 0))))))"
+  (if (= k 7) "A(fn $fail ((b int) (code int) (what seq)) int (ensures true) (let x ($only what) (let y ($write b 2 what) code)))"
+  (if (= k 8) "A(fn $digits ((n int)) seq (ensures true) (loop k 0 18 ((o \22\22) (d 1000000000000000000)) (let c (% (/ n d) 10) (next (if (or (> c 0) (or (> (len o) 0) (= d 1))) (push o (+ 48 c)) o) (/ d 10)))))"
+  (if (= k 9) "A(fn $part ((s seq) (from int) (to int)) seq (ensures true) (loop i from to ((o \22\22)) (next (push o (at s i)))))"
+  (if (= k 10) "A(fn $some ((a int) (n int)) seq (ensures true) (loop i 0 (- n 1) ((o \22\22)) (next (push o (band ($load (+ a i) 0) 255)))))"
+  (if (= k 11) "A(fn $puts ((a int) (s seq)) int (ensures true) (loop i 0 (- (len s) 1) ((e a)) (next (+ ($put (+ a i) (at s i)) 1))))"
+  (if (= k 12) "A(fn $store ((a int) (v int) (n int)) int (ensures true) (loop i 0 (- n 1) ((e a)) (next ($put (+ a i) (shr v (* 8 i))))))"
+  (if (= k 13) "A(fn $state ((j int) (w int)) int (ensures true) ($load (+ j (+ 81920 (* 8 w))) 0))"
+  (if (= k 14) "A(fn $state_is ((j int) (w int) (v int)) int (ensures true) ($store (+ j (+ 81920 (* 8 w))) v 8))"
+  (if (= k 15) "A(fn $error ((r int)) seq (ensures true) (let n (- 0 r) (if (> n 1000) ($join ($join \22it has \22 ($digits (- n 1000))) \22 names (hard links), and a journal has one\22) (if (= n 999) \22not a file\22 (if (= n 1) \22Operation not permitted\22 (if (= n 2) \22No such file or directory\22 (if (= n 5) \22Input/output error\22 (if (= n 12) \22Cannot allocate memory\22 (if (= n 13) \22Permission denied\22 (if (= n 17) \22File exists\22 (if (= n 20) \22Not a directory\22 (if (= n 21) \22Is a directory\22 (if (= n 24) \22Too many open files\22 (if (= n 27) \22File too large\22 (if (= n 28) \22No space left on device\22 (if (= n 30) \22Read-only file system\22 (if (= n 62) \22Too many levels of symbolic links\22 (if (= n 63) \22File name too long\22 (if (= n 69) \22Disc quota exceeded\22 (if (= n 102) \22Operation not supported on socket\22 ($join \22error \22 ($digits n))))))))))))))))))))))"
+  (if (= k 16) "A(fn $name ((a int) (s seq) (from int) (to int)) int (ensures true) (let e (if (> (- to from) 1999) (+ from 1999) to) (let x (loop i from e ((n 0)) (next ($put (+ a (- i from)) (at s i)))) (let y ($put (+ a (+ (- e from) 1)) 0) a))))"
+  (if (= k 17) "A(fn $sync ((fd int)) int (ensures true) ($sys fd 51 0 0 0 0 92))"
+  (if (= k 18) "A(fn $close ((fd int) (r int)) int (ensures true) (let x ($sys fd 0 0 0 0 0 6) r))"
+  (if (= k 19) "A(fn $last ((s seq)) int (ensures true) (loop i 0 (- (len s) 1) ((a 0)) (next (if (= (at s i) 47) (+ i 1) a))))"
+  (if (= k 20) "A(fn $here ((b int)) seq (ensures true) (let fd ($sys ($name b \22.\22 0 0) 1074790400 0 0 0 0 5) (let r ($sys fd 50 (+ b 4096) 0 0 0 92) (let x ($close fd 0) (if (< r 0) \22/dev/null\22 ($text (+ b 4096)))))))"
+  (if (= k 21) "A(fn $real ((b int) (s seq)) seq (ensures true) (loop k 0 100000 ((cur \22\22) (rest (if (and (> (len s) 0) (= (at s 0) 47)) s ($join (push ($here b) 47) s))) (i 0) (links 0)) (done (>= i (len rest)) (if (= (len cur) 0) \22/\22 cur) (let e (loop j i (- (len rest) 1) ((z (len rest))) (done (= (at rest j) 47) j (next z))) (let word ($part rest i (- e 1)) (let still (or (= (len word) 0) ($same word \22.\22)) (let back ($same word \22..\22) (let far ($join (push cur 47) word) (let n (if (or still (or back (>= links 100))) 0 ($sys ($name (+ b 2048) far 0 (- (len far) 1)) (+ b 4096) 1024 0 0 0 58)) (let to ($some (+ b 4096) n) (let link (> n 0) (next (if still cur (if back ($part cur 0 (- ($last cur) 2)) (if link (if (= (at to 0) 47) \22\22 cur) far))) (if link ($join (push to 47) ($part rest (+ e 1) (- (len rest) 1))) rest) (if link 0 (+ e 1)) (if link (+ links 1) links)))))))))))))"
+  (if (= k 22) "A(fn $now ((c seq)) int (ensures true) (let r ($sys (at c 0) 0 0 0 0 0 116) (if (< r 0) (/ 1 0) (+ (* 1000 ($load (at c 0) 0)) (/ (band ($load (at c 0) 1) 4294967295) 1000)))))"
+  (if (= k 23) "A(fn $table ((j int)) int (ensures true) (loop n 0 255 ((x 0)) (next ($store (+ j (+ 90112 (* 8 n))) (loop k 0 7 ((c n)) (next (if (= (band c 1) 1) (bxor 3988292384 (shr c 1)) (shr c 1)))) 8))))"
+  (if (= k 24) "A(fn $crc ((j int) (a int) (n int)) int (ensures true) (bxor 4294967295 (loop i 0 (- n 1) ((c 4294967295)) (next (bxor (shr c 8) ($load (+ (+ j 90112) (* 8 (band (bxor c ($load (+ a i) 0)) 255))) 0))))))"
+  (if (= k 25) "A(fn $write_at ((fd int) (a int) (n int) (from int)) int (ensures true) (loop k 0 n ((o 0)) (done (= o n) 0 (let w ($sys fd (+ a o) (if (> (- n o) 1073741824) 1073741824 (- n o)) (+ from o) 0 0 154) (done (< w 0) w (next (+ o w)))))))"
+  (if (= k 26) "A(fn $record ((j int) (no int) (time int) (kind int) (who seq) (from seq) (topic seq) (d seq)) int (ensures true) (let a ($state j 7) (let sizes (push (push (push (push \22\22 (len who)) (len from)) (len topic)) (len d)) (let head ($join (push (push (push (push \22\22 (loop i 0 3 ((n 68)) (next (+ n (at sizes i))))) no) time) kind) sizes) (let x (loop i 0 7 ((y 0)) (next ($store (+ a (* 8 i)) (at head i) 8))) (let e ($puts ($puts ($puts ($puts (+ a 64) who) from) topic) d) (let y ($store e ($crc j a (- e a)) 4) (let z ($state_is j 7 (+ e 4)) a))))))))"
+  (if (= k 27) "A(fn $index_is ((j int) (no int) (a int)) int (ensures true) ($store (+ j (+ 131072 (* 8 no))) a 8))"
+  (if (= k 28) "A(fn $record_at ((j int) (no int)) int (ensures true) ($load (+ j (+ 131072 (* 8 no))) 0))"
+  (if (= k 29) "A(fn $added ((j int) (kind int) (who seq) (from seq) (topic seq) (d seq)) int (ensures true) (let no (+ ($state j 4) 1) (let x ($index_is j no ($record j no ($now (push \22\22 j)) kind who from topic d)) (let y ($state_is j 4 no) (let z (if (= kind 2) ($state_is j 8 no) 0) no)))))"
+  (if (= k 30) "A(fn $begin ((j int)) int (ensures true) (let x ($state_is j 3 ($state j 4)) (let y ($state_is j 9 ($state j 8)) (let z ($state_is j 5 0) ($state_is j 7 (+ (+ ($state j 6) ($state j 1)) 12))))))"
+  (if (= k 31) "A(fn $drop ((j int)) int (ensures true) (let n ($state j 3) (let x (if (= ($state j 5) 1) (loop i 1 n ((y 0)) (next ($index_is j i ($load (+ j (+ 4294967296 (* 8 i))) 0)))) 0) (let y ($state_is j 4 n) (let z ($state_is j 8 ($state j 9)) ($begin j))))))"
+  (if (= k 32) "A(fn $alone ((j int) (fd int)) int (ensures true) (let r ($sys fd (+ j 4096) 0 0 0 0 339) (let w ($load (+ j 4096) 0) (if (< r 0) r (if (!= (band (shr w 32) 61440) 32768) -999 (if (!= (shr w 48) 1) (- -1000 (shr w 48)) 0))))))"
+  (if (= k 33) "A(fn $sealed ((j int) (a int) (n int)) int (ensures true) (let x ($store a n 8) (let y ($store (+ a 8) ($crc j a 8) 4) (let z ($store (+ a (+ 12 n)) 7310579611546251107 8) (+ n 20)))))"
+  (if (= k 34) "A(fn $space ((n int)) int (ensures true) ($sys 0 n 3 4098 -1 0 197))"
+  (if (= k 35) "A(fn $path ((j int) (end seq)) int (ensures true) (let p ($join ($text (+ j 82432)) end) ($name (+ j 2048) p 0 (- (len p) 1))))"
+  (if (= k 36) "A(fn $sync_folder ((j int)) int (ensures true) (let p ($text (+ j 82432)) (let to (- ($last p) 2) (let fd ($sys ($name (+ j 2048) p 0 (if (< to 0) 0 to)) 1048576 0 0 0 0 5) (if (< fd 0) fd ($close fd ($sync fd)))))))"
+  (if (= k 37) "A(fn $copied ((to int) (from int) (n int)) int (ensures true) (loop i 0 (- n 1) ((e to)) (next (+ ($put (+ to i) ($load (+ from i) 0)) 1))))"
+  (if (= k 38) "A(fn $rewrite ((j int)) int (ensures true) (let old ($state j 0) (let may (if (= ($state j 2) 1) -5 (if (< old 0) 0 ($alone j old))) (let a (if (< may 0) may ($space 68719476736)) (if (< a 0) a (let n ($state j 4) (let head ($store a 3561328532337815402 8) (let e (loop i 1 n ((o (+ a 20))) (let r ($record_at j i) (next ($copied o r ($load r 0))))) (let size (if (= n 0) 8 (+ 8 ($sealed j (+ a 8) (- e (+ a 20))))) (let fd ($sys ($path j \22.rewrite\22) 2818 384 0 0 0 5) (let r1 (if (< fd 0) fd ($write_at fd a size 0)) (let r2 (if (< r1 0) r1 ($sync fd)) (let r3 (if (< r2 0) r2 ($sys (+ j 2048) (+ j 82432) 0 0 0 0 128)) (let r4 (if (< r3 0) r3 ($sync_folder j)) (if (< r4 0) (let x (if (>= fd 0) ($close fd 0) 0) (let y (if (and (>= fd 0) (< r3 0)) ($sys ($path j \22.rewrite\22) 0 0 0 0 0 10) 0) (let z ($sys a 68719476736 0 0 0 0 73) (let l (if (>= r3 0) ($state_is j 2 1) 0) r4)))) (let x (if (>= old 0) ($close old 0) 0) (let y (if (>= old 0) ($sys ($state j 6) 68719476736 0 0 0 0 73) 0) (let s0 ($state_is j 0 fd) (let s1 ($state_is j 1 size) (let s6 ($state_is j 6 a) (let s (loop i 1 n ((o (+ a 20))) (let q ($index_is j i o) (next (+ o ($load o 0))))) (let z ($begin j) 0))))))))))))))))))))))"
+  (if (= k 39) "A(fn $keep ((j int)) int (ensures true) (if (= ($state j 5) 1) ($rewrite j) (if (= ($state j 3) ($state j 4)) 0 (if (= ($state j 2) 1) -5 (let fd ($state j 0) (let end ($state j 1) (let a (+ ($state j 6) end) (let size ($sealed j a (- ($state j 7) (+ a 12))) (let w ($write_at fd a size end) (let r (if (< w 0) w ($sync fd)) (if (< r 0) (let back (if (< ($sys fd end 0 0 0 0 201) 0) -1 ($sync fd)) (let x (if (< back 0) ($state_is j 2 1) 0) r)) (let x ($state_is j 1 (+ end size)) (let y ($begin j) 0)))))))))))))"
+  (if (= k 40) "A(fn $record_ends ((j int) (from int) (end int)) int (ensures true) (let left (- end from) (let a (+ ($state j 6) from) (let size ($load a 0) (if (< left 68) (- 0 (+ (* 8 from) 3)) (let sum (loop i 4 7 ((s 68)) (let n ($load (+ a (* 8 i)) 0) (done (or (< n 0) (> n left)) -1 (next (+ s n))))) (if (or (!= size sum) (> size left)) (- 0 (+ (* 8 from) 4)) (if (!= (band ($load (+ a (- size 4)) 0) 4294967295) ($crc j a (- size 4))) (- 0 (+ (* 8 from) 5)) (let kind ($load a 3) (let no (+ ($state j 4) 1) (if (or (!= ($load a 1) no) (or (or (< kind 1) (> kind 3)) (or (and (> kind 1) (or (!= ($load a 5) 0) (!= ($load a 6) 0))) (and (= kind 3) (!= ($load a 7) 0))))) (- 0 (+ (* 8 from) 6)) (let x ($index_is j no a) (let y ($state_is j 4 no) (let z (if (= kind 2) ($state_is j 8 no) 0) (+ from size)))))))))))))))"
+  (if (= k 41) "A(fn $round_ends ((j int) (size int) (from int)) int (ensures true) (let left (- size from) (if (< left 12) from (let a (+ ($state j 6) from) (let n ($load a 0) (let sum (band ($load (+ a 8) 0) 4294967295) (if (and (and (= n 0) (= sum 0)) (loop i 12 (- left 1) ((ok true)) (done (!= (band ($load (+ a i) 0) 255) 0) false (next ok)))) from (if (or (<= n 0) (!= sum ($crc j a 8))) (- 0 (+ (* 8 from) 1)) (if (> n left) from (let end (+ (+ from 12) n) (let mark (if (> (+ end 8) size) 0 ($load (+ ($state j 6) end) 0)) (if (or (> (+ end 8) size) (and (= (+ end 8) size) (= mark 0))) from (if (!= mark 7310579611546251107) (- 0 (+ (* 8 end) 2)) (loop k 0 n ((o (+ from 12))) (done (= o end) (+ end 8) (let e ($record_ends j o end) (done (< e 0) e (next e))))))))))))))))))"
+  (if (= k 42) "A(fn $rounds_end ((j int) (size int)) int (ensures true) (if (or (< size 8) (!= ($load ($state j 6) 0) 3561328532337815402)) -7 (loop k 0 size ((o 8)) (let e ($round_ends j size o) (done (<= e o) e (next e))))))"
+  (if (= k 43) "A(fn $damage ((j int) (k int)) seq (ensures true) (if (= k 7) \22the file does not start as a journal\22 (if (= k 1) \22the size of a round does not match its checksum\22 (if (= k 2) \22the mark that ends a round is wrong\22 (if (= k 3) \22a record does not fit in its round\22 (if (= k 4) \22the sizes in a record do not agree\22 (if (= k 5) \22a record does not match its checksum\22 ($join \22a record that is not entry \22 ($digits (+ ($state j 4) 1))))))))))"
+  (if (= k 44) "A(fn $report ((what seq) (where seq) (why seq) (want seq) (fix seq)) Fault (ensures true) (Fault (code 3) (what (push ($join ($join ($join ($join ($join ($join ($join ($join ($join \22limit\5c0awhat: \22 what) \22\5c0awhere: \22) where) \22\5c0awhy: \22) why) \22\5c0awant: \22) want) \22\5c0afix: \22) fix) 10))))"
+  (if (= k 45) "A(fn $lines ((what seq) (where seq) (why seq) (want seq)) (res (seq seq)) (ensures true) (Err (seq seq) ($report what where why want \22the command line\22)))"
+  (if (= k 46) "A(fn $unusable ((name seq) (where seq) (why seq)) (res int) (ensures true) (Err int ($report \22grant-bad\22 where ($join ($join name \22 cannot be used: \22) why) \22a journal file, or a name for a new one\22 \22the command line\22)))"
+  (if (= k 47) "A(fn $filled ((fd int) (a int)) int (ensures true) (loop k 0 1000000000000 ((o 0)) (let r ($sys fd (+ a o) 1073741824 0 0 0 3) (done (<= r 0) (if (< r 0) r o) (next (+ o r))))))"
+  (if (= k 48) "A(fn $read_back ((j int) (name seq) (where seq) (left bool)) (res int) (ensures true) (let fd ($sys (+ j 82432) 262 0 0 0 0 5) (let may (if (< fd 0) fd ($alone j fd)) (let a (if (< may 0) may ($space 68719476736)) (let x ($state_is j 0 fd) (let y ($state_is j 6 a) (let size (if (< a 0) a ($filled fd a)) (if (< size 0) ($unusable name where ($error size)) (let end ($rounds_end j size) (if (< end 0) (Err int ($report \22journal-damaged\22 ($join ($join name \22 byte \22) ($digits (/ (- 0 end) 8))) ($damage j (band (- 0 end) 7)) \22a journal as its writer left it\22 \22a copy of the file from before the damage\22)) (let z ($state_is j 1 end) (let r1 (if (= end size) 0 ($sys fd end 0 0 0 0 201)) (let r2 (if (or (= end size) (< r1 0)) r1 ($sync fd)) (let r3 (if (and left (>= r2 0)) ($sys ($path j \22.rewrite\22) 0 0 0 0 0 10) r2) (if (< r3 0) ($unusable name where ($error r3)) (let w ($begin j) (Ok j)))))))))))))))))"
+  (if (= k 49) "A(fn $journal ((name seq) (where seq)) (res int) (ensures true) (let j ($space 8589934592) (if (< j 0) ($unusable name where ($error j)) (let full ($puts j \22\5c01\22) (let ignored ($sys 25 j 0 0 0 0 46) (let p ($real j name) (let x ($name (+ j 82432) p 0 (- (len p) 1)) (let y ($table j) (let lock ($sys ($path j \22.lock\22) 770 384 0 0 0 5) (let held (if (< lock 0) lock ($sys lock 6 0 0 0 0 131)) (if (= held -35) (Err int ($report \22journal-busy\22 name \22another program has it open\22 \22one writer at a time\22 \22stop the other program\22)) (if (< held 0) ($unusable name where ($error held)) (let left (>= ($sys ($path j \22.rewrite\22) (+ j 4096) 0 0 0 0 340) 0) (if (>= ($sys (+ j 82432) (+ j 4096) 0 0 0 0 340) 0) ($read_back j name where left) (if left ($unusable name where ($join ($join \22it is missing, but \22 p) \22.rewrite is there; look at that file and move it away\22)) (let z ($state_is j 0 -1) (let r ($rewrite j) (if (< r 0) ($unusable name where ($join ($join ($join ($join ($join \22[Errno \22 ($digits (- 0 r))) \22] \22) ($error r)) \22: '\22) ($join p \22.rewrite'\22))) (Ok j)))))))))))))))))))"
+  (if (= k 50) "A(fn $ended ((j int)) int (ensures true) (if (< ($keep j) 0) ($fail j 2 \22cut off\22) 0))"
+  (if (= k 51) "A(fn $name_at ((names seq) (k int)) seq (ensures true) (loop i 0 (- (len names) 1) ((n 0) (o \22\22)) (done (> n k) o (let c (at names i) (next (if (= c 32) (+ n 1) n) (if (and (= n k) (!= c 32)) (push o c) o)))) o))"
+  (if (= k 52) "A(fn $word ((k int)) seq (ensures true) (if (= k 51) \22actor\22 (if (= k 52) \22files\22 (if (= k 53) \22clock\22 (if (= k 57) \22store\22 \22random\22)))))"
+  (if (= k 53) "A(fn $form ((n seq) (k int)) seq (ensures true) ($join ($join ($join \22--grant \22 n) \22=\22) (if (= k 51) \22WHO\22 (if (= k 52) \22DIR\22 (if (= k 57) \22FILE\22 ($word k))))))"
+  (if (= k 54) "A(fn $before ((a int)) seq (ensures true) (loop i 0 1000000000 ((o \22\22)) (let c ($byte (+ a i)) (done (or (= c 0) (= c 61)) o (next (push o c))))))"
+  (if (= k 55) "A(fn $value ((a int)) int (ensures true) (let e (+ a (len ($before a))) (if (= ($byte e) 61) (+ e 1) e)))"
+  (if (= k 56) "A(fn $grants ((argc int) (argv int)) seq (ensures true) (loop i 1 (- argc 1) ((o (push \22\22 0)) (open 0)) (let a ($load (+ argv (* 8 i)) 0) (let s ($text a) (let n ($before a) (next (if (> open 0) (if (= ($byte a) 45) (push o -2) (if (= open 1) (push o a) (set o 0 a))) (if (or ($same s \22--grant\22) ($same s \22--log\22)) o (if ($same n \22--grant\22) (push o (+ a 8)) (if ($same n \22--log\22) (set o 0 (+ a 6)) (push o -2))))) (if (> open 0) 0 (if ($same s \22--grant\22) 1 (if ($same s \22--log\22) 2 0))))))) (if (> open 0) (push o -2) o)))"
+  (if (= k 57) "A(fn $index ((names seq) (n int) (s seq)) int (ensures true) (loop k 0 (- n 1) ((r -1)) (done ($same ($name_at names k) s) k (next -1))))"
+  (if (= k 58) "A(fn $has ((g seq) (v int)) bool (ensures true) (loop i 0 (- (len g) 1) ((r false)) (done (= (at g i) v) true (next false))))"
+  (if (= k 59) "A(fn $given ((g seq) (name seq)) seq (ensures true) (loop i 1 (- (len g) 1) ((o \22\22)) (next (if ($same ($before (at g i)) name) (push o ($value (at g i))) o))))"
+  (if (= k 60) "A(fn $log_in ((g seq)) int (ensures true) (if (= (at g 0) 0) 0 (if (= ($byte (at g 0)) 0) 0 (at g 0))))"
+  (if (= k 61) "A(fn $listing ((names seq) (kinds seq) (how int) (by seq) (g seq)) seq (ensures true) (loop k 0 (- (len kinds) 1) ((o \22\22)) (let n ($name_at names k) (next (if (if (= how 2) (> (len ($given g n)) 0) false) o ($join (if (= (len o) 0) o ($join o by)) (if (= how 0) n (if (= how 1) ($join ($join ($join n \22 (\22) ($word (at kinds k))) \22)\22) ($form n (at kinds k))))))))))"
+  (if (= k 62) "A(fn $missing ((names seq) (kinds seq) (by seq) (g seq)) seq (ensures true) (let o ($listing names kinds 2 by g) (if (and ($has kinds 52) (= ($log_in g) 0)) ($join (if (= (len o) 0) o ($join o by)) \22--log FILE\22) o)))"
+  (if (= k 63) "A(fn $folder_there ((b int) (a int)) bool (ensures true) (if (< ($sys a (+ b 4096) 0 0 0 0 338) 0) false (= (band (shr ($load (+ b 4096) 0) 32) 61440) 16384)))"
+  (if (= k 64) "A(fn $bad ((b int) (k int) (v seq)) seq (ensures true) (if (!= (len v) 1) \22is given more than once\22 (let s ($text (at v 0)) (if (= (len s) 0) \22is empty\22 (if (and (and (>= k 53) (!= k 57)) (not ($same s ($word k)))) ($join \22is \22 s) (if (= k 52) (if ($folder_there b (at v 0)) \22\22 ($join ($join \22is \22 s) \22, which is not a folder\22)) \22\22))))))"
+  (if (= k 65) "A(fn $tail ((s seq) (w seq)) bool (ensures true) (let from (- (len s) (len w)) (if (< from 0) false (loop i 0 (- (len w) 1) ((ok true)) (let c (at s (+ from i)) (done (!= (if (and (>= c 65) (<= c 90)) (+ c 32) c) (at w i)) false (next ok)))))))"
+  (if (= k 66) "A(fn $kept_in ((names seq) (kinds seq) (g seq)) seq (ensures true) (let o (loop k 0 (- (len kinds) 1) ((o \22\22)) (next (if (= (at kinds k) 57) ($join o ($given g ($name_at names k))) o))) (if (= ($log_in g) 0) o (push o ($log_in g)))))"
+  (if (= k 67) "A(fn $beside ((b int) (kept seq)) int (ensures true) (loop i 0 (- (len kept) 1) ((r -1)) (let p ($real b ($text (at kept i))) (done (or ($tail p \22.rewrite\22) (or ($tail p \22.lock\22) ($tail p (push (push (push \22.loc\22 226) 132) 170)))) (at kept i) (next r)))))"
+  (if (= k 68) "A(fn $inside ((b int) (p seq) (folder int)) bool (ensures true) (let r ($sys folder (+ b 4096) 0 0 0 0 338) (let dev (band ($load (+ b 4096) 0) 4294967295) (let ino ($load (+ b 4096) 1) (loop k 0 (len p) ((hit false) (to (- ($last p) 2))) (let q ($sys ($name (+ b 2048) p 0 (if (< to 0) 0 to)) (+ b 4096) 0 0 0 0 338) (done (and (>= q 0) (and (= (band ($load (+ b 4096) 0) 4294967295) dev) (= ($load (+ b 4096) 1) ino))) true (done (< to 0) false (next hit (- ($last ($part p 0 to)) 2))))))))))"
+  (if (= k 69) "A(fn $holds ((b int) (names seq) (kinds seq) (where seq) (g seq) (kept seq)) (opt Fault) (ensures true) (loop k 0 (- (len kinds) 1) ((r (None Fault))) (let n ($name_at names k) (let hit (if (= (at kinds k) 52) (loop i 0 (- (len kept) 1) ((h -1)) (done ($inside b ($real b ($text (at kept i))) (at ($given g n) 0)) (at kept i) (next h))) -1) (done (>= hit 0) (Some ($report \22grant-bad\22 where ($join ($join ($join ($join \22the grant for \22 n) \22 holds \22) ($text hit)) \22, which the program could then change\22) \22a journal and a log outside every granted folder\22 \22the command line\22)) (next r))))))"
+  (if (= k 70) "A(fn $opened ((b int) (names seq) (kinds seq) (where seq) (g seq)) (res (seq seq)) (ensures true) (try book (if ($has kinds 52) ($journal ($text ($log_in g)) where) (Ok 0)) (loop k 0 (- (len kinds) 1) ((o (Ok (empty (seq seq))))) (done (match o ((Ok _) false) ((Err _) true)) o (let n ($name_at names k) (let kind (at kinds k) (let a (at ($given g n) 0) (let fd (if (= kind 52) ($sys a 17825792 0 0 0 0 5) 0) (done (< fd 0) ($lines \22grant-bad\22 where ($join ($join ($join \22the folder \22 ($text a)) \22 cannot be opened: \22) ($error fd)) ($form n kind)) (let j (if (= kind 57) ($journal ($text a) where) (Ok b)) (let row (try at_j j (Ok (if (= kind 51) ($text a) (if (= kind 52) (push ($join (push (push (push (push \22\22 b) fd) book) (+ 5 (len n))) n) 58) (push \22\22 at_j))))) (next (try all o (try one row (Ok (push all one))))))))))))))))"
+  (if (= k 71) "A(fn $granted ((b int) (argc int) (argv int) (names seq) (kinds seq) (where seq)) (res (seq seq)) (ensures true) (let g ($grants argc argv) (if ($has g -2) (Err (seq seq) (Fault (code 2) (what \22usage: --grant NAME=VALUE ... [--log FILE]\5c0a\22))) (let strange (loop i 1 (- (len g) 1) ((r -1)) (done (= ($index names (len kinds) ($before (at g i))) -1) i (next -1))) (if (>= strange 0) ($lines \22grant-unknown\22 where ($join \22the program asks for no \22 ($before (at g strange))) ($join \22grants for \22 ($listing names kinds 0 \22, \22 g))) (let missing ($missing names kinds \22, \22 g) (if (> (len missing) 0) ($lines \22grant-missing\22 where ($join ($join ($join \22the program asks for \22 ($listing names kinds 1 \22, \22 g)) \22; not granted: \22) missing) ($missing names kinds \22 \22 g)) (let wrong (loop k 0 (- (len kinds) 1) ((r -1)) (done (> (len ($bad b (at kinds k) ($given g ($name_at names k)))) 0) k (next -1))) (if (>= wrong 0) (let n ($name_at names wrong) ($lines \22grant-bad\22 where ($join ($join ($join \22the grant for \22 n) \22 \22) ($bad b (at kinds wrong) ($given g n))) ($form n (at kinds wrong)))) (let kept ($kept_in names kinds g) (let beside ($beside b kept) (if (>= beside 0) ($lines \22grant-bad\22 where ($join ($text beside) \22 has a name that ends in .rewrite or .lock, which are the files beside a journal\22) \22another name\22) (match ($holds b names kinds where g kept) ((Some f) (Err (seq seq) f)) ((None) ($opened b names kinds where g)))))))))))))))"
+  (if (= k 72) "F(fn $code ((r int)) int (ensures true) (let n (- 0 r) (if (= n 2) 1 (if (= n 17) 2 (if (or (= n 28) (or (= n 69) (= n 27))) 5 (if (or (or (= n 13) (= n 1)) (or (or (= n 30) (= n 62)) (or (= n 20) (or (= n 63) (= n 92))))) 3 6))))))"
+  (if (= k 73) "F(fn $kept ((r int)) int (ensures true) (if (< r 0) (- 0 ($code r)) r))"
+  (if (= k 74) "F(fn $fault ((r int)) Fault (ensures true) (Fault (code (- 0 r)) (what (if (= r -1) \22not found\22 (if (= r -2) \22already there\22 (if (= r -3) \22not allowed\22 (if (= r -5) \22no room\22 \22cut off\22)))))))"
+  (if (= k 75) "F(fn $narrow ((c seq) (p seq)) seq (ensures true) ($join c p))"
+  (if (= k 76) "F(fn $full ((c seq) (p seq)) seq (ensures true) ($join ($part c (at c 3) (- (len c) 1)) p))"
+  (if (= k 77) "F(fn $allowed ((p seq)) bool (ensures true) (loop i 0 (len p) ((left 0) (lo 128) (hi 191) (a 0)) (let c (if (= i (len p)) 47 (at p i)) (let n (- i a) (done (if (> left 0) (or (< c lo) (> c hi)) (or (or (or (< c 32) (= c 127)) (or (= c 92) (= c 58))) (or (and (>= c 128) (< c 194)) (> c 244)))) false (done (and (and (= left 0) (= c 47)) (or (= n 0) (or (and (= n 1) (= (at p a) 46)) (and (= n 2) (and (= (at p a) 46) (= (at p (+ a 1)) 46)))))) false (next (if (> left 0) (- left 1) (if (< c 128) 0 (if (< c 224) 1 (if (< c 240) 2 3)))) (if (> left 0) 128 (if (= c 224) 160 (if (= c 240) 144 128))) (if (> left 0) 191 (if (= c 237) 159 (if (= c 244) 143 191))) (if (and (= left 0) (= c 47)) (+ i 1) a)))))) true))"
+  (if (= k 78) "F(fn $stat ((b int) (fd int) (a int)) int (ensures true) (let r ($sys fd a (+ b 4096) 32 0 0 470) (if (< r 0) r (band (shr ($load (+ b 4096) 0) 32) 65535))))"
+  (if (= k 79) "F(fn $more ((b int) (fd int)) int (ensures true) ($sys fd (+ b 8192) 65536 (+ b 4608) 0 0 344))"
+  (if (= k 80) "F(fn $rewound ((fd int)) int (ensures true) ($sys fd 0 0 0 0 0 199))"
+  (if (= k 81) "F(fn $listed ((b int) (fd int) (s seq) (from int) (to int)) int (ensures true) (let z ($rewound fd) (loop k 0 1000000000000 ((r 0)) (let n ($more b fd) (done (<= n 0) n (let hit (loop j 0 65536 ((e (+ b 8192)) (h 0)) (done (>= e (+ (+ b 8192) n)) 0 (let m ($load (+ e 16) 0) (let size (band (shr m 16) 65535) (done (if (= size (+ (- to from) 1)) (and (!= ($load e 0) 0) (loop i from to ((ok true)) (done (!= ($byte (+ (+ e 21) (- i from))) (at s i)) false (next ok)))) false) 1 (next (+ e (band m 65535)) 0))))) h) (done (= hit 1) 1 (next 0))))))))"
+  (if (= k 82) "F(fn $look ((b int) (fd int) (s seq) (from int) (to int)) int (ensures true) (let m ($stat b fd ($name b s from to)) (if (= m -2) 0 (let there ($listed b fd s from to) (if (<= there 0) ($kept there) (if (< m 0) ($kept m) (if (= (band m 61440) 40960) -3 m)))))))"
+  (if (= k 83) "F(fn $inner ((b int) (fd int) (s seq) (from int) (to int) (make bool)) int (ensures true) (let m ($look b fd s from to) (let ready (if (< m 0) m (if (= (band m 61440) 16384) 0 (if (> m 0) (if make -2 -1) (if make (let r ($sys fd b 511 0 0 0 475) ($kept (if (< r 0) r ($sync fd)))) -1)))) ($close fd (if (< ready 0) ready ($kept ($sys fd b 17826048 0 0 0 463)))))))"
+  (if (= k 84) "F(fn $ends ((s seq) (i int) (to int)) bool (ensures true) (if (< to 0) false (or (= i (+ to 1)) (= (at s i) 47))))"
+  (if (= k 85) "F(fn $folder ((b int) (top int) (s seq) (last int) (to int) (make bool)) int (ensures true) (let short (loop i 0 (+ last 1) ((r 0) (a 0)) (let ends ($ends s i last) (let m (if ends ($stat b top ($name b s a (- i 1))) 0) (done (and (< m 0) (!= m -2)) ($kept m) (next 0 (if ends (+ i 1) a)))))) (if (< short 0) short (loop i 0 (+ to 1) ((fd ($kept ($sys top 0 0 0 0 0 41))) (a 0)) (done (< fd 0) fd (let ends ($ends s i to) (next (if ends ($inner b fd s a (- i 1) make) fd) (if ends (+ i 1) a))))))))"
+  (if (= k 86) "F(fn $parent ((c seq) (s seq) (make bool)) int (ensures true) ($folder (at c 0) (at c 1) s (- (len s) 1) (- ($last s) 2) make))"
+  (if (= k 87) "F(fn $found ((b int) (fd int) (s seq)) int (ensures true) ($look b fd s ($last s) (- (len s) 1)))"
+  (if (= k 88) "F(fn $regular ((m int)) int (ensures true) (if (< m 0) m (if (= (band m 61440) 32768) m (if (or (= m 0) (= (band m 61440) 16384)) -1 -3))))"
+  (if (= k 89) "R(fn $limit ((b int)) int (ensures true) (let x ($write b 2 \22limit\5c0a\22) ($sys 3 0 0 0 0 0 1)))"
+  (if (= k 90) "R(fn $bytes_in ((b int) (fd int) (n int)) (res raw) (ensures true) (let z (if (> n 134217728) ($limit b) 0) (loop i 0 (- n 1) ((o \22\22) (have 0) (k 0)) (let got (if (= k have) ($sys fd (+ b 8192) (if (> (- n i) 65536) 65536 (- n i)) 0 0 0 3) have) (done (<= got 0) (if (= got 0) (Ok ($raw o)) (Err raw ($fault ($kept got)))) (let j (if (= k have) 0 k) (next (push o ($byte (+ (+ b 8192) j))) got (+ j 1))))) (Ok ($raw o)))))"
+  (if (= k 91) "R(fn $read ((c seq) (p seq)) (res raw) (ensures true) (let z ($only p) (if (not ($allowed p)) (Err raw ($fault -3)) (let b (at c 0) (let s ($full c p) (let f ($parent c s false) (if (< f 0) (Err raw ($fault f)) (let m ($regular ($found b f s)) (let fd ($close f (if (< m 0) m ($kept ($sys f b 16777476 0 0 0 463)))) (if (< fd 0) (Err raw ($fault fd)) (let r ($sys fd (+ b 4096) 0 0 0 0 339) (let n (if (< r 0) ($kept r) ($regular (band (shr ($load (+ b 4096) 0) 32) 65535))) (let got (if (< n 0) (Err raw ($fault n)) ($bytes_in b fd ($load (+ b 4096) 12))) (let x ($close fd 0) got))))))))))))))"
+  (if (= k 92) "L(fn $entries ((b int) (fd int)) (map seq int) (ensures true) (let z ($rewound fd) (loop k 0 1000000000000 ((all (empty (map seq int)))) (let n ($more b fd) (done (<= n 0) (if (= n 0) all (mput all \22\22 ($kept n))) (next (loop j 0 65536 ((e (+ b 8192)) (o all)) (done (>= e (+ (+ b 8192) n)) o (let m ($load (+ e 16) 0) (let size (band (shr m 16) 65535) (let name (loop i 0 (- size 1) ((t \22\22)) (next (push t ($byte (+ (+ e 21) i))))) (let skip (or (= ($load e 0) 0) (or ($same name \22.\22) ($same name \22..\22))) (let mode (if skip 0 ($stat b fd (+ e 21))) (let sort (band mode 61440) (next (+ e (band m 65535)) (if skip o (if (< mode 0) (mput o \22\22 ($kept mode)) (if (= sort 16384) (mput o (push name 47) 0) (if (= sort 32768) (mput o name 0) o)))))))))))) o)))))))"
+  (if (= k 93) "L(fn $list ((c seq) (p seq)) (res (seq seq)) (ensures true) (let z ($only p) (if (and (> (len p) 0) (not ($allowed p))) (Err (seq seq) ($fault -3)) (let s ($full c p) (let to (- (len s) (if (= (len p) 0) 2 1)) (let f ($folder (at c 0) (at c 1) s to to false) (if (< f 0) (Err (seq seq) ($fault f)) (let all ($entries (at c 0) f) (let x ($close f 0) (match (mget all \22\22) ((Some r) (Err (seq seq) ($fault r))) ((None) (Ok (loop i 0 (- (len all) 1) ((o (empty (seq seq)))) (next (push o (mkey all i))))))))))))))))"
+  (if (= k 94) "C(fn $new_name ((b int)) int (ensures true) (let r ($sys (+ b 2048) 8 0 0 0 0 500) (if (< r 0) r (let v ($load (+ b 2048) 0) (let n (loop i 0 15 ((o \22.new-\22)) (next (push o (at \220123456789abcdef\22 (band (shr v (* 4 i)) 15))))) (let x ($name (+ b 2048) n 0 20) 0))))))"
+  (if (= k 95) "C(fn $new_file ((b int) (f int) (d seq) (mode int)) int (ensures true) (let new (+ b 2048) (let named ($new_name b) (let fd (if (< named 0) named ($sys f new 16780033 438 0 0 463)) (if (< fd 0) fd (let r1 (if (< mode 0) 0 ($sys fd mode 0 0 0 0 124)) (let r2 (if (< r1 0) r1 ($write b fd d)) (let r3 (if (< r2 0) r2 ($sync fd)) (let r4 (if (< r3 0) r3 (if (< mode 0) ($sys f new f b 0 0 471) ($sys f new f b 0 0 465))) (let x ($close fd 0) (let u ($sys f new 0 0 0 0 472) (if (and (< u 0) (!= u -2)) u (if (< r4 0) r4 ($sync f))))))))))))))"
+  (if (= k 96) "C(fn $changed ((c seq) (s seq) (d seq) (make bool)) int (ensures true) (let b (at c 0) (let f ($parent c s make) (if (< f 0) f (let m ($found b f s) (let ready (if make (if (> m 0) -2 m) ($regular m)) ($close f (if (< ready 0) ready ($kept ($new_file b f d (if make -1 (band m 511))))))))))))"
+  (if (= k 97) "C(fn $note ((c seq) (from seq) (who seq) (topic seq) (p seq)) int (ensures true) (let j (at c 2) (let no ($added j 1 who from topic ($join ($part c 4 (- (len c) 1)) p)) (let r ($keep j) (let x (if (< r 0) ($drop j) 0) r)))))"
+  (if (= k 98) "C(fn $change ((c seq) (from seq) (who seq) (p seq) (d seq) (make bool)) (res int) (ensures true) (let z ($only p) (let y ($only d) (if (not ($allowed p)) (Err int ($fault -3)) (let verb (if make \22create\22 \22replace\22) (if (< ($note c from who verb p) 0) (Err int ($fault -6)) (let r ($changed c ($full c p) d make) (if (< ($note c from who ($join verb (if (< r 0) (push \22 failed \22 (- 48 r)) \22 ok\22)) p) 0) (Err int ($fault -6)) (if (< r 0) (Err int ($fault r)) (Ok (len d)))))))))))"
+  (if (= k 99) "C(fn $create ((c seq) (from seq) (who seq) (p seq) (d seq)) (res int) (ensures true) ($change c from who p d true))"
+  (if (= k 100) "C(fn $replace ((c seq) (from seq) (who seq) (p seq) (d seq)) (res int) (ensures true) ($change c from who p d false))"
+  (if (= k 101) "Q(fn $bytes ((c seq) (n int)) seq (ensures true) (let b (at c 0) (loop i 0 (- n 1) ((o \22\22)) (let r (if (= (band i 255) 0) ($sys b 256 0 0 0 0 500) 0) (next (push o (if (< r 0) (/ 1 0) ($byte (+ b (band i 255))))))))))"
+  (if (= k 102) "S(fn $append ((c seq) (from seq) (who seq) (topic seq) (d seq)) (res int) (ensures true) (let y ($only topic) (let z ($only d) (Ok ($added (at c 0) 1 who from topic d)))))"
+  (if (= k 103) "S(fn $save ((c seq) (who seq) (d seq)) (res int) (ensures true) (let z ($only d) (Ok ($added (at c 0) 2 who \22\22 \22\22 d))))"
+  (if (= k 104) "S(fn $erased ((j int) (who seq) (no int)) int (ensures true) (let n ($state j 4) (let x (if (= ($state j 5) 0) (loop i 1 n ((y 0)) (next ($store (+ j (+ 4294967296 (* 8 i))) ($record_at j i) 8))) 0) (let on ($state_is j 5 1) (let time ($now (push \22\22 j)) (let y (loop i 1 n ((y 0)) (next (if (or (= i no) (= ($load ($record_at j i) 3) 2)) ($index_is j i ($record j i time 3 who \22\22 \22\22 \22\22)) 0))) ($state_is j 8 0)))))))"
+  (if (= k 105) "S(fn $erase ((c seq) (who seq) (no int)) (res int) (ensures true) (let j (at c 0) (let there (if (or (< no 1) (> no ($state j 4))) false (!= ($load ($record_at j no) 3) 3)) (if there (let x ($erased j who no) (Ok no)) (Err int (Fault (code 1) (what \22not found\22)))))))"
+  (if (= k 106) "S(fn $entry ((j int) (no int)) Entry (ensures true) (let a ($record_at j no) (let kind ($load a 3) (let time ($load a 2) (let n4 ($load a 4) (let n5 ($load a 5) (let n6 ($load a 6) (let who ($some (+ a 64) n4) (let b (+ (+ a 64) n4) (if (= kind 3) (Erased (no no) (time time) (who who)) (let d ($raw ($some (+ (+ b n5) n6) ($load a 7))) (if (= kind 2) (Saved (no no) (time time) (who who) (body d)) (Added (no no) (time time) (who who) (from ($some b n5)) (topic ($some (+ b n5) n6)) (body d))))))))))))))"
+  (if (= k 107) "S(fn $entries_from ((c seq) (first int) (n int)) (res (seq Entry)) (ensures true) (let j (at c 0) (let from (if (< first 1) 1 first) (let last ($state j 4) (Ok (loop no from (if (or (<= n 0) (> from last)) (- from 1) (if (< n (+ (- last from) 1)) (+ from (- n 1)) last)) ((o (empty (seq Entry)))) (next (push o ($entry j no)))))))))"
+  (if (= k 108) "S(fn $size ((c seq)) int (ensures true) ($state (at c 0) 4))"
+  (if (= k 109) "S(fn $saved ((c seq)) int (ensures true) ($state (at c 0) 8))"
+  "")))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+(note "The functions that only the system and tests call.")
+(fn is_entry ((s seq) (t seq) (types seq) (f int)) bool (ensures true)
+  (if (!= (home_of t f) (home_of t (- (count t) 1))) false
+    (or (and (is_word s t (+ f 2) "main") (takes_cap t types f true))
+      (and (or (is_word s t (+ f 2) "start") (is_word s t (+ f 2) "turn")) (>= (last_fn s t "turn") 0)))))
 (fn is_new ((h int)) bool (ensures true)
   (or (and (>= h (PICK)) (<= h (TRY))) (or (= h (LEN)) (or (= h (AT)) (= h (PUSH))))))
 (fn form_type ((s seq) (t seq) (roles seq) (means seq) (types seq) (defs seq) (p int) (h int)) int (ensures true)
+  (if (and (>= h (DO)) (<= h (FAILS))) (act_type s t roles means types p h)
+  (if (and (>= h (SYS)) (<= h (RAW_OF))) (if (= h (RAW_OF)) (RAW) (INT))
   (if (or (= (at roles (+ p 1)) (MAKER)) (is_new h)) (if (= (arity t p) 1) (let c (at means (+ p 1)) (if (= (field_count t c) 0) (at types (end t (up t c))) 0))
       (new_form_type s t roles means types defs p h))
   (let last (at types (- (end t p) 1))
     (if (is_id h)
-      (let f (at means (+ p 1)) (if (values_fit t types p (+ f 3)) (given_type t types f) 0))
+      (let f (at means (+ p 1))
+        (if (and (values_fit t types p (+ f 3)) (or (not (is_entry s t types f)) (under t roles p (TESTER)))) (given_type t types f) 0))
     (if (= h (LET)) last
+    (if (= h (PAR)) (if (and (= last (INT)) (and (= (child_type t types p 2) (INT)) (= (child_type t types p 3) (INT)))) (SEQ) 0)
     (if (= h (NOT)) (if (= last (BOOL)) (BOOL) 0)
     (if (= h (LOOP))
       (if (and (= (child_type t types p 2) (INT)) (= (child_type t types p 3) (INT)))
@@ -657,27 +958,30 @@
     (if (!= (child_type t types p 1) last) 0
     (if (or (= h 27) (= h 28)) (if (or (= last (INT)) (= last (BOOL))) (BOOL) 0)
     (if (!= last (if (is_binary h) (INT) (BOOL))) 0
-    (if (and (is_binary h) (or (< h 23) (> h 28))) (INT) (BOOL)))))))))))))))
+    (if (and (is_binary h) (or (< h 23) (> h 28))) (INT) (BOOL))))))))))))))))))
 (fn list_type ((s seq) (t seq) (roles seq) (means seq) (types seq) (defs seq) (p int)) int (ensures true)
   (let r (at roles p)
     (let h (kind t (+ p 1))
       (let last (at types (- (end t p) 1))
         (if (= r (FUNC)) (if (= last (given_type t types p)) 1 0)
-        (if (= r (CLAUSE)) (if (= last (BOOL)) 1 0)
+        (if (or (= r (CLAUSE)) (= r (TESTER))) (if (= last (BOOL)) 1 0)
+        (if (= r (FAKING)) (fake_type t types defs p)
+        (if (= r (PARAM)) (if (and (= (at roles (up t p)) (CASE)) (has_actor defs last)) 0 1)
         (if (and (= r (STEP)) (= h (NEXT))) (if (values_fit t types p (child t (loop_around t p) 4)) 1 0)
         (if (and (= r (STEP)) (= h (DONE))) (if (= (child_type t types p 1) (BOOL)) 1 0)
         (if (= r (EXPR)) (form_type s t roles means types defs p h)
         (if (or (= r (GIVEN)) (= r (ARM))) last
         (if (= r (PATTERN)) (if (pattern_fits t means types defs p) 1 0)
-        (if (and (= r (TYPE)) (= h (MAP))) 0
-          1))))))))))))
+        (if (= r (TYPE)) 0
+          1))))))))))))))
 (fn new_type ((t seq) (roles seq) (types seq) (defs seq) (p int)) seq (ensures true)
   (let r (at roles p)
     (let h (head_of t p)
       (let last (at types (- (end t p) 1))
         (if (and (= r (TYPE)) (= h (MAP)))
-          (let y (child_type t types p 1) (if (has_raw defs y) "" (push (push (push (push "" h) y) last) (if (has_raw defs last) 1 0))))
-        (if (= r (TYPE)) (new_row h last (has_raw defs last))
+          (let y (child_type t types p 1) (if (or (has_raw defs y) (has_actor defs last)) "" (push (push (push (push "" h) y) last) (if (has_raw defs last) 1 0))))
+        (if (and (= r (EXPR)) (= h (PAR))) (if (or (= last (INT)) (or (!= (child_type t types p 2) (INT)) (!= (child_type t types p 3) (INT)))) "" (new_row (SEQ) last (has_raw defs last)))
+        (if (= r (TYPE)) (if (and (= h (SEQ)) (has_actor defs last)) "" (new_row h last (has_raw defs last)))
         (if (= r (DECL)) (new_row (DATA) p
             (loop i p (- (end t p) 1) ((dirty false)) (done (and (= (at roles i) (TYPE)) (has_raw defs (at types i))) true (next dirty))))
         (if (!= r (EXPR)) ""
@@ -686,9 +990,15 @@
         (if (or (= h (SOME)) (= h (NONE))) (new_row (OPT) last (has_raw defs last))
         (if (= h (OK)) (new_row (RES) last (has_raw defs last))
         (if (and (= h (ERR)) (= last (FAULT))) (let y (child_type t types p 1) (new_row (RES) y (has_raw defs y)))
-          ""))))))))))))
-(fn all_types ((s seq) (t seq) (roles seq) (means seq)) seq (ensures true)
-  (loop i 0 (count t) ((types "") (defs ""))
+          "")))))))))))))
+(note "Section 6, what may not stand in the last part of par: an action, a form of tests, a capability, or a value with an actor inside.")
+(fn is_kept_out ((t seq) (defs seq) (i int) (y int)) bool (ensures true)
+  (let form (if (= (kind t i) (CLOSE)) (head_of t (up t i)) 0)
+    (if (not (or (or (is_cap y) (has_actor defs y)) (and (>= form (DO)) (<= form (FAILS))))) false
+      (loop depth 0 i ((found false) (x i))
+        (let p (up t x) (done (= p -1) false (done (and (= (nth t x) 4) (= (head_of t p) (PAR))) true (next found p))))))))
+(fn all_types ((s seq) (t seq) (roles seq) (means seq) (known seq)) seq (ensures true)
+  (loop i 0 (count t) ((types "") (defs known))
     (done (= i (count t)) (append types defs 0)
     (let k (kind t i)
       (let want (if (= k (CLOSE)) (new_type t roles types defs (up t i)) "")
@@ -696,7 +1006,8 @@
             (if (> (len want) 0) (made_id defs want)
             (if (= k (CLOSE)) (if (and (= (at roles i) (EXPR)) (= (head_of t (up t i)) (ERR))) 0 (list_type s t roles means types defs (up t i)))
               (word_type s t roles means types defs i))))
-          (done (= y 0) "" (next (push types y) (if (= (- y (FAULT)) (/ (len defs) 4)) (append defs want 0) defs)))))))))
+          (let now (if (= (- y (FAULT)) (/ (len defs) 4)) (append defs want 0) defs)
+          (done (or (= y 0) (and (= (at roles i) (EXPR)) (is_kept_out t now i y))) "" (next (push types y) now)))))))))
 (fn shows_fit ((s seq) (t seq) (roles seq) (means seq) (from int) (to int)) bool (ensures true)
   (loop k from to ((ok true) (i from))
     (done (> i to) ok
@@ -709,7 +1020,7 @@
         (let f (up t hit)
           (let h (head_of t f)
             (done (not (if (= h (FN)) (shows_fit s t roles means (+ f 3) (end t (+ (end t (+ f 3)) 1)))
-                  (if (= h (DATA)) (and (not (has_raw defs (at types (end t f)))) (shows_fit s t roles means f (end t f))) true))) false
+                  (if (= h (DATA)) (and (not (has_raw defs (at types (end t f)))) (shows_fit s t roles means f (end t f))) (!= h (TEST))))) false
               (next ok))))))))
 (fn is_used ((s seq) (t seq) (types seq) (defs seq) (g int)) bool (ensures true)
   (loop i (end t g) (- (count t) 1) ((used false))
@@ -719,7 +1030,7 @@
           (let h (kind t i)
             (if (or (= h (PICK)) (or (= h (WITH)) (= h (MATCH))))
               (let y (if (and (= (nth t i) 0) (>= (up t i) 0)) (at types (end t (+ i 1))) 0)
-                (and (= (def defs y 0) (DATA)) (and (> (def defs y 1) 0) (twin s t (+ (home_of t (def defs y 1)) 2) (+ g 2)))))
+                (and (= (def defs y 0) (DATA)) (and (> (home_of t (def defs y 1)) 0) (twin s t (+ (home_of t (def defs y 1)) 2) (+ g 2)))))
               false))) true
         (next used)))))
 (fn files_fit ((s seq) (t seq) (roles seq) (means seq) (types seq) (defs seq)) bool (ensures true)
@@ -744,11 +1055,40 @@
   (let y (result_type t f)
     (or (takes_raw t f) (and (= (arity t (+ f 3)) 0) (or (= y (INT)) (= y (BOOL)))))))
 (fn find_main ((s seq) (t seq)) int (ensures true)
-  (loop n 1 (count t) ((found -1) (f (home_of t (- (count t) 1))))
-    (done (>= f (count t)) -1
-      (done (and (= (head_of t f) (FN)) (is_word s t (+ f 2) "main"))
-          (if (is_main t f) f -1)
-        (next -1 (+ (end t f) 1))))))
+  (let f (last_fn s t "main") (if (= f -1) -1 (if (is_main t f) f -1))))
+(note "Section 12.4: what the system gives to function f from parameter k on. Two types it may not take, and whether it may take an actor.")
+(fn caps_fit ((t seq) (types seq) (f int) (from int) (no_a int) (no_b int) (actors bool)) bool (ensures true)
+  (loop k 0 (arity t (+ f 3)) ((ok true) (c (+ f 4)) (stores 0) (posts 0))
+    (done (= k (arity t (+ f 3))) (and (<= stores 1) (<= posts 1))
+      (let y (at types (- (end t c) 1))
+        (done (and (>= k from) (or (or (= y no_a) (= y no_b)) (not (or (is_cap y) (and actors (= y (PERSON))))))) false
+          (next ok (+ (end t c) 1) (if (= y (STORE)) (+ stores 1) stores) (if (= y (POST)) (+ posts 1) posts)))))))
+(note "Whether parameter c of start may stand beside those of turn, function f: the same name is the same thing, and there is one store.")
+(fn stands_beside ((s seq) (t seq) (types seq) (f int) (c int)) bool (ensures true)
+  (let y (at types (- (end t c) 1))
+    (loop k 0 (arity t (+ f 3)) ((ok true) (p (+ f 4)) (stores 0))
+      (done (= k (arity t (+ f 3))) (= stores 0)
+        (let same_type (= (at types (- (end t p) 1)) y)
+          (done (twin s t (+ p 1) (+ c 1)) same_type
+            (next ok (+ (end t p) 1) (if (and same_type (= y (STORE))) 1 stores))))))))
+(fn service_fits ((s seq) (t seq) (types seq) (defs seq) (f int) (g int)) bool (ensures true)
+  (if (or (= g -1) (< (arity t (+ f 3)) 2)) false
+    (let state (given_type t types f)
+      (let ev (+ (end t (+ f 4)) 1)
+        (let first_state (given_type t types g)
+          (and (and (and (= (at types (- (end t (+ f 4)) 1)) state) (is_word s t (- (end t ev) 1) "Event"))
+                (and (not (has_actor defs state)) (!= (def defs state 0) (RES))))
+            (and (and (caps_fit t types f 2 (FILES) (NET) false) (caps_fit t types g 0 (POST) (POST) false))
+              (and (or (= first_state state) (and (= (def defs first_state 0) (RES)) (= (def defs first_state 1) state)))
+                (loop k 1 (arity t (+ g 3)) ((ok true) (c (+ g 4))) (done (not (stands_beside s t types f c)) false (next ok (+ (end t c) 1))))))))))))
+(note "How the program starts: 0 wrongly, 1 with a main of section 1, 2 with a main that has capabilities, 3 as a service.")
+(fn start_sort ((s seq) (t seq) (types seq) (defs seq)) int (ensures true)
+  (let f (last_fn s t "main")
+    (let g (last_fn s t "turn")
+      (if (>= g 0) (if (and (= f -1) (service_fits s t types defs g (last_fn s t "start"))) 3 0)
+        (if (= f -1) 0
+          (if (takes_cap t types f true) (if (and (caps_fit t types f 0 (POST) (POST) true) (= (given_type t types f) (RES_INT))) 2 0)
+            (if (is_main t f) 1 0)))))))
 (fn in_last_place ((t seq) (i int) (f int)) bool (ensures true)
   (loop depth 0 i ((found false) (x i))
     (let p (up t x)
@@ -759,7 +1099,7 @@
               (next found p))))))))
 (fn refuses_fit ((t seq) (f int)) bool (ensures true)
   (loop i 0 (- (count t) 1) ((ok true))
-    (done (and (= (kind t i) (REFUSE)) (not (and (takes_raw t f) (in_last_place t (- i 1) f)))) false (next ok))))
+    (done (and (= (kind t i) (REFUSE)) (not (and (and (>= f 0) (takes_raw t f)) (in_last_place t (- i 1) f)))) false (next ok))))
 (fn frames_fit ((t seq)) bool (ensures true)
   (loop n 1 (count t) ((ok true) (f 0))
     (done (= f (count t)) true
@@ -828,6 +1168,55 @@
 (fn compare_texts ((out seq) (t seq) (types seq) (defs seq) (most int)) seq (ensures true)
   (if (< most (SEQ)) out
     (loop y (FAULT) most ((o (compare_text out t types defs (SEQ)))) (next (compare_text o t types defs y)))))
+(note "The time in microseconds that starting workers costs, about: less than this is not worth it. Below 0 they are always started, for tests.")
+(fn par_wait () int (ensures true) 1000)
+(note "The functions of par. e is computed by processes made by fork, so each has a storage of its own. One par of a program at a time has workers, the outermost; every other par is a plain loop, whose state is the block behind the first, with 0 in its first word. The state of the par with workers, in words: 0 mode (0 none, 1 this is the program, 2 this is a worker), 1 NAME in hand, 2 first NAME given to workers, 3 last NAME, 4 time at the start, 5 phase (0 computing alone, 1 with workers, 2 alone to the end), 6 NAMEs in a piece, 7 shared memory, 8 workers alive, 9 the guard, 10 the end that only the program holds, 11 where pieces are taken, 12 next value to read, 13 first NAME, 14 last NAME of the piece in hand, 15 and 16 free room for values, 17 where a worker says that a piece is ready, 18 cores, 19 kind of the values, 20 what turn said for the piece, 21 price in ticks, 23 number of the worker, 24 and 25 workers wanted; from 32 what poll looks at, from 128 the pieces that are ready, from 384 how workers ended, from 512 a buffer.")
+(note "Shared memory: which worker took each piece, where its values begin, the processes, then 512 MB for each worker. A worker takes the number of a piece, one byte, from a socket, writes the values and then one byte to its own socket. The program reads the pieces in the order of NAME. A piece that did not come because its worker stopped, or had no more room, is computed by the program itself, so the smallest NAME that stops is the one that counts; a worker that was killed or came to a limit is a limit. The guard waits for the end of the program and then kills the workers. They close every file they were born with, so they print nothing and hold no lock.")
+(note "A value is packed as boxes one behind the other, each a word for the reader, what it is (its shape, or -1 less length * 4 + kind of a row), then its values. The boxes that a box holds follow in the order in which they are met, so no address is needed.")
+(note "shortcut: a box held twice is packed twice; a value that grows too large that way is computed by the program itself.")
+(note "shortcut: a worker closes the files below 256 + its own highest; a program that holds more would leave them open in the workers while they live.")
+(fn par_text ((k int)) seq (ensures true)
+  (if (= k 0) "(fn $p_table () int (ensures true) (+ ($p_base 0) #))\0a"
+  (if (= k 1) "(fn $p_least () int (ensures true) (- # 1))\0a"
+  (if (= k 2) "(fn $p_call ((a int) (b int) (c int) (n int)) int (ensures true) (loop k 0 1000000000 ((r -4)) (done (!= r -4) r (next ($p_ask a b c 0 0 0 n)))))\0a"
+  (if (= k 3) "(fn $p_quit ((code int)) int (ensures true) ($p_call code 0 0 1))\0a"
+  (if (= k 4) "(fn $p_close ((fd int)) int (ensures true) ($p_call fd 0 0 6))\0a"
+  (if (= k 5) "(fn $p_low ((v int)) int (ensures true) (band v 4294967295))\0a"
+  (if (= k 6) "(fn $p_byte ((a int)) int (ensures true) (band (shr ($load (band a -8) 0) (* 8 (band a 7))) 255))\0a"
+  (if (= k 7) "(fn $p_pair ((j int)) int (ensures true) (let r ($p_ask 1 1 0 (+ j 8256) 0 0 135) (let v ($load (+ j 8256) 0) (if (< r 0) -1 (if (or (< ($p_low v) 3) (< (shr v 32) 3)) (let x ($p_close ($p_low v)) (let y ($p_close (shr v 32)) -1)) v)))))\0a"
+  (if (= k 8) "(fn $p_shut ((a int) (b int)) int (ensures true) (loop i 0 (+ (if (> a b) a b) 255) ((x 0)) (next (if (or (= i a) (= i b)) 0 ($p_close i)))))\0a"
+  (if (= k 9) "(fn $p_fork ((me int)) int (ensures true) (let r ($p_call 0 0 0 2) (if (< r 0) r (if (= ($p_call 0 0 0 20) me) r 0))))\0a"
+  (if (= k 10) "(fn $p_kill ((sh int)) int (ensures true) (loop w 0 63 ((x 0)) (let pid ($load (+ (+ sh 4096) (* 8 w)) 0) (next (if (> pid 0) ($p_call pid 9 1 37) 0)))))\0a"
+  (if (= k 11) "(fn $p_guard ((j int) (sh int) (fd int)) int (ensures true) (let x ($p_shut fd fd) (let r ($p_call fd (+ j 4096) 1 3) (let y ($p_kill sh) ($p_quit 0)))))\0a"
+  (if (= k 12) "(fn $p_take ((j int)) int (ensures true) (let r ($p_call ($load j 11) (+ j 4096) 1 3) (let p ($p_byte (+ j 4096)) (let sh ($load j 7) (let from (+ ($load j 2) (* p ($load j 6))) (let x4 (if (<= r 0) ($p_quit 0) 0) (let x3 ($p_store (+ sh (* 8 p)) (+ ($load j 23) 1)) (let x2 ($p_store (+ (+ sh 2048) (* 8 p)) ($load j 15)) (let x1 ($p_store (+ j 112) (if (< ($sub ($load j 3) from) ($load j 6)) ($load j 3) (+ from (- ($load j 6) 1)))) ($p_store (+ j 8) from))))))))))\0a"
+  (if (= k 13) "(fn $p_child ((j int) (w int) (fd int)) int (ensures true) (let sh ($load j 7) (let x8 ($p_store (+ (+ sh 4096) (* 8 w)) ($p_call 0 0 0 20)) (let x7 ($p_store j 2) (let x6 ($p_store (+ j 136) fd) (let x5 ($p_store (+ j 184) w) (let x4 ($p_store (+ j 120) (+ (+ sh 16384) (* w 536870912))) (let x3 ($p_store (+ j 128) (+ ($load j 15) 536870912)) (let x2 ($p_shut fd ($load j 11)) (let x1 ($p_take j) 3))))))))))\0a"
+  (if (= k 14) "(fn $p_workers ((j int) (me int) (n int)) int (ensures true) (loop w 0 (- n 1) ((alive 0)) (let fds ($p_pair j) (let pid (if (= fds -1) -1 ($p_fork me)) (let mine (if (= pid 0) ($p_child j w (shr fds 32)) 0) (done (= mine 3) -1 (let good (> pid 0) (let z (let x4 (if (= fds -1) 0 ($p_close (shr fds 32))) (let x3 (if (or (= fds -1) good) 0 ($p_close ($p_low fds))) (let x2 ($p_store (+ (+ ($load j 7) 4096) (* 8 w)) (if good pid 0)) (let x1 ($p_store (+ (+ j 256) (* 8 w)) (if good (+ ($p_low fds) 4294967296) 4294967295)) ($p_store (+ (+ j 3072) (* 8 w)) 0))))) (done (not good) alive (next (+ alive 1)))))))))))\0a"
+  (if (= k 15) "(fn $p_start ((j int) (i int) (left int)) int (ensures true) (let n (if (< ($load j 18) left) ($load j 18) left) (let step (/ (+ left (- (* 8 n) 1)) (* 8 n)) (let sh ($p_ask 0 (+ 16384 (* n 536870912)) 3 4097 -1 0 197) (if (< sh 0) 0 (let life ($p_pair j) (let work ($p_pair j) (let x20 ($p_store (+ j 16) i) (let x19 ($p_store (+ j 48) step) (let x18 ($p_store (+ j 56) sh) (let x17 ($p_store (+ j 200) 0) (let x16 ($p_store (+ j 192) n) (let x15 ($p_store (+ j 88) ($p_low work)) (let x14 ($p_store (+ j 80) (shr life 32)) (let x13 ($p_store (+ j 72) 0) (let x12 ($p_store (+ j 64) 0) (let x11 ($p_store (+ j 40) 1) (let x10 (loop k 0 31 ((x 0)) (next ($p_store (+ (+ j 4096) (* 8 k)) ($add 506097522914230528 ($mul (* 8 k) 72340172838076673))))) (let x9 (loop k 0 255 ((x 0)) (next ($p_store (+ (+ j 1024) (* 8 k)) 0))) (let x8 ($p_call (shr work 32) (+ j 4096) (/ (+ left (- step 1)) step) 4) (let x7 ($p_close (shr work 32)) (if (or (= life -1) (= work -1)) (let x1 ($p_close ($p_low life)) 1) (let me ($p_call 0 0 0 20) (let guard ($p_fork me) (let x6 (if (= guard 0) ($p_guard j sh ($p_low life)) 0) (let x5 ($p_close ($p_low life)) (let x4 ($p_store (+ j 72) guard) (let alive (if (< guard 0) 0 ($p_workers j me n)) (if (= alive -1) 3 (let x3 ($p_store (+ j 64) alive) (let x2 ($p_store (+ j 200) alive) 1)))))))))))))))))))))))))))))))\0a"
+  (if (= k 16) "(fn $p_over ((j int)) int (ensures true) (let sh ($load j 7) (let x2 (if (!= ($load j 5) 1) 0 (let x9 ($p_kill sh) (let x6 (loop w 0 (- ($load j 25) 1) ((x 0)) (let slot (+ (+ sh 4096) (* 8 w)) (let pid ($load slot 0) (next (if (> pid 0) (let x8 ($p_call pid 0 0 7) (let x7 ($p_store slot 0) ($p_close ($p_low ($load (+ (+ j 256) (* 8 w)) 0))))) 0))))) (let x5 ($p_close ($load j 10)) (let x4 ($p_close ($load j 11)) (let x3 (if (> ($load j 9) 0) ($p_call ($load j 9) 0 0 7) 0) ($p_call sh (+ 16384 (* ($load j 24) 536870912)) 0 73))))))) (let x1 ($p_store (+ j 40) 0) ($p_store j 0)))))\0a"
+  (if (= k 17) "(fn $p_heard ((j int) (w int)) int (ensures true) (let slot (+ (+ j 256) (* 8 w)) (let fd ($p_low ($load slot 0)) (let n ($p_call fd (+ j 4096) 2048 3) (if (> n 0) (loop i 0 (- n 1) ((x 0)) (next ($p_store (+ (+ j 1024) (* 8 ($p_byte (+ (+ j 4096) i)))) 1))) (let pid (+ (+ ($load j 7) 4096) (* 8 w)) (let x5 ($p_close fd) (let x4 ($p_call ($load pid 0) (+ j 8264) 0 7) (let x3 ($p_store pid 0) (let x2 ($p_store (+ (+ j 3072) (* 8 w)) (+ ($p_low ($load (+ j 8264) 0)) 1)) (let x1 ($p_store (+ j 64) (- ($load j 8) 1)) ($p_store slot 4294967295))))))))))))\0a"
+  (if (= k 18) "(fn $p_await ((j int) (p int)) int (ensures true) (loop k 0 9223372036854775807 ((x 0)) (let owner ($load (+ ($load j 7) (* 8 p)) 0) (let end (if (= owner 0) 0 ($load (+ (+ j 3064) (* 8 owner)) 0)) (done (= ($load (+ (+ j 1024) (* 8 p)) 0) 1) 1 (done (> end 0) (if (or (= end 257) (= end 1025)) 0 ($p_carve 1099511627776)) (done (= ($load j 8) 0) 0 (let r ($p_ask (+ j 256) ($load j 25) -1 0 0 0 230) (next (loop w 0 (- ($load j 25) 1) ((y 0)) (next (if (or (<= r 0) (= (shr ($load (+ (+ j 256) (* 8 w)) 0) 48) 0)) 0 ($p_heard j w)))))))))))))\0a"
+  (if (= k 19) "(fn $p_merge ((j int) (i int)) int (ensures true) (let o (- i ($load j 2)) (let new (= (% o ($load j 6)) 0) (let p (/ o ($load j 6)) (let state (if new (if (= ($p_await j p) 1) 2 1) ($load j 20)) (let a (if new ($p_store (+ j 160) state) 0) (let b (if (and new (= state 2)) ($p_store (+ j 96) ($load (+ (+ ($load j 7) 2048) (* 8 p)) 0)) 0) (let c (if (and (= state 1) (= i ($load j 3))) ($p_over j) 0) state))))))))\0a"
+  (if (= k 20) "(fn $p_weigh ((j int) (i int)) int (ensures true) (let past ($sub i ($load j 13)) (let hi ($load j 3) (let least ($load j 21) (if (= i hi) (let x1 ($p_over j) 1) (let now ($p_clock 0) (let spent (if (= past 0) 0 (if (> (- now ($load j 4)) 8589934592) 8589934592 (- now ($load j 4)))) (let left ($add ($sub hi i) 1) (let x3 (if (= past 0) ($p_store (+ j 32) now) 0) (if (or (<= left 0) (> left 536870912)) (if (and (> spent least) (>= least 0)) ($p_carve 1099511627776) 1) (if (or (< spent (/ least 8)) (<= (/ (* (- spent (* 2 past)) left) (if (= past 0) 1 past)) least)) 1 (let state ($p_start j i left) (if (= state 3) 3 (if (= state 0) (let x2 ($p_store (+ j 40) 2) 1) ($p_merge j i)))))))))))))))\0a"
+  (if (= k 21) "(fn $p_words ((d int)) int (ensures true) (let t ($p_table) (+ t (* 8 ($load (+ t (* 8 (+ ($load (+ t (* 8 (- (shr d 8) 64))) 0) (band d 255)))) 0)))))\0a"
+  (if (= k 22) "(fn $p_count ((d int)) int (ensures true) (if (< d 0) (shr (- -1 d) 2) ($load ($p_words d) 0)))\0a"
+  (if (= k 23) "(fn $p_kind ((d int) (i int)) int (ensures true) (if (< d 0) (band (- -1 d) 3) (band (shr ($load (+ (+ ($p_words d) 8) (* 8 (/ i 16))) 0) (* 2 (% i 16))) 3)))\0a"
+  (if (= k 24) "(fn $p_copy ((a int) (q int) (n int)) int (ensures true) (loop i 0 (- n 1) ((x 0)) (next ($p_store (+ q (* 8 i)) ($load (+ a (* 8 i)) 0)))))\0a"
+  (if (= k 25) "(fn $p_plain ((d int)) bool (ensures true) (if (< d 0) (= (band (- -1 d) 3) 0) false))\0a"
+  (if (= k 26) "(fn $p_into ((j int) (k int) (v int) (q int)) int (ensures true) (let a (if (= k 1) (+ ($p_base 0) (* 8 (shr v 32))) v) (let d (if (= k 1) (- -1 (+ (shl ($p_low v) 2) ($load (- a 16) 0))) ($load v -1)) (let n ($p_count d) (let next_box (+ q (+ 16 (* 8 n))) (let x (if (> next_box ($load j 16)) ($p_quit 4) 0) (let y ($p_store (+ q 8) d) (let z ($p_copy a (+ q 16) n) next_box))))))))\0a"
+  (if (= k 27) "(fn $p_pack ((j int) (v int)) int (ensures true) (let from ($load j 15) (if (= ($load j 19) 0) (let x2 (if (> (+ from 8) ($load j 16)) ($p_quit 4) 0) (let x1 ($p_store from v) ($p_store (+ j 120) (+ from 8)))) (let end (loop k 0 1000000000 ((s from) (q ($p_into j ($load j 19) v from))) (done (= s q) q (let d ($load s 1) (let n ($p_count d) (next (+ s (+ 16 (* 8 n))) (if ($p_plain d) q (loop i 0 (- n 1) ((r q)) (let u ($p_kind d i) (next (if (= u 0) r ($p_into j u ($load (+ s (+ 16 (* 8 i))) 0) r))))))))))) ($p_store (+ j 120) end)))))\0a"
+  (if (= k 28) "(fn $p_box ((h int) (n int)) int (ensures true) (let head (+ ($p_base 0) (* 8 h)) (let f ($load head 0) (if (= f 0) ($p_carve n) (let x ($p_store head ($load f 0)) f)))))\0a"
+  (if (= k 29) "(fn $p_make ((s int)) int (ensures true) (let d ($load s 1) (let n ($p_count d) (if (< d 0) (let need (if (> (+ n 3) 7) (+ n 3) 7) (let k (loop k2 3 30 ((x 0)) (done (> (shl 1 k2) need) k2 (next 0)) 30) (let f ($p_box (+ 1024 k) (shl 1 k)) (let x4 ($p_store f 1) (let x3 ($p_store (+ f 8) (band (- -1 d) 3)) (let x2 ($p_store (+ f 16) (+ n (shl (- (shl 1 k) 3) 32))) (let x1 ($p_store s (+ f 24)) (+ (shl (/ (- (+ f 24) ($p_base 0)) 8) 32) n)))))))) (let f ($p_box (+ n 1) (+ n 1)) (let x6 ($p_store f (+ (shl d 32) 1)) (let x5 ($p_store s (+ f 8)) (+ f 8))))))))\0a"
+  (if (= k 30) "(fn $p_long ((s int)) int (ensures true) (+ 16 (* 8 ($p_count ($load s 1)))))\0a"
+  (if (= k 31) "(fn $p_unpack ((j int) (c int)) int (ensures true) (let v ($p_make c) (let end (loop k 0 1000000000 ((s c) (q (+ c ($p_long c)))) (done (= s q) q (let d ($load s 1) (let n ($p_count d) (let a ($load s 0) (next (+ s (+ 16 (* 8 n))) (if ($p_plain d) (let x1 ($p_copy (+ s 16) a n) q) (loop i 0 (- n 1) ((r q)) (let old ($load (+ s (+ 16 (* 8 i))) 0) (let u ($p_kind d i) (let x ($p_store (+ a (* 8 i)) (if (= u 0) old ($p_make r))) (next (if (= u 0) r (+ r ($p_long r))))))))))))))) (let x2 ($p_store (+ j 96) end) v))))\0a"
+  (if (= k 32) "(fn $p_new ((place int)) int (ensures true) (let j ($p_ask 0 16384 3 4098 -1 0 197) (let x6 (if (< j 0) ($p_carve 1099511627776) 0) (let x5 ($p_store place j) (let x4 ($p_store (+ j 8256) 12884901894) (let x3 ($p_store (+ j 8264) 4) (let r ($p_ask (+ j 8256) 2 (+ j 8272) (+ j 8264) 0 0 202) (let n ($p_low ($load (+ j 8272) 0)) (let x2 ($p_store (+ j 144) (if (< r 0) 1 (if (> n 32) 32 n))) (let x1 ($p_store (+ j 168) (/ (* ($p_least) ($p_pace 0)) 1000000)) j))))))))))\0a"
+  (if (= k 33) "(fn $p_open ((lo int) (hi int) (kind int)) int (ensures true) (let place (+ ($p_base 0) 8440) (let known ($load place 0) (let j (if (= known 0) ($p_new place) known) (if (or (<= hi lo) (or (!= ($load j 0) 0) (< ($load j 18) 2))) (+ j 8192) (let x5 ($p_store j 1) (let x4 ($p_store (+ j 104) lo) (let x3 ($p_store (+ j 24) hi) (let x2 ($p_store (+ j 152) kind) (let x1 ($p_store (+ j 40) 0) j))))))))))\0a"
+  (if (= k 34) "(fn $p_turn ((j int) (i int)) int (ensures true) (let mode ($load j 0) (if (= mode 2) 3 (let x ($p_store (+ j 8) i) (if (= mode 0) 1 (let phase ($load j 5) (if (= phase 0) ($p_weigh j i) (if (= phase 1) ($p_merge j i) (let y (if (= i ($load j 3)) ($p_over j) 0) 1)))))))))\0a"
+  (if (= k 35) "(fn $p_send ((j int) (v int)) int (ensures true) (let x ($p_pack j v) (let i ($load j 1) (if (< i ($load j 14)) ($p_store (+ j 8) (+ i 1)) (let y ($p_call ($load j 17) (+ j 4096) 1 4) ($p_take j))))))\0a"
+  (if (= k 36) "(fn $p_recv ((j int)) int (ensures true) (let c ($load j 12) (let v (if (= ($load j 19) 0) (let x ($p_store (+ j 96) (+ c 8)) ($load c 0)) ($p_unpack j c)) (let y (if (= ($load j 1) ($load j 3)) ($p_over j) 0) v))))\0a"
+  ""))))))))))))))))))))))))))))))))))))))
+(fn par_texts ((out seq) (s seq) (t seq)) seq (ensures true)
+  (if (not (has_head t (PAR))) out
+    (loop k 0 36 ((o out)) (next (say o (par_text k) (if (= k 0) (* 8 (+ (HEADS) (len (all_texts s t)))) (+ (par_wait) 1)))))))
 (fn end_after ((t seq) (n int)) int (ensures true) (loop k 1 n ((f 0)) (next (+ (end t f) 1))))
 (fn calls_of ((t seq) (helpers seq) (from int)) seq (ensures true)
   (loop k 0 (count helpers) ((out (push (push "" 0) (if (has_head t (MULDIV)) (+ from (end_after helpers 2)) 0))) (f (if (has_head t (MULDIV)) (end_after helpers 3) 0)))
@@ -842,6 +1231,8 @@
 (fn BOX_FREE_CODE () int (ensures true) (if (checking) 288 271))
 (fn OWN_CODE () int (ensures true) (if (checking) 421 390))
 (fn DEAD_CODE () int (ensures true) 487)
+(fn SYS_CODE () int (ensures true) (if (checking) 534 482))
+(fn BYTE_CODE () int (ensures true) (if (checking) 541 489))
 (fn STOP_CODE () int (ensures true) 78)
 (fn REFUSE_CODE () int (ensures true) 75)
 (fn PUSH_CODE () int (ensures true) 121)
@@ -857,16 +1248,13 @@
     (let r (at roles p)
       (if (= r (FUNC)) (if (= (kind t m) (OPEN)) (- (end t p) 1) m)
         (if (= r (PATTERN)) m
-        (if (or (= r (PARAM)) (= r (ACC))) (end t p) (end t (+ m 1))))))))
+        (if (or (= r (PARAM)) (= r (ACC))) (end t p) (end t (+ (if (= (kind t (- m 1)) (PAR)) (end t (+ m 1)) m) 1))))))))
 (fn has_requires ((t seq) (c int)) bool (ensures true)
   (and (= (kind t (- (end t c) 1)) (CLOSE)) (= (head_of t (up t (- (end t c) 1))) (REQUIRES))))
 (fn is_silent ((t seq) (f int) (i int)) bool (ensures true)
   (if (or (!= (head_of t f) (DATA)) (or (= i f) (= i (end t f)))) false
     (let c (loop k f i ((x i)) (done (= (up t x) f) x (next (up t x))))
       (if (!= (kind t c) (OPEN)) (if (= (kind t c) (CLOSE)) (not (has_requires t (up t c))) true) (not (has_requires t c))))))
-(fn literal_of ((t seq) (roles seq) (means seq) (i int)) int (ensures true)
-  (let m (if (and (= (at roles i) (EXPR)) (is_id (kind t i))) (at means i) 0)
-    (if (= m 0) i (if (= (kind t (- m 1)) (NAMED)) (+ m 1) i))))
 (note "A row that makes a value says in column c what the value is: 0 plain, 1 row, 2 address of a box. The last column of the resolved tree is type * 16 + kind of what is inside * 4 + kind.")
 (fn kind_in ((defs seq) (y int)) int (ensures (<= result 2))
   (if (or (= y (SEQ)) (= y (RAW))) 1 (if (< y (FAULT)) 0 (if (= (def defs y 0) (SEQ)) 1 2))))
@@ -931,9 +1319,10 @@
       (if (= k (NONE)) (NO_VALUE)
       (if (= k (ERR)) (FAILED)
       (if (= k (MULDIV)) (at calls 1)
+      (if (= k (PAR)) (at calls (- (len calls) 4))
       (if (= k (COMPARE))
         (let y (place types (end t (+ p 2))) (if (is_boxed y) (at calls (if (= y (SEQ)) 2 (- y 61))) 0))
-        (at means i))))))))))))))
+        (at means i)))))))))))))))
 (fn meant ((s seq) (t seq) (roles seq) (means seq) (types seq) (defs seq) (calls seq) (maps seq) (i int)) int (ensures true)
   (let k (kind t i)
     (let r (at roles i)
@@ -995,6 +1384,7 @@
 (fn CALL () int (ensures true) 111)
 (fn RETURN () int (ensures true) 112)
 (fn CONST () int (ensures true) 113)
+(fn INLINE () int (ensures true) 121)
 (fn row ((rows seq) (op int) (a int) (b int) (c int)) seq (ensures (= (len result) (+ (len rows) 4)))
   (push (push (push (push rows op) a) b) c))
 (fn height ((rows seq)) int (ensures true) (/ (len rows) 4))
@@ -1018,7 +1408,7 @@
 (fn has_arms ((h int)) bool (ensures true) (or (or (= h (IF)) (= h (CHECK))) (or (= h (MATCH)) (= h (TRY)))))
 (fn join_of ((u seq) (marks seq) (p int)) int (ensures true)
   (let h (kind u (+ p 1))
-    (+ (place marks (- (end u p) 1)) (if (is_short h) 2 (if (and (= h (LOOP)) (= (arity u p) 6)) 1 0)))))
+    (+ (place marks (- (end u p) 1)) (if (is_short h) 2 (if (or (= h (PAR)) (and (= h (LOOP)) (= (arity u p) 6))) 1 0)))))
 (fn arm ((out seq) (ways seq) (u seq) (marks seq) (p int)) seq (ensures true)
   (if (= (mode ways p) 1) (led out 1 (yes ways p) (no ways p))
     (led out 1 (rows_before marks p) (join_of u marks p))))
@@ -1057,7 +1447,7 @@
       (if (= (role_of u (up u i)) (FUNC)) (row rows (HOME) 0 0 last)
       (if (!= (kind u i) (OPEN)) rows
         (let h (kind u (+ i 1))
-          (if (or (and (or (= h (LOOP)) (has_arms h)) (!= (mode ways i) 1))
+          (if (or (and (or (or (= h (LOOP)) (= h (PAR))) (has_arms h)) (!= (mode ways i) 1))
                   (and (is_short h) (= (mode ways i) 0)))
             (row rows (HOME) 0 0 (join_of u marks i)) rows)))))))))))
 (fn call_rows ((rows seq) (u seq) (marks seq) (vals seq) (p int)) seq (ensures true)
@@ -1128,11 +1518,14 @@
           (row (row rows (CONST) (mean u i) 0 0) (+ (JUMP) 28) (at vals (end u (+ m 2))) (height rows) (place marks (end u branch))))))))
 (fn joined ((rows seq) (u seq) (marks seq) (ways seq) (x int)) seq (ensures true)
   (if (= (mode ways x) 1) rows (row rows (JOIN) (rows_before marks x) 0 (kind_at u (end u x)))))
+(fn is_system ((h int)) bool (ensures true) (or (= h (INLINE)) (or (= h (SYS)) (= h (BYTE)))))
 (fn form_rows ((rows seq) (u seq) (marks seq) (ways seq) (vals seq) (x int) (i int)) seq (ensures true)
   (let h (kind u (+ x 1))
     (let last (at vals (- i 1))
-      (if (= h (LET)) rows
+      (if (or (= h (LET)) (= h (RAW_OF))) rows
+      (if (or (is_inline h) (is_system h)) (row (loop k 1 (- (arity u x) 1) ((o rows) (a (+ x 2))) (next (row o (ARG) (at vals (end u a)) (- k 1) 0) (+ (end u a) 1))) (if (is_inline h) (INLINE) h) h (- (arity u x) 1) 0)
       (if (= h (NAME)) (call_rows rows u marks vals x)
+      (if (= h (PAR)) (let to (arm "" ways u marks x) (joined (row rows (LEAVE) (- (at vals (end u (+ (end u (+ x 3)) 1))) 8) (at to 1) (at to 2)) u marks ways x))
       (if (or (has_arms h) (and (= h (LOOP)) (= (arity u x) 7))) (joined rows u marks ways x)
       (if (or (= h (LEN)) (= h (REFUSE))) (if (= (kind_at u (- i 1)) 2) (row rows (LOAD) last 0 0) (row rows h last 0 0))
       (if (= h (NOT)) (if (>= (mode ways i) 2) rows (row rows h last 0 0))
@@ -1151,7 +1544,7 @@
             (if (= h (LOOP)) (row rows (LEAVE) (at vals (end u (+ (child u x 4) 1))) (at to 1) (at to 2))
               (row (row rows (CONST) (if (= h (OR)) 1 0) 0 0) (GIVE) (height rows) (at to 1) (at to 2)))
             u marks ways x))
-        (two_rows rows ways i h (at vals (end u (+ x 2))) last)))))))))))))))))))
+        (two_rows rows ways i h (at vals (end u (+ x 2))) last)))))))))))))))))))))
 (fn is_name ((k int)) bool (ensures true) (or (= k (NAME)) (= k (RESULT))))
 (fn is_idle ((k int) (m int)) bool (ensures true) (or (and (= k (TRUE)) (= m 2)) (and (= k (FALSE)) (= m 3))))
 (fn own ((rows seq) (u seq) (marks seq) (ways seq) (vals seq) (home int) (i int)) seq (ensures true)
@@ -1176,7 +1569,7 @@
     (if (!= k (CLOSE)) (not (is_idle k m))
       (let h (kind u (+ (up u i) 1))
         (if (or (or (= h (LET)) (= h (REFUSE))) (is_short h)) false
-        (if (or (has_arms h) (= h (LOOP))) (>= m 2)
+        (if (or (has_arms h) (or (= h (LOOP)) (= h (PAR)))) (>= m 2)
         (if (or (= h (NOT)) (compares h)) (= m 1)
           true))))))))
 (fn finish ((rows seq) (u seq) (ways seq) (v int) (i int)) seq (ensures true)
@@ -1187,12 +1580,35 @@
 (fn ends_body ((u seq) (i int)) bool (ensures true)
   (let x (first u i)
     (and (and (!= (kind u i) (OPEN)) (= (role_of u i) (EXPR))) (= (role_of u (up u x)) (FUNC)))))
-(fn after ((rows seq) (u seq) (marks seq) (ways seq) (v int) (i int)) seq (ensures true)
+(note "par is a loop over NAME whose rows ask four functions of par_text, which stand one behind the other: open gives the state of this par, turn says what to do for the NAME in hand (1 compute it, 2 a worker has it, 3 this is a worker, whose NAME is another one), send packs the value of a worker, recv gives a value that a worker packed. The rows behind the last bound, then those behind the value; the numbers are distances between them.")
+(fn par_call ((rows seq) (u seq) (marks seq) (p int) (which int) (list seq) (sort int)) seq (ensures true)
+  (let f (loop k 1 which ((f (mean u (+ p 1)))) (next (+ (end u f) 1)))
+    (row (loop k 0 (- (len list) 1) ((o rows)) (next (row o (ARG) (at list k) k 0))) (CALL) (rows_before marks f) (len list) sort)))
+(fn par_head ((rows seq) (u seq) (marks seq) (p int) (lo int) (hi int)) seq (ensures true)
+  (let r (height rows)
+    (let sort (kind_at u (- (end u p) 1))
+      (let back (- (place marks (- (end u p) 1)) 1)
+        (let state (par_call (row rows (CONST) sort 0 0) u marks p 0 (push (push (push "" lo) hi) r) 0)
+          (let all (row (row (row (row state (CONST) (shl (+ (HEADS) (* 3 (+ sort 1))) 32) 0 1) (HOLD) (+ r 5) (+ r 8) 1) (HOLD) lo (+ r 8) 0) (TOP) (+ r 7) hi back)
+            (let asked (par_call all u marks p 1 (push (push "" (+ r 4)) (+ r 7)) 0)
+              (row (row (row asked (CONST) 2 0 0) (+ (JUMP) 27) (+ r 11) (+ r 12) (- back 8)) (LOAD) (+ r 4) 1 0))))))))
+(fn par_tail ((rows seq) (u seq) (marks seq) (p int) (hi int) (n int) (v int)) seq (ensures true)
+  (let q (height rows)
+    (let sort (kind_at u (- (end u p) 1))
+      (let known (row (row (row rows (HOME) 0 0 (+ q 17)) (CONST) 3 0 0) (+ (JUMP) 27) (- n 3) (+ q 1) (+ q 7))
+        (let computed (row (row (row (row known (ARG) v 0 0) (ARG) (- n 8) 1 0) (PUSH) 0 2 1) (GIVE) (+ q 5) q (+ q 17))
+          (let sent (row (par_call computed u marks p 2 (push (push "" (- n 10)) v) 0) (GIVE) (- n 8) q (+ q 17))
+            (let got (par_call sent u marks p 3 (push "" (- n 10)) sort)
+              (let kept (row (row (row (row got (ARG) (+ q 12) 0 0) (ARG) (- n 8) 1 0) (PUSH) 0 2 1) (GIVE) (+ q 15) q (+ q 17))
+                (row (row (row kept (JOIN) q 0 1) (SET) (+ q 17) (- n 8) 0) (BACK) (- n 7) hi (- n 6))))))))))
+(fn after ((rows seq) (u seq) (marks seq) (ways seq) (vals seq) (v int) (i int)) seq (ensures true)
   (let x (first u i)
     (if (or (= (kind u i) (OPEN)) (!= (role_of u i) (EXPR))) rows
       (let p (up u x)
         (let h (kind u (+ p 1))
         (if (= (role_of u p) (FUNC)) (row rows (JOIN) (rows_before marks x) 0 (kind_at u i))
+        (if (and (= h (PAR)) (= (nth u x) 3)) (par_head rows u marks p (at vals (end u (+ p 3))) v)
+        (if (and (= h (PAR)) (= (nth u x) 4)) (let n (at vals (end u (+ (end u (+ p 3)) 1))) (par_tail rows u marks p (b_of rows (- n 6)) n v))
         (if (and (= h (LOOP)) (= (nth u x) 2))
           (row rows (HOLD) v (- (place marks (end u (child u p 4))) 1) 0)
         (if (and (= h (MATCH)) (= (nth u x) 1)) (if (> (mean u (+ p 1)) 1) (row rows (LOAD) v -1 0) rows)
@@ -1200,7 +1616,7 @@
           (let to (arm "" ways u marks p)
             (let t (height rows)
               (row (row (row (row (row rows (LOAD) v -1 0) (CONST) (FAILED) 0 0) (+ (JUMP) 28) t (+ t 1) (+ t 4)) (GIVE) v (at to 1) (at to 2)) (LOAD) v 0 (inner_at u i))))
-          rows)))))))))
+          rows)))))))))))
 (fn value_row ((rows seq)) int (ensures true) (let r (- (height rows) 1) (if (= (op rows r) (PUT)) (a_of rows r) r)))
 (fn lower ((u seq) (marks seq)) seq (ensures true)
   (let n (count u)
@@ -1213,11 +1629,11 @@
                        (if (and (is_name (kind u i)) (= (role_of u i) (EXPR))) (at vals (mean u i))
                          (if (= (kind u i) (CLOSE)) (at vals (- i 1)) -1)))
                 (let told (finish made u w v i)
-                  (let full (after told u marks w v i)
+                  (let full (after told u marks w vals v i)
                     (next full (push places (height full)) w
                       (push vals (if (> (len full) (len told)) (- (height full) 1) v))
                       (if (ends_body u i) (- (height full) 1) home))))))))))))
-(fn is_call ((o int)) bool (ensures true) (or (= o (CALL)) (or (= o (PUSH)) (= o (REPLACE)))))
+(fn is_call ((o int)) bool (ensures true) (or (or (= o (CALL)) (is_system o)) (or (= o (PUSH)) (= o (REPLACE)))))
 (fn reads_a ((o int)) bool (ensures true)
   (not (or (or (or (= o (CONST)) (= o (ALLOC))) (or (= o (ENTER)) (= o (GET)))) (or (or (= o (HOME)) (= o (JOIN))) (or (= o (LEAVE)) (is_call o))))))
 (fn reads_b ((o int)) bool (ensures true)
@@ -1442,7 +1858,7 @@
       (if (or (= o (GIVE)) (= o (SET))) (if (< (b_of rows l) (len locs)) (at locs (b_of rows l)) -1)
       (if (= o (RETURN)) 0 -1))))))
 (fn has_home ((o int)) bool (ensures true)
-  (or (or (= o (NOT)) (or (is_binary o) (= o (LEN)))) (or (or (or (= o (OWN)) (= o (TAKE))) (or (= o (ALLOC)) (= o (LOAD)))) (or (or (= o (CALL)) (= o (REPLACE))) (or (= o (GET)) (or (= o (HOLD)) (= o (HOME))))))))
+  (or (or (= o (NOT)) (or (is_binary o) (= o (LEN)))) (or (or (or (= o (OWN)) (= o (TAKE))) (or (= o (ALLOC)) (= o (LOAD)))) (or (or (= o (CALL)) (or (= o (REPLACE)) (is_system o))) (or (= o (GET)) (or (= o (HOLD)) (= o (HOME))))))))
 (fn sent_by_stack ((rows seq) (f int)) int (ensures (>= result 0))
   (loop r f (c_of rows f) ((most 0))
     (next (if (and (= (op rows r) (CALL)) (> (- (b_of rows r) 8) most)) (- (b_of rows r) 8) most))))
@@ -1623,6 +2039,16 @@
     (let x (reg rows locs var 16)
       (let kept (copy (emit (compare_code (moves out rows locs r) rows locs var (b_of rows r)) "91000400" (regs x x 0)) (at locs var) x)
         (emit kept "5400000b" (near (len kept) (place known (+ (c_of rows r) 1))))))))
+(note "The words of par in place, x0 to x6 as for a call: the system call, the store, where storage begins, new words, the clock and its pace.")
+(fn inline_code ((out seq) (h int)) seq (ensures true)
+  (if (= h (ASK)) (emit out "aa0603f0 d4001001 54000043 cb0003e0" 0)
+  (if (= h 97) (emit out "f9000001" 0)
+  (if (= h 98) (emit out "aa1c03e0" 0)
+  (if (= h 99)
+    (let more (emit out "aa1b03e1 8b00037b d35dff62" 0)
+      (let taken_words (emit (emit more "b5000002" (near (len more) (LIMIT_CODE))) "8b010f80" 0)
+        (if (checking) (emit taken_words "f9400381 91000421 f9000381" 0) taken_words)))
+    (emit out (if (= h 100) "d53be040" "d53be000") 0))))))
 (fn row_code ((out seq) (rows seq) (locs seq) (known seq) (frame int) (r int)) seq (ensures true)
   (let o (op rows r)
     (let a (a_of rows r)
@@ -1636,7 +2062,7 @@
           (if (or (= o (GIVE)) (= o (LEAVE))) (give_code out rows locs known r)
           (if (is_call o)
             (let ready (moves out rows locs r)
-              (carry (emit ready "94000000" (far (len ready) (if (= o (PUSH)) (PUSH_CODE) (if (= o (REPLACE)) (SET_CODE) (place known a))))) loc 0))
+              (carry (if (= o (INLINE)) (inline_code ready a) (emit ready "94000000" (far (len ready) (if (= o (PUSH)) (PUSH_CODE) (if (= o (REPLACE)) (SET_CODE) (if (= o (SYS)) (SYS_CODE) (if (= o (BYTE)) (BYTE_CODE) (place known a)))))))) loc 0))
           (if (= o (RETURN)) (emit (stack (saves (bring out rows locs 0 a) frame true) "914003ff" "910003ff" (* 8 (frame_size frame))) "d65f03c0" 0)
           (if (= o (REFUSE)) (jump (bring out rows locs 0 a) (REFUSE_CODE))
           (if (>= o (JUMP)) (jump_code out rows locs known r)
@@ -1657,26 +2083,38 @@
         (let here (if (= (op rows r) (ENTER)) (at locs (c_of rows r)) frame)
           (next (row_code out rows locs known here r) (push places (len out)) here))))))
 (note "From here to the next note: written by assemble.mlt from runtime.asm, see tests/runtime.sh.")
-(fn runtime_plain ((entry int) (takes bool) (is_bool bool) (table int)) seq (ensures (= (len result) 475))
-  (emit (emit (emit (emit (emit (emit (emit (emit (emit (emit (emit ""
-    "d2800000 d2c00021 d2800062 d2820843 92800004 d2800005 d28018b0 d4001001 54000962 aa0003fc 10003a21 b8404422 d280841b b40000c2 b8404420 f83b7b80 9100077b d1000442 17fffffb" 0)
+(fn runtime_plain ((entry int) (takes bool) (acts bool) (is_bool bool) (table int)) seq (ensures (= (len result) 475))
+  (emit (emit (emit (emit (emit (emit (emit (emit (emit (emit (emit (emit (emit (emit (emit (emit ""
+    (if acts "140001db" "d2800000") 0)
+    "d2c00021 d2800062 d2820843 92800004 d2800005 d28018b0 d4001001 54000962 aa0003fc" 0)
+    (if acts "10003c41" "10003a21") 0)
+    "b8404422 d280841b b40000c2 b8404420 f83b7b80 9100077b d1000442 17fffffb" 0)
     (if takes "140001b3 d503201f" "140001b3 94000000") (if takes 0 (far 20 entry)))
-    (if takes "8b1b0f93" (if is_bool "1400005e" "14000043")) 0)
+    (if takes "8b1b0f93" (if acts "14000034" (if is_bool "1400005e" "14000043"))) 0)
     "91006273 d2800014 d2800000 8b140261 d2a00202 d2800070 d4001001 540006c2 8b000294 d35cfe81 b5000661 b5fffee0 aa1403e2 b40000a2 d1000442 38626a60 f8227a60 17fffffc 91000f60 aa008280 8b14037b 91000f7b f81f0fe0 94000000" (far 45 entry))
-    "d2800035 d2800016 d360fc13 8b130f93 2a0003f4 d2800002 eb14005f 540000e0 f8627a60 f103fc1f 540002c8 38226a60 91000442 17fffff9 b4000194 aa1503e0 aa1303e1 aa1403e2 d2800090 d4001001 54000082 8b000273 cb000294 17fffff7 f10002df 54000180 aa1603e0 d2800030 d4001001 d2800055 d2800056 17ffffe3 10003133 d28000b4 d2800015" (if takes 64 32))
+    "d2800035 d2800016 d360fc13 8b130f93 2a0003f4 d2800002 eb14005f 540000e0 f8627a60 f103fc1f 540002c8 38226a60 91000442 17fffff9 b4000194 aa1503e0 aa1303e1 aa1403e2 d2800090 d4001001 54000082 8b000273 cb000294 17fffff7 f10002df 54000180 aa1603e0 d2800030 d4001001 d2800055 d2800056 17ffffe3 10003133 d28000b4" 0)
+    (if acts "d2800055" "d2800015") (if acts 0 (if takes 64 32)))
     "d2800036 17ffffea 100030d3 d28000d4 d2800055 d2800076 17ffffe5 d100c3ff 9100c3e9 5280014a 381ffd2a d280014a f100001f da80a40c 9aca098d 9b0ab1ae 1100c1ce 381ffd2e aa0d03ec b5ffff6c b6f80060 528005ae 381ffd2e 10002d2f b94001ee 794009ed 781fed2d b81fcd2e aa0903f3 9100c3e2 cb090054 d2800035 d2800016 17ffffca 10002bd3 d2800174 b5ffff60 10002bd3 d2800194 17fffff8 d360fc22 8b020f82 2a0103e3 f85f8044 6b04007f 54000101 eb44807f 54000262 f8237840 91000484 f81f8044 91000420 d65f03c0 b85e8045 710004bf 54000161 f85f0051 b40000d1 d1000484 f81f8044 f8645850 10fffdcf 1400006a b3407c64 f81f8044 17ffffea aa1e03ed 1000005e 14000007 f82378c0 f85f80c4 91000484 f81f80c4 91000560 d65f01a0 91000c64 d28000e5 eb05009f 9a858084 dac01084 d2800805 cb0400a5 911000a7 f8677b86 b4000086 f94000c8 f8277b88 14000007 d2800028 9ac52108 8b1b0f86 8b08037b d35dff67 b5fff4a7 910060c6 d2800027 f81e80c7 9ac520e7 d1000ce7 aa078067 f81f80c7 f85f004a f81f00ca cb1c00cb d343fd6b aa0b806b d2800004 eb03009f 540000e2 8b040c45 8b040ccc a94020a7 a9002187 91000884 17fffff9 b85e8047 710004e7 54000240 b81e8047 b40001ea aa0303e4 b40001a4 d1000484 f86478c5 aa0503e7 f100055f 54000081 d360fca7 8b070f87 d10040e7 b85f80e8 11000508 b81f80e8 17fffff4 d65f03c0 f85f8047 d360fce7 91000ce7 dac010e8 d28087e5 cb0800a5 d1006042 f8657b88 f9000048 f8257b82 d65f03c0 eb20403f 54ffed42 d360fc03 8b030f86 b85e80c4 7100049f 54000140 aa1e03ed aa0203ee aa0603e2 2a0003e3 1000005e 17ffffad aa0b03e0 aa0e03e2 aa0d03fe f85f00d1 f86178d0 f82178c2 aa1e03ef b5000051 d65f03c0 f100063f 54000101 d360fe10 8b100f90 b85e8211 71000631 b81e8211 540001a0 d61f01e0 b85f8211 71000631 b81f8211 54000140 d61f01e0 8b1b0f8f 8b11037b f8317b8f d35dff71 b5ffe911 d61f0200 52800031 14000002 52800011 a9ba07e0 a9010fe2 a90217e4 a9031fe6 a90427e8 f9002bea cb1c0200 d342fc00 aa110000 37000740 8b000b81 b85f802a b85fc022 d2800003" (shl (band table 65535) 5))
     "f2a00003" (shl (shr table 16) 5))
     "8b030f83 53087c44 51010084 12001c42 f8647864 8b020084 f8647864 8b040c64 f8408485 d2800006 eb0500df 54000442 f2400cdf 540000a1 f8408487 b5000067 910040c6 17fffff9 f24004e8 d342fce7 540002e0 f8667829 f100051f 54000181 d360fd29 8b090f88 b85e8102 71000442 54000060 b81e8102 1400000d b81e810a d37ff92a b240014a 14000009 b85f8122 71000442 54000060 b81f8122 14000004 b81f812a cb1c0129 d342fd2a 910004c6 17ffffde d1002021 910004a5 aa0503e4 f8647b82 f9000022 f8247b81 1400002b d341fc01 8b010f81 b85e802a f85f0023 f85f8024 b4000383 2a0403e5 b4000345 d10004a5 f8657829 aa0303e8 f100051f 54000181 d360fd29 8b090f88 b85e8102 71000442 54000060 b81e8102 1400000d b81e810a d37ff92a b240014a 14000009 b85f8122 71000442 54000060 b81f8122 14000004 b81f812a cb1c0129 d342fd2a 17ffffe7 d360fc85 91000ca5 dac010a4 d28087e3 cb040064 d1006021 f8647b82 f9000022 f8247b81 2a0a03e0 b5fff360 f9402bea a94427e8 a9431fe6 a94217e4 a9410fe2 a8c607e0 d61f01e0 a9bb07e0 a9010fe2 a90217e4 a9031fe6 a90427e8 297f0a01 51000421 b81f8201 d3607c49 b2400129 d2800003" (shl (band table 65535) 5))
     "f2a00003" (shl (shr table 16) 5))
     "8b030f83 53087c44 51010084 12001c42 f8647864 8b020084 f8647864 8b040c64 f8408485 910004a6 f8667b81 b5000121 aa0f03e8 aa0603f1 aa1003e7 10000050 17ffff65 aa0803ef aa0703f0 17fffff7 f9400027 f8267b87 f8008429 d2800006 eb0500df 54000282 f2400cdf 54000041 f8408487 f8667a08 f8267828 f24004e9 d342fce7 54000140 aa0803e2 f100053f 54000081 d360fd02 8b020f82 d1004042 b85f8043 11000463 b81f8043 910004c6 17ffffec aa0103f0 a94427e8 a9431fe6 a94217e4 a9410fe2 a8c507e0 d61f01e0 d2820000 f81f0fe0 d2800020 910003e1 d2800002 d2800610 d4001001 8b1b0f80 d2b00001 d503201f" (if takes 603774946 0))
-    "17fffe44 756c6176 72742065 000a6575 756c6176 61662065 0a65736c 706f7473 0000000a 696d696c 00000a74" 0))
-(fn runtime_checked ((entry int) (takes bool) (is_bool bool) (table int)) seq (ensures (= (len result) 527))
-  (emit (emit (emit (emit (emit (emit (emit (emit (emit (emit (emit (emit (emit ""
-    "d2800000 d2c00021 d2800062 d2820843 92800004 d2800005 d28018b0 d4001001 54000962 aa0003fc 100040a1 b8404422 d280841b b40000c2 b8404420 f83b7b80 9100077b d1000442 17fffffb" 0)
+    (if acts "1400000f" "17fffe44") 0)
+    "756c6176 72742065 000a6575 756c6176 61662065 0a65736c 706f7473 0000000a 696d696c 00000a74" 0))
+(fn acts_plain ((out seq)) seq (ensures (= (len result) (+ (len out) 17)))
+  (emit out
+    "aa0003f3 aa0103f4 d2800000 17fffe23 aa1303e0 aa1403e1 17fffe33 aa0603f0 d4001001 54000042 d65f03c0 d2800001 cb000020 d65f03c0 d2800002 38226801 d65f03c0" 0))
+(fn runtime_checked ((entry int) (takes bool) (acts bool) (is_bool bool) (table int)) seq (ensures (= (len result) 527))
+  (emit (emit (emit (emit (emit (emit (emit (emit (emit (emit (emit (emit (emit (emit (emit (emit (emit (emit ""
+    (if acts "1400020f" "d2800000") 0)
+    "d2c00021 d2800062 d2820843 92800004 d2800005 d28018b0 d4001001 54000962 aa0003fc" 0)
+    (if acts "100042c1" "100040a1") 0)
+    "b8404422 d280841b b40000c2 b8404420 f83b7b80 9100077b d1000442 17fffffb" 0)
     (if takes "140001e7 d503201f" "140001e7 94000000") (if takes 0 (far 20 490)))
-    (if takes "8b1b0f93" (if is_bool "1400005e" "14000043")) 0)
+    (if takes "8b1b0f93" (if acts "14000034" (if is_bool "1400005e" "14000043"))) 0)
     "91006273 d2800014 d2800000 8b140261 d2a00202 d2800070 d4001001 540006c2 8b000294 d35cfe81 b5000661 b5fffee0 aa1403e2 b40000a2 d1000442 38626a60 f8227a60 17fffffc 91000f60 aa008280 8b14037b 91000f7b f81f0fe0 94000000" (far 45 490))
-    "d2800035 d2800016 d360fc13 8b130f93 2a0003f4 d2800002 eb14005f 540000e0 f8627a60 f103fc1f 540002c8 38226a60 91000442 17fffff9 b4000194 aa1503e0 aa1303e1 aa1403e2 d2800090 d4001001 54000082 8b000273 cb000294 17fffff7 f10002df 54000180 aa1603e0 d2800030 d4001001 d2800055 d2800056 17ffffe3 100037b3 d28000b4 d2800015" (if takes 64 32))
+    "d2800035 d2800016 d360fc13 8b130f93 2a0003f4 d2800002 eb14005f 540000e0 f8627a60 f103fc1f 540002c8 38226a60 91000442 17fffff9 b4000194 aa1503e0 aa1303e1 aa1403e2 d2800090 d4001001 54000082 8b000273 cb000294 17fffff7 f10002df 54000180 aa1603e0 d2800030 d4001001 d2800055 d2800056 17ffffe3 100037b3 d28000b4" 0)
+    (if acts "d2800055" "d2800015") (if acts 0 (if takes 64 32)))
     "d2800036 17ffffea 10003753 d28000d4 d2800055 d2800076 17ffffe5 d100c3ff 9100c3e9 5280014a 381ffd2a d280014a f100001f da80a40c 9aca098d 9b0ab1ae 1100c1ce 381ffd2e aa0d03ec b5ffff6c b6f80060 528005ae 381ffd2e 100033af b94001ee 794009ed 781fed2d b81fcd2e aa0903f3 9100c3e2 cb090054 d2800035 d2800016 17ffffca 10003253 d2800174 b5ffff60 10003253 d2800194 17fffff8 d360fc22 8b020f82 2a0103e3 b85e8044 34002d44 f85f8044 6b04007f 54000101 eb44807f 54000262 f8237840 91000484 f81f8044 91000420 d65f03c0 b85e8045 710004bf 54000161 f85f0051 b40000d1 d1000484 f81f8044 f8645850 10fffdcf 14000074 b3407c64 f81f8044 17ffffea aa1e03ed 1000005e 14000007 f82378c0 f85f80c4 91000484 f81f80c4 91000560 d65f01a0 91000c64 d28000e5 eb05009f 9a858084 dac01084 d2800805 cb0400a5 911000a7 f8677b86 b4000086 f94000c8 f8277b88 1400000a d2800028 9ac52108 8b1b0f86 8b08037b d35dff67 b5fff467 f9400387 910004e7 f9000387 910060c6 d2800027 f81e80c7 9ac520e7 d1000ce7 aa078067 f81f80c7 f85f004a f81f00ca cb1c00cb d343fd6b aa0b806b d2800004 eb03009f 540000e2 8b040c45 8b040ccc a94020a7 a9002187 91000884 17fffff9 b85e8047 710004e7 54000260 b81e8047 b400020a aa0303e4 b40001c4 d1000484 f86478c5 aa0503e7 f100055f 54000081 d360fca7 8b070f87 d10040e7 b85f80e8 340021c8 11000508 b81f80e8 17fffff3 d65f03c0 f85f8047 d360fce7 91000ce7 dac010e8 d28087e5 cb0800a5 d1006042 b200ebe8 d10004e7 f8277848 b5ffffc7 b900005f f9400388 d1000508 f9000388 d65f03c0 eb20403f 54ffebe2 d360fc03 8b030f86 b85e80c4 34001e84 7100049f 54000140 aa1e03ed aa0203ee aa0603e2 2a0003e3 1000005e 17ffffa3 aa0b03e0 aa0e03e2 aa0d03fe f85f00d1 f86178d0 f82178c2 aa1e03ef b5000051 d65f03c0 f100063f 54000121 d360fe10 8b100f90 b85e8211 34001bb1 71000631 b81e8211 54000220 d61f01e0 b85f8211 34001af1 71000631 b81f8211 540001a0 d61f01e0 8b1b0f8f 8b11037b f8317b8f d35dff71 b5ffe751 f9400391 91000631 f9000391 d61f0200 52800031 14000002 52800011 a9ba07e0 a9010fe2 a90217e4 a9031fe6 a90427e8 f9002bea cb1c0200 d342fc00 aa110000 37000820 8b000b81 b85f802a b85fc022 d2800003" (shl (band table 65535) 5))
     "f2a00003" (shl (shr table 16) 5))
     "8b030f83 53087c44 51010084 12001c42 f8647864 8b020084 f8647864 8b040c64 f8408485 d2800006 eb0500df 54000482 f2400cdf 540000a1 f8408487 b5000067 910040c6 17fffff9 f24004e8 d342fce7 54000320 f8667829 f100051f 540001a1 d360fd29 8b090f88 b85e8102 34001382 71000442 54000060 b81e8102 1400000e b81e810a d37ff92a b240014a 1400000a b85f8122 34001242 71000442 54000060 b81f8122 14000004 b81f812a cb1c0129 d342fd2a 910004c6 17ffffdc d1002021 910004a5 aa0503e4 b200ebe2 d10004a5 f8257822 b5ffffc5 b900003f f9400382 d1000442 f9000382 14000032 d341fc01 8b010f81 b85e802a f85f0023 f85f8024 b40003c3 2a0403e5 b4000385 d10004a5 f8657829 aa0303e8 f100051f 540001a1 d360fd29 8b090f88 b85e8102 34000d82 71000442 54000060 b81e8102 1400000e b81e810a d37ff92a b240014a 1400000a b85f8122 34000c42 71000442 54000060 b81f8122 14000004 b81f812a cb1c0129 d342fd2a 17ffffe5 d360fc85 91000ca5 dac010a4 d28087e3 cb040064 d1006021 b200ebe2 d10004a5 f8257822 b5ffffc5 b900003f f9400382 d1000442 f9000382 2a0a03e0 b5fff1a0 f9402bea a94427e8 a9431fe6 a94217e4 a9410fe2 a8c607e0 d61f01e0 a9bb07e0 a9010fe2 a90217e4 a9031fe6 a90427e8 297f0a01 34000781 51000421 b81f8201 d3607c49 b2400129 d2800003" (shl (band table 65535) 5))
@@ -1684,10 +2122,15 @@
     "8b030f83 53087c44 51010084 12001c42 f8647864 8b020084 f8647864 8b040c64 f8408485 910004a6 f8667b81 b5000121 aa0f03e8 aa0603f1 aa1003e7 10000050 17ffff53 aa0803ef aa0703f0 17fffff7 f9400027 f8267b87 f8008429 d2800006 eb0500df 540002a2 f2400cdf 54000041 f8408487 f8667a08 f8267828 f24004e9 d342fce7 54000160 aa0803e2 f100053f 54000081 d360fd02 8b020f82 d1004042 b85f8043 34000183 11000463 b81f8043 910004c6 17ffffeb aa0103f0 a94427e8 a9431fe6 a94217e4 a9410fe2 a8c507e0 d61f01e0 d2800140 d2800030 d4001001 f81f0ffe 94000000" (far 491 entry))
     "f9400381 d2800002" (if takes 32 0))
     "b40000c2 d360fc02 8b020f82 b85e8042 37f80042 d1000421 b4000081 d2800120 d2800030 d4001001 f84107fe d65f03c0 d2820000 f81f0fe0 d2800020 910003e1 d2800002 d2800610 d4001001 8b1b0f80 d2b00001 d503201f" (if takes 603774946 0))
-    "17fffe10 756c6176 72742065 000a6575 756c6176 61662065 0a65736c 706f7473 0000000a 696d696c 00000a74" 0))
+    (if acts "1400000f" "17fffe10") 0)
+    "756c6176 72742065 000a6575 756c6176 61662065 0a65736c 706f7473 0000000a 696d696c 00000a74" 0))
+(fn acts_checked ((out seq)) seq (ensures (= (len result) (+ (len out) 17)))
+  (emit out
+    "aa0003f3 aa0103f4 d2800000 17fffdef aa1303e0 aa1403e1 17fffdff aa0603f0 d4001001 54000042 d65f03c0 d2800001 cb000020 d65f03c0 d2800002 38226801 d65f03c0" 0))
 (note "Up to here.")
-(fn runtime ((entry int) (takes bool) (is_bool bool) (table int)) seq (ensures true)
-  (if (checking) (runtime_checked entry takes is_bool table) (runtime_plain entry takes is_bool table)))
+(fn runtime ((entry int) (takes bool) (acts bool) (is_bool bool) (table int)) seq (ensures true)
+  (let all (if (checking) (runtime_checked entry takes acts is_bool table) (runtime_plain entry takes acts is_bool table))
+    (if (not acts) all (if (checking) (acts_checked all) (acts_plain all)))))
 (fn low32 () int (ensures true) 4294967295)
 (fn swap ((v int)) int (ensures true)
   (bor (bor (shr v 24) (band (shr v 8) 65280)) (bor (shl (band v 65280) 8) (shl (band v 255) 24))))
@@ -1774,9 +2217,9 @@
           (next (described o (loop f 1 (at list x) ((kinds "")) (next (push kinds (at list (+ x f)))))) (+ x (+ (at list x) 1))))
         (loop j 1 (at list i) ((x (+ i 1))) (next (+ x (+ (at list x) 1)))))
       (append (append starts places 0) texts 0))))
-(fn machine_code ((rows seq) (locs seq) (texts seq) (table int) (entry int) (takes bool) (is_bool bool)) seq (ensures true)
-  (let known (machine rows locs "" (append (push (runtime 0 takes is_bool table) (len texts)) texts 0))
-    (let code (machine rows locs known (append (push (runtime (at known entry) takes is_bool table) (len texts)) texts 0))
+(fn machine_code ((rows seq) (locs seq) (texts seq) (table int) (entry int) (takes bool) (acts bool) (is_bool bool)) seq (ensures true)
+  (let known (machine rows locs "" (append (push (runtime 0 takes acts is_bool table) (len texts)) texts 0))
+    (let code (machine rows locs known (append (push (runtime (at known entry) takes acts is_bool table) (len texts)) texts 0))
       (if (> (len code) 262000) "limit" (executable code)))))
 (fn built ((s seq) (t seq) (u seq) (table seq) (shift int)) seq (ensures true)
   (let marks (lower u "")
@@ -1786,14 +2229,15 @@
           (let rows (if (= (len events) 0) plain (counted plain events places))
             (let locs (all_homes rows (lasts rows) (calls_before rows))
               (if (not (slots_fit rows locs)) "limit"
-                (let f (find_main s t)
+                (let acts (>= (last_fn s t "$start") 0)
+                (let f (if acts (last_fn s t "$start") (find_main s t))
                   (let texts (all_texts s t)
-                    (machine_code rows locs (append texts table 0) (+ (HEADS) (len texts)) (at places (+ (* 2 (rows_before marks (+ shift f))) 1)) (takes_raw t f) (= (result_type t f) (BOOL)))))))))))))
+                    (machine_code rows locs (append texts table 0) (+ (HEADS) (len texts)) (at places (+ (* 2 (rows_before marks (+ shift f))) 1)) (takes_raw t f) acts (= (result_type t f) (BOOL))))))))))))))
 (fn with_compares ((u seq) (hs seq) (ht seq) (hroles seq) (hmeans seq)) seq (ensures true)
   (if (= (len ht) 0) u (resolved u hs ht hroles hmeans "" "" "" "")))
 (fn with_helpers ((s seq) (t seq) (roles seq) (means seq) (types seq) (defs seq)) seq (ensures true)
   (let keys (word_keys (append (keyword_text) (internal_words) 0))
-    (let hs (compare_texts (helper_text t types defs) t types defs (most_compared t types defs))
+    (let hs (par_texts (compare_texts (helper_text t types defs) t types defs (most_compared t types defs)) s t)
       (let ht (if (= (len hs) 0) "" (tree (links hs (scan hs) keys)))
         (let hroles (all_roles hs ht)
           (let hmeans (all_meanings hs ht hroles)
@@ -1805,7 +2249,7 @@
                     (let mt (tree (links ms (scan ms) keys))
                       (let mroles (all_roles ms mt)
                         (let mmeans (all_meanings ms mt mroles)
-                          (let both (all_types ms mt mroles mmeans)
+                          (let both (all_types ms mt mroles mmeans "")
                             (let plain_types (loop i 0 (- (count mt) 1) ((o "")) (next (push o (at both i))))
                               (let by (- (/ (len defs) 4) 1)
                                 (let mtypes (shifted_types plain_types by)
@@ -1814,23 +2258,125 @@
                                       (let u (resolved "" ms mt mroles mmeans mtypes mdefs (key_calls defs mt mtypes mdefs calls) "")
                                         (built s t (with_compares (resolved u s t roles means types defs calls (map_calls defs mt)) hs ht hroles hmeans)
                                           (box_table (case_list main_cases mt mtypes mdefs (+ (+ (FAULT) by) 1)) (/ (len mdefs) 4)) (count mt))))))))))))))))))))))
-(fn translate ((s seq)) seq (ensures true)
-  (let l (links s (without_notes s (scan s)) (word_keys (append (keyword_text) (given_names) 0)))
-    (if (<= (len l) (* 5 (FIRST))) "reject"
-      (let t (tree l)
-        (if (not (lines_fit s t)) "reject"
-            (let roles (all_roles s t)
-              (if (= (len roles) 0) "reject"
-                (let means (all_meanings s t roles)
-                  (if (= (len means) 0) "reject"
-                    (let both (all_types s t roles means)
-                      (if (= (len both) 0) "reject"
-                        (let defs (append "" both (count t))
-                          (if (or (= (find_main s t) -1) (or (not (refuses_fit t (find_main s t))) (not (and (results_used s t roles means both defs) (files_fit s t roles means both defs))))) "reject"
-                            (if (not (frames_fit t)) "limit"
-                              (with_helpers s t roles means both defs)))))))))))))))
+(note "Whether function f has a capability that no executable has yet.")
+(fn takes_later ((t seq) (types seq) (f int)) bool (ensures true)
+  (loop k 1 (arity t (+ f 3)) ((found false) (c (+ f 4)))
+    (let y (at types (- (end t c) 1)) (done (or (= y (NET)) (or (= y (POST)) (= y (sort_type (GATE))))) true (next found (+ (end t c) 1))))))
+(fn grants_type ((t seq) (types seq) (f int) (y int)) bool (ensures true)
+  (loop k 1 (arity t (+ f 3)) ((found false) (c (+ f 4))) (done (= (at types (- (end t c) 1)) y) true (next found (+ (end t c) 1)))))
+(note "Whether function f has a capability of a type that function by has not.")
+(fn takes_more ((t seq) (types seq) (f int) (by int)) bool (ensures true)
+  (loop k 1 (arity t (+ f 3)) ((found false) (c (+ f 4)))
+    (let y (at types (- (end t c) 1)) (done (and (is_cap y) (not (grants_type t types by y))) true (next found (+ (end t c) 1))))))
+(note "What is compiled of a checked program with words of section 12: no test, and no function that main cannot call because it takes a capability that main has not. An actor is then only its name, and a capability a row: their types become the word seq of the first line, and (get A name) becomes A. With acts (do CAP VERB E ...) becomes ($VERB CAP E ...); named is what stands after the program from place names on: act_names, then what from_names gives. shift is how far the program moves.")
+(fn act_names () seq (ensures true) " $read $list $create $replace $now $bytes $fetch $reply $ask $append $save $erase $size $saved $actor $narrow $entries_from")
+(note "The verbs whose entry in a journal says which function wrote the do; the name comes after CAP.")
+(fn is_told ((v int)) bool (ensures true) (or (= v 2) (or (= v 3) (= v 9))))
+(fn copied_word ((out seq) (s seq) (t seq) (i int)) seq (ensures true) (loop j 0 (- (size t i) 1) ((o out)) (next (push o (at s (+ (origin t i) j))))))
+(note "For each such verb of the program from token i on, the name of its function as a text: PATH.NAME in a program of several files.")
+(fn from_names ((s seq) (t seq) (roles seq) (means seq) (from int)) seq (ensures true)
+  (loop i from (- (count t) 1) ((out ""))
+    (next (if (if (= (at roles i) (VERB)) (is_told (at means i)) false)
+      (let f (loop k 0 (count t) ((p i)) (done (= (up t p) -1) p (next (up t p))))
+        (let g (home_of t f)
+          (let o (if (= (head_of t g) (FILE)) (push (copied_word (push (push out 32) 34) s t (+ g 2)) 46) (push (push out 32) 34))
+            (push (copied_word o s t (+ f 2)) 34)))) out))))
+(fn kept_words ((s seq) (t seq) (roles seq) (means seq) (types seq) (acts bool) (shift int) (names int) (named_text seq)) seq (ensures true)
+  (let named (scan named_text)
+  (loop i (if acts (program_start s t) 0) (- (count t) 1) ((out "") (skip -1) (told 17))
+    (let k (kind t i)
+    (let p (if (= k (OPEN)) i (up t i))
+      (let whole (and (= p i) (and (= (up t i) -1) (or (= (head_of t i) (TEST)) (and (= (head_of t i) (FN)) (if acts (takes_more t types i (last_fn s t "main")) (takes_cap t types i false))))))
+        (let names_actor (if (= p -1) false (if (and (= (at roles p) (EXPR)) (= (head_of t p) (PICK))) (= (at types (end t (+ p 2))) (PERSON)) false))
+          (let gone (if (<= i skip) skip (if whole (end t i) (if (and names_actor (or (= p i) (= (at roles i) (FIELD)))) (+ i 1) (if (= (at roles i) (VERB)) i -1))))
+            (let call (if (= k (DO)) (let v (at means (child t p 2)) (if (and (= v 0) (= (at types (end t (child t p 1))) (STORE))) 16 v)) (if (= k (NARROW)) 15 -1))
+            (let names_fn (if (= (at roles i) (VERB)) (is_told (at means i)) false)
+              (next (if (>= gone i) (if (and names_fn (> i skip)) (push (push out (+ names (at named (* 2 told)))) (at named (+ (* 2 told) 1))) out)
+                (if (>= call 0) (push (push out (+ names (at named (* 2 call)))) (at named (+ (* 2 call) 1)))
+                (if (and (>= k (ACTOR)) (<= k (GATE))) (push (push out (origin t 11)) (size t 11))
+                  (push (push out (+ (origin t i) shift)) (size t i))))) gone (if names_fn (+ told 1) told))))))))))))
+(fn compiled ((s seq) (words seq) (keys seq)) seq (ensures true)
+  (let t (tree (links s words (word_keys keys)))
+    (let roles (all_roles s t)
+      (let means (all_meanings s t roles)
+        (let both (all_types s t roles means (acts_types))
+          (if (not (frames_fit t)) "limit" (with_helpers s t roles means both (append "" both (count t)))))))))
+(note "LINE:COLUMN of byte to, counted from byte from: a line ends at LF, CR LF or CR, a column is a character.")
+(fn position ((out seq) (s seq) (from int) (to int) (first_line_no int)) seq (ensures true)
+  (loop i from (- to 1) ((line first_line_no) (column 1))
+    (let c (at s i)
+      (let follows (and (= c 10) (and (> i from) (= (at s (- i 1)) 13)))
+        (next (if (or (= c 13) (and (= c 10) (not follows))) (+ line 1) line)
+              (if (or (= c 13) (= c 10)) 1 (if (= (band c 192) 128) column (+ column 1))))))
+    (digits (push (digits out line) 58) column)))
+(note "Where function f stands, as ref.py says it: PATH:LINE:COLUMN in a program of several files, where the line (file PATH) is line 0.")
+(fn place_of ((out seq) (s seq) (t seq) (f int)) seq (ensures true)
+  (let g (home_of t f)
+    (if (= (head_of t g) (FILE))
+      (position (push (loop j 0 (- (size t (+ g 2)) 1) ((o out)) (next (push o (at s (+ (origin t (+ g 2)) j))))) 58) s (origin t g) (origin t f) 0)
+      (position out s (len (acts_line)) (origin t f) 1))))
+(note "The function that the system calls: it reads the command line, opens what is granted, calls main f, and gives the exit code.")
+(fn start_text ((s seq) (t seq) (types seq) (f int)) seq (ensures true)
+  (let n (arity t (+ f 3))
+    (let asked (loop k 1 n ((o (say "" " (fn $start ((argc int) (argv int)) int (ensures true) (let b ($sys 0 81920 3 4098 -1 0 197) (if (< b 0) 3 (match ($granted b argc argv \22" 0)) (c (+ f 4)))
+        (next (loop j 0 (size t (+ c 1)) ((q o)) (next (push q (if (= j (size t (+ c 1))) 32 (at s (+ (origin t (+ c 1)) j)))))) (+ (end t c) 1)))
+      (let kinds (loop k 1 n ((o (say asked "\22 \22" 0)) (c (+ f 4))) (next (digits o (at types (- (end t c) 1))) (+ (end t c) 1)))
+        (let called (loop k 0 (- n 1) ((o (say (place_of (say kinds "\22 \22main at " 0) s t f) "\22) ((Ok p) (match (main" 0))) (next (say o " (at p #)" k)))
+          (let kept_at (loop k 1 n ((r -1) (c (+ f 4))) (done (= (at types (- (end t c) 1)) (STORE)) (- k 1) (next r (+ (end t c) 1))))
+          (say (if (>= kept_at 0) (say called ") ((Ok _) ($ended (at (at p #) 0)))" kept_at) (say called ") ((Ok _) 0)" 0)) " ((Err f) ($fail b 2 (get f what))))) ((Err f) ($fail b (get f code) (get f what)))))))" 0)))))))
+(fn uses_verb ((roles seq) (means seq) (v int)) bool (ensures true)
+  (loop i 0 (- (len roles) 1) ((hit false)) (done (and (= (at roles i) (VERB)) (= (at means i) v)) true (next hit))))
+(fn act_texts ((t seq) (roles seq) (means seq) (types seq) (f int)) seq (ensures true)
+  (let on_files (grants_type t types f (FILES))
+    (loop k 0 109 ((out ""))
+      (let text (act_text k)
+        (let g (at text 0)
+          (next (if (or (= g 65) (if (= g 83) (grants_type t types f (STORE)) (if (= g 81) (uses_verb roles means 5)
+              (and on_files (or (= g 70) (if (= g 82) (uses_verb roles means 0) (if (= g 76) (uses_verb roles means 1) (or (uses_verb roles means 2) (uses_verb roles means 3)))))))))
+            (append (push out 32) text 1) out)))))))
+(note "The program whose main f has capabilities: the first line with the helpers, the program, the start, and the names of the actions, which are no words of their own.")
+(fn acting ((s seq) (t seq) (roles seq) (means seq) (types seq) (f int)) seq (ensures true)
+  (let helpers (act_texts t roles means types f)
+    (let line (- (len (acts_line)) 1)
+      (let named (append (act_names) (from_names s t roles means (program_start s t)) 0)
+      (let before_it (append (loop i 0 (- line 1) ((o "")) (next (push o (at s i)))) helpers 0)
+        (let middle (append before_it s line)
+          (let whole (append middle (start_text s t types f) 0)
+            (let words (append (scan before_it) (kept_words s t roles means types true (len helpers) (len whole) named) 0)
+              (let tail (scan (start_text s t types f))
+                (compiled (append whole named 0)
+                  (loop i 0 (- (/ (len tail) 2) 1) ((o words)) (next (push (push o (+ (at tail (* 2 i)) (len middle))) (at tail (+ (* 2 i) 1)))))
+                  (append (keyword_text) (internal_words) 0)))))))))))
+(note "known: empty, or the types that stand first in a program with words of section 12.")
+(fn translate ((s seq) (l seq) (known seq)) seq (ensures true)
+  (if (<= (len l) (* 5 (FIRST))) "reject"
+    (let t (tree l)
+      (if (not (lines_fit s t)) "reject"
+        (let roles (all_roles s t)
+          (if (= (len roles) 0) "reject"
+            (let means (all_meanings s t roles)
+              (if (= (len means) 0) "reject"
+                (let both (all_types s t roles means known)
+                  (if (= (len both) 0) "reject"
+                    (let defs (append "" both (count t))
+                      (let sort (start_sort s t both defs)
+                        (if (or (= sort 0) (or (not (refuses_fit t (find_main s t))) (not (and (results_used s t roles means both defs) (files_fit s t roles means both defs))))) "reject"
+                          (if (> sort 1)
+                            (let f (last_fn s t "main") (if (= sort 3) "limit" (if (takes_later t both f) "limit" (acting s t roles means both f))))
+                            (if (> (len known) 0) (compiled s (kept_words s t roles means both false 0 0 (act_names)) (keyword_text))
+                              (if (not (frames_fit t)) "limit"
+                                (with_helpers s t roles means both defs)))))))))))))))))
+(note "Whether a word of section 12 or the name of one of its types or cases stands in the program.")
+(fn acts ((l seq)) bool (ensures true)
+  (loop i 0 (- (/ (len l) 5) 1) ((found false))
+    (let k (at l (+ (* 5 i) 2)) (done (or (and (>= k (ACTOR)) (<= k (FAILS))) (and (> k (BUILD)) (!= k (PAR)))) true (next found)))))
+(fn linked ((s seq) (keys seq)) seq (ensures true) (links s (without_notes s (scan s)) (word_keys keys)))
 (fn main ((input raw)) seq (ensures true)
   (check s input (all_plain s)
-    (let out (translate (append (first_line) s 0))
-      (if (< (len out) 7) (refuse out) out))
+    (let simple (append (first_line) s 0)
+      (let l (linked simple (append (keyword_text) (given_names) 0))
+        (let out
+            (if (acts l) (let full (append (acts_line) s 0) (translate full (linked full (keyword_text)) (acts_types)))
+              (translate simple l ""))
+          (if (< (len out) 7) (refuse out) out))))
     (refuse "reject")))

@@ -45,7 +45,7 @@ def words(out, name, env):
                 'band': lambda: a[0] & a[1]}[e[0]]()
     form = read()
     got = value(form[-1])
-    assert form[4][1] == ['=', ['len', 'result'], str(len(got))], form[4]
+    assert form[4][1] == ['=', ['len', 'result'], ['+', ['len', 'out'], str(len(got) - len(env['out']))] if name.startswith('acts_') else str(len(got))], form[4]
     return got
 
 
@@ -101,14 +101,16 @@ def plain(t, read=False):
 
 def written(text, checked, env):
     """What each word should be, from the source alone: (line, instruction) or (line, number)."""
-    rows, names, start, arms, fits = [], {}, 0, [], []
+    rows, names, start, arms, fits, cut = [], {}, 0, [], [], None
     for n, line in enumerate(text.split('\n'), 1):
         if line[:1] == ('-' if checked else '+'):
             continue
         t = tokens(line[1:] if line[:1] in ('+', '-') else line)
         if not t or t[0] == 'place':
             continue
-        if t[0] == 'const':
+        if t[0] == 'only':
+            cut = len(rows)
+        elif t[0] == 'const':
             names[t[1]] = t[2]
         elif t[0] in ('when', 'otherwise', 'end'):
             if fits:
@@ -131,7 +133,7 @@ def written(text, checked, env):
         else:
             rows.append((n, t))
     out = []
-    for n, t in rows:
+    for n, t in rows if env['acts'] else rows[:cut]:
         if isinstance(t, int):
             out.append((n, t))
             continue
@@ -150,9 +152,11 @@ def compare(text, name):
     assert rc == 0, err
     seen = 0
     for checked in (False, True):
-        for takes, is_bool in ((False, False), (False, True), (True, False)):
-            env = {'takes': takes, 'is_bool': is_bool, 'entry': ENTRY, 'table': TABLE}
+        for takes, acts, is_bool in ((False, False, False), (False, False, True), (True, False, False), (False, True, False)):
+            env = {'takes': takes, 'acts': acts, 'is_bool': is_bool, 'entry': ENTRY, 'table': TABLE}
             got = words(out, 'runtime_checked' if checked else 'runtime_plain', env)
+            if acts and '(fn acts_' in out:
+                got = words(out, 'acts_checked' if checked else 'acts_plain', {**env, 'out': got})
             want = written(text, checked, env)
             assert len(got) == len(want), (len(got), len(want))
             for place, (w, back, (line, x)) in enumerate(zip(got, read_back(got), want)):
@@ -201,7 +205,7 @@ used = set()
 consts = dict(re.findall(r'^const (\w+) (\S+)', source, re.M))
 for line in source.split('\n'):
     t = tokens(line.lstrip('+-'))
-    if t and t[0] not in ('const', 'place', 'when', 'otherwise', 'end', 'text', 'word') and not t[0].endswith(':'):
+    if t and t[0] not in ('const', 'place', 'when', 'otherwise', 'end', 'only', 'text', 'word') and not t[0].endswith(':'):
         if t[-1] == '?takes':
             t = t[:-1]
         used.add(' '.join([t[0]] + [x if x in 'sp wzr xzr lsl lsr uxtw lt hi [ ] !'.split() or x[0] == '?' else x[0] if re.fullmatch(r'[xw]\d+', x)
@@ -234,7 +238,8 @@ for line in bad:
     rc, out, err = assemble(text)
     assert rc == 2 and out == '' and err.startswith('line 3: '), (line, rc, out[:80], err)
 for text, line in (('when takes\nnop\notherwise\nnop\nnop\nend\n', 6), ('when takes\nnop\n', 3), ('when takes\nbl ?entry\nnop\nend\n', 3),
-                   ('when takes\nnop\notherwise\nnop\nwhen is_bool\nnop\nend', 5), ('+ nop 1', 1), ('nop\n- nop 1', 2)):
+                   ('when takes\nnop\notherwise\nnop\nwhen is_bool\nnop\nend', 5), ('+ nop 1', 1), ('nop\n- nop 1', 2),
+                   ('nop\nonly takes', 2), ('nop\nonly acts\nnop\nonly acts', 4), ('nop\nonly acts\nbl ?entry', 3), ('when acts\nnop\nonly acts', 3)):
     rc, out, err = assemble(text)
     assert rc == 2 and err.startswith(f'line {line}: '), (text, rc, err)
-print(f'{len(bad) + 6} wrong lines refused with their number')
+print(f'{len(bad) + 10} wrong lines refused with their number')

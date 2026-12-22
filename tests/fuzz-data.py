@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Random programs with data, opt, res, map, rows, compare, muldiv, const, try, match and several files: what a compiled
 compiler makes of them must agree with ref.py. Every third program is damaged by one random edit.
-Usage: fuzz-data.py EXE [--seed N] [--count N] [--core DIR]   Exit 1 when a program disagrees."""
+With --par every main has a par with values of a random type, compared with the loop that pushes the same values.
+Usage: fuzz-data.py EXE [--seed N] [--count N] [--par] [--core DIR]   Exit 1 when a program disagrees."""
 import argparse, os, random, re, subprocess, sys, tempfile
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
@@ -9,7 +10,7 @@ from concurrent.futures import ProcessPoolExecutor
 HOME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 p = argparse.ArgumentParser()
 p.add_argument('exe'); p.add_argument('--seed', type=int, default=1); p.add_argument('--count', type=int, default=1500)
-p.add_argument('--core', default=HOME + '/core')
+p.add_argument('--core', default=HOME + '/core'); p.add_argument('--par', action='store_true')
 A = p.parse_args()
 sys.path.insert(0, A.core)
 import ref
@@ -97,6 +98,7 @@ class Gen:
     def expr(self, t, env, d):
         r = self.r
         if d <= 0: return self.leaf(t, env)
+        if A.par and (t == 'seq' or t[0] == 'seq') and r.random() < .3: return self.par('int' if t == 'seq' else t[1], env, d - 1)[0]
         e = lambda y, k=1: self.expr(y, env, d - k)
         k = r.randrange(16)
         if k == 0: return f'(if {e("bool")} {e(t)} {e(t)})'
@@ -200,6 +202,24 @@ class Gen:
             return f'(Some {e(t[1])})'
         return f'(Ok {e(t[1])})'
 
+    def par(self, t, env, d):   # its text, and the text of the loop that means the same
+        r = self.r
+        lo = r.choice([2**63 - 6, -2**63]) if r.random() < .05 else r.randrange(-9, 10)
+        hi = min(lo + r.choice([-1, 0, 1, 2, 3, 5, 9, 40, 200]), 2**63 - 1) if lo > -2**63 else lo + r.randrange(9)
+        inner = list(env); i = self.bind('int', inner, 'i')
+        e = self.expr(t, inner, d)
+        for _ in range(r.choice([0, 0, 0, 1, 2])):   # one NAME that stops
+            e = f'(let {self.name()} (% 7 (- {i} {r.randint(lo, max(lo, hi))})) {e})'
+        out, row = self.name('o'), self.show('seq' if t == 'int' else ('seq', t))
+        start = '""' if t == 'int' else f'(empty {row})'
+        return f'(par {i} {lo} {hi} {e})', f'(loop {i} {lo} {hi} (({out} {start})) (next (push {out} {e})))'
+
+    def main(self):
+        if not A.par: return self.expr('int', [], 5)
+        a, b = self.name('a'), self.name('b')
+        one, two = self.par(self.type(), [], self.r.randrange(4))
+        return f'(let {a} {one} (let {b} {two} (if (= (compare {a} {b}) 0) (+ (len {a}) {self.leaf("int", [])}) (- 0 777))))'
+
     def requires(self, env):
         r = self.r
         return f' (requires {self.expr("bool", env, 1) if r.random() < .1 else "(!= " + self.leaf("int", env) + " 77)"})' if r.random() < .3 else ''
@@ -230,7 +250,7 @@ class Gen:
             body = self.use(env, env, y, 3)
             self.fns.append((self.name('g'), [z for _, z in env], y, self.file)); names.append(self.fns[-1][0])
             out.append(head.format(names[-1]) + body + ')')
-        if last: out.append(f'(fn main () int (ensures true)\n  {self.expr("int", [], 5)})')
+        if last: out.append(f'(fn main () int (ensures true)\n  {self.main()})')
         return out, names
 
     def program(self):

@@ -27,6 +27,7 @@ echo "fixed point $(shasum -a 256 "$tmp/G2" | cut -c1-64)"
 tests/runtime.sh
 python3 tests/suite.py -v --with "$tmp/G2"
 python3 tests/std/run.py --with "$tmp/G2"
+python3 tests/native-act.py "$tmp/G2" </dev/null
 
 # Checking: the programs of this compiler never use a box again that was given back, fill it with 0x77 instead,
 # end with exit 10 when one is used, and with exit 9 when anything but the answer is still held at the end.
@@ -39,7 +40,19 @@ chmod +x "$tmp/checked"
 "$tmp/checked" <"$src" | cmp - "$tmp/G2"
 python3 tests/suite.py -v --with "$tmp/check"
 python3 tests/std/run.py --with "$tmp/check"
+python3 tests/native-act.py "$tmp/check" checking </dev/null
 python3 tests/fuzz-data.py "$tmp/check" --seed 3 --count 1500 </dev/null
+
+# par starts workers only for work that is big enough; these two compilers, one of them checking, start them always.
+for from in "$src" "$tmp/checking.mlt"; do
+  sed "s/^(fn par_wait .*/(fn par_wait () int (ensures true) -1)/" "$from" >"$tmp/eager.mlt"
+  ! cmp -s "$from" "$tmp/eager.mlt"
+  "$tmp/G2" <"$tmp/eager.mlt" >"$tmp/eager"
+  chmod +x "$tmp/eager"
+  python3 tests/suite.py -v --with "$tmp/eager" core/conformance-par
+  python3 tests/fuzz-data.py "$tmp/eager" --par --seed 4 --count 1000 </dev/null
+done
+python3 tests/par.py "$tmp/G2"
 
 # Storage given back is used again: each program would need gigabytes otherwise. PROGRAM ANSWER BYTES
 small() {

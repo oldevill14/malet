@@ -1071,14 +1071,16 @@ value 1
 ## 17. Where programs run
 
 - **Reference runner** (`core/ref.py`): everything in this manual; `par` runs one element after another.
-- **Native compiler** (`compiler/compiler.mlt`, macOS ARM64): data types, rows, `map`, text and several files (join first), including all of `std`. Storage is given back while the program runs. Not capabilities, `test`, services or `par` (section 18): such a program gets `reject`. Build it once, then feed it a program; it writes the executable to stdout:
+- **Native compiler** (`compiler/compiler.mlt`, macOS ARM64): data types, rows, `map`, text and several files (join first), including all of `std`. Storage is given back while the program runs. It checks capabilities, `test` and services by all rules and leaves the tests out of the executable. A `main` that takes `files`, `store`, `clock`, `random` and actors compiles; one that takes `net` or `gate`, and every service, gets `limit`, exit 2. `par` uses the cores of the machine when the work is big enough (section 18). Build it once, then feed it a program; it writes the executable to stdout:
 ```sh
 python3 core/ref.py --in compiler/compiler.mlt compiler/compiler.mlt > mc && chmod +x mc
 ./mc < joined.mlt > app && chmod +x app && ./app
+./app --grant disk=/tmp/box --grant by=mali --log /tmp/box.log   # when main has capabilities
 ```
+  Such an executable takes `--grant NAME=VALUE` and `--log FILE` as in section 13, with the same reports and exit codes, and no other option. Its journals (`store` and `--log`) are those of `ref.py`: either can open what the other wrote. After a stop it prints only `stop`, to stderr.
 - **Seed** (`seed/`, the hand-written first compiler): only the core of numbers and, from seed06, text, rows and input/output; no `data`, `match`, `const`, several files or anything later.
 
-Programs that must compile natively use no `test`, capability or `par`.
+Programs that must compile natively have a `main` without capabilities, or with only `files`, `store`, `clock`, `random` and actors.
 
 ## 18. Parallel work: par
 
@@ -1114,7 +1116,10 @@ value 76127
 ```
 The pattern is always this: `par` over the pieces, then a `loop` that joins the row.
 
-- **When it pays:** few big pieces. As a rule of thumb (not measured yet), cut the work into about 4 to 32 pieces that each take milliseconds or more. A `par` over single additions or short rows costs more than it saves: use `loop`. Pieces of equal size are not needed, but one huge piece decides the total time.
+- **When it pays:** cut the work into about 30 to 250 pieces of 0.1 milliseconds or more each. Pieces of equal size are not needed, but one huge piece decides the total time.
+- **What an executable does** (measured on one machine with 4 fast and 6 slower cores): it computes the first pieces alone and starts one process for each core when the rest looks longer than 1 millisecond, because starting them costs about 0.7. So a small `par` is about as fast as the `loop`, and the first piece always runs alone: **a `par` of two pieces is never faster**, 10 equal pieces of 25 ms ran 3 times as fast, 40 pieces of 6 ms 3.7 times. The primes below 5,000,000 took 515 ms with a `loop`, 109 ms in 32 pieces and 103 ms in 256.
+- **Results are copied back.** Numbers and short values cost next to nothing. A piece whose work is only to build a big row gains nothing (64 rows of 100,000 numbers: 15 ms both ways), 64 maps of 20,000 entries were 1.5 times as fast. Give back sums and small rows, not all the data.
+- A `par` over single additions costs more than it saves (10,000,000 elements: 25 ms with `loop`, 60 with `par`): use `loop`. A `par` inside the `e` of another, also in a function that `e` calls, runs one after another: put the `par` outside.
 - `e` sees outer names but cannot change them, and one element cannot see another. If a step needs the result of the step before, it is a `loop`.
 - Several elements stop: the stop of the smallest NAME is reported, as if they were computed one after another. Contracts are checked as always.
 - **No actions in `e`:** no `do`, `narrow`, capability or `actor` in any way, not even `(get who name)`; in tests no `fake` `acted` `stopped` `failed`. Take what you need before with `let`, act on the row after. `raw` values and `check` are fine.

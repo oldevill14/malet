@@ -1,5 +1,5 @@
 ; The run-time of every program the compiler makes: ARM64 instructions, macOS system calls.
-; compiler/assemble.mlt turns this file into the functions runtime_plain and runtime_checked of compiler.mlt.
+; compiler/assemble.mlt turns this file into the functions runtime_plain acts_plain runtime_checked and acts_checked of compiler.mlt.
 ;
 ; One instruction, label or order per line; ; starts a remark; numbers are decimal or 0x hexadecimal.
 ; + in the first column: only in the checking variant.  - in the first column: only in the plain variant.
@@ -8,7 +8,8 @@
 ;   place NAME label N       refused unless the label stands at word N; compiler.mlt has the same number in NAME
 ;   word N                   one data word
 ;   text "a\0a"              bytes, filled up with zeros to whole words
-;   when takes / when is_bool / otherwise / end   arms of the same length; the compiler keeps the first that fits
+;   when takes / when acts / when is_bool / otherwise / end   arms of the same length; the compiler keeps the first that fits
+;   only acts                what follows is added only to programs whose main has capabilities; no holes there
 ; Holes, filled in by the compiler for each program:
 ;   bl ?entry                main of the program
 ;   bl ?far label            a call that compiler.mlt works out itself
@@ -16,6 +17,7 @@
 ;   mov x1, ?takes A B       A when main takes the input (raw), else B
 ;   INSTRUCTION ?takes       that instruction when main takes the input, else nop
 ; takes: main has a raw parameter and gives a row.  is_bool: main gives a bool.
+; acts: main has capabilities; ?entry is then a function of the compiler that takes argc and argv and gives the exit code.
 ;
 ; Storage, in words of 8 bytes: x28 = base, x27 = next free word.
 ;   Words 0..1055 are heads of lists of free boxes: head n (below 1024) for data boxes of n words with the header,
@@ -54,11 +56,20 @@ place REFUSE_CODE refuse 75
 -place OWN_CODE own 390
 +place OWN_CODE own 421
 +place DEAD_CODE dead 487
+-place SYS_CODE sys 482
++place SYS_CODE sys 534
+-place BYTE_CODE put_byte 489
++place BYTE_CODE put_byte 541
 
 ; start: the first instruction of the program. Takes 4 GB of address space, copies the constants into it.
 ; out: x28 base, x27 next free word. uses x0-x5 x16
 start:
-  mov x0, 0
+  when acts
+    b acts_start
+  otherwise
+    mov x0, 0
+  end
+started:
   movz x1, 1, lsl 32
   mov x2, 3                   ; read and write
   mov x3, 0x1042              ; private, no file, no swap reserved
@@ -68,8 +79,12 @@ start:
   svc 0x80
   b.hs limit
   mov x28, x0
-  adr x1, constants           ; 32-bit count, then the constants as 32-bit words
-  ldr w2, [x1], 4
+  when acts
+    adr x1, acts_constants
+  otherwise
+    adr x1, constants
+  end
+  ldr w2, [x1], 4             ; 32-bit count, then the constants as 32-bit words
   mov x27, FIRST_FREE
 constant:
   cbz x2, constants_done
@@ -90,6 +105,8 @@ begin:
   end
   when takes
     add x19, x28, x27, lsl 3  ; x19 = address of the box of the input
+  when acts
+    b leave
   when is_bool
     b print_bool
   otherwise
@@ -160,6 +177,7 @@ write_failed:                 ; an answer that cannot be delivered is a limit, a
   b.eq limit
 exit:
   mov x0, x22
+leave:                        ; x0 = exit code
   mov x16, EXIT
   svc 0x80
 ; refuse: x0 = row of the message; to file 2, exit 2
@@ -167,11 +185,15 @@ refuse:
   mov x21, 2
   mov x22, 2
   b write_row
-; stop: jumped to from anywhere; "stop" to file 1, or 2 when main takes the input, exit 1
+; stop: jumped to from anywhere; "stop" to file 1, or 2 when main takes the input or has capabilities, exit 1
 stop:
   adr x19, text_stop
   mov x20, 5
-  mov x21, ?takes 2 1
+  when acts
+    mov x21, 2
+  otherwise
+    mov x21, ?takes 2 1
+  end
   mov x22, 1
   b write
 ; limit: jumped to from anywhere; "limit" to file 2, exit 3
@@ -709,7 +731,11 @@ tail:
   add x0, x28, x27, lsl 3
   movz x1, 0x8000, lsl 16
   str x1, [x0] ?takes
-  b begin
+  when acts
+    b acts_tail
+  otherwise
+    b begin
+  end
 
 text_true:
   text "value true\0a"
@@ -720,3 +746,31 @@ text_stop:
 text_limit:
   text "limit\0a"
 constants:                    ; the compiler puts the count and the constants here
+
+only acts
+; acts_start: the system calls the program with x0 = argc, x1 = argv; start and tail leave x19 and x20 alone.
+acts_start:
+  mov x19, x0
+  mov x20, x1
+  mov x0, 0
+  b started
+acts_tail:
+  mov x0, x19
+  mov x1, x20
+  b begin
+; sys: x0-x5 = arguments, x6 = number of the system call; out: x0 = its answer, or 0 less the number of the error. uses x1 x16
+sys:
+  mov x16, x6
+  svc 0x80
+  b.hs sys_failed
+  ret
+sys_failed:
+  mov x1, 0
+  sub x0, x1, x0
+  ret
+; put_byte: x0 = address, x1 = value; stores its low byte. out: x0 as it was. uses x2
+put_byte:
+  mov x2, 0
+  strb w1, [x0, x2]
+  ret
+acts_constants:               ; as constants, for these programs
