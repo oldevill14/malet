@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Differential fuzzing of seed04 against the core reference (outside seed lineage)."""
+"""Differential fuzzing of the newest seed against the core reference (outside seed lineage)."""
 import argparse
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
@@ -12,7 +12,7 @@ import tempfile
 import ref
 
 ROOT = Path(__file__).resolve().parents[1]
-BINARY = ROOT / 'seed' / 'seed04'
+BINARY = ROOT / 'seed' / 'seed05'
 INTS = [str(x) for x in (ref.MIN, ref.MAX, -1, 0, 1, -2, 2, 3, 7)]
 NAMES = list('abcdefghijklmnopqrstuvwx')
 TOKENS = re.compile(r'[()]|[^\s()]+')

@@ -2,6 +2,7 @@ seed/seed01
 seed/seed02
 seed/seed03
 seed/seed04
+seed/seed05
 seed/out
 seed/*.new
 __pycache__/
