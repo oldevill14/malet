@@ -1,0 +1,4 @@
+(fn n ((f files)) int (ensures true) 1)
+(fn g ((f files)) int (ensures (= 4 (len (par i 0 3 (n (narrow f "a/")))))) 1)
+(fn main () int (ensures true)
+  1)

@@ -1,0 +1,6 @@
+(fn half ((n int)) (res int) (ensures true)
+  (if (= (% n 2) 0) (Ok (/ n 2)) (Err int (Fault (code n) (what "odd")))))
+(fn sum ((r (seq (res int)))) int (ensures true)
+  (loop i 0 (- (len r) 1) ((n 0)) (next (+ n (match (at r i) ((Ok x) x) ((Err f) (* 100 (get f code))))))))
+(fn main () int (ensures true)
+  (sum (par i 2 5 (half i))))

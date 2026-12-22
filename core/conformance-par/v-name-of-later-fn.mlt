@@ -1,0 +1,4 @@
+(fn f () int (ensures true) (at (par g 1 2 g) 1))
+(fn g () int (ensures true) 1)
+(fn main () int (ensures true)
+  (+ (f) (g)))

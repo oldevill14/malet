@@ -1,0 +1,2 @@
+(fn main () bool (ensures true)
+  (let r (par i 0 3 (= (% i 2) 0)) (and (at r 2) (not (at r 3)))))

@@ -1,0 +1,2 @@
+(fn main ((r raw)) seq (ensures true)
+  (let a (par i 65 67 i) (if (= (len a) 3) (refuse a) a)))

@@ -1,0 +1,6 @@
+(fn inc ((s seq)) seq
+  (requires (= (compare (par i 0 (- (len s) 1) (at s i)) s) 0))
+  (ensures (= (compare result (par i 0 (- (len s) 1) (+ 1 (at s i)))) 0))
+  (loop i 0 (- (len s) 1) ((r "")) (next (push r (+ 1 (at s i))))))
+(fn main () int (ensures true)
+  (at (inc "\01\02") 1))

@@ -1,0 +1,504 @@
+s-middle.mlt
+what: divide-by-zero
+where: 2:19 main body
+why: (/ 10 0); i = 2
+want: a divisor that is not 0
+fix: the expression at 2:19
+
+s-two-smaller-is-later-in-time.mlt
+what: divide-by-zero
+where: 3:51 work body, called from 6:19 main
+why: (/ 5000 0); a = 5000
+want: a divisor that is not 0
+fix: the expression at 3:51, or a requires of work that keeps such values out
+
+s-two-kinds-smallest-name.mlt
+what: shift-outside
+where: 2:51 main body
+why: (shl 1 500); i = 5
+want: a shift from 0 to 63
+fix: the expression at 2:51
+
+s-nested-smallest.mlt
+what: divide-by-zero
+where: 2:35 main body
+why: (/ 1 0); i = 1, j = 2
+want: a divisor that is not 0
+fix: the expression at 2:35
+
+s-lo-first.mlt
+what: divide-by-zero
+where: 2:15 main body
+why: (/ 1 0)
+want: a divisor that is not 0
+fix: the expression at 2:15
+
+s-hi-before-e.mlt
+what: index-outside
+where: 2:17 main body
+why: index 0, len 0
+want: an index from 0 to len - 1
+fix: the expression at 2:17
+
+s-hi-though-e-unused.mlt
+what: overflow
+where: 2:17 main body
+why: (- -9223372036854775808 1) = -9223372036854775809
+want: a result from -9223372036854775808 to 9223372036854775807
+fix: the expression at 2:17
+
+s-requires-of-called.mlt
+what: requires-false
+where: 1:31 f requires 1, called from 3:19 main
+why: n = 3
+want: (< n 3)
+fix: the call at 3:19, or requires 1 of f
+
+s-ensures-of-called.mlt
+what: ensures-false
+where: 1:30 f ensures 1, called from 3:19 main
+why: result = 3
+want: (< result 3)
+fix: the body of f at 1:44, or ensures 1 of f
+
+s-data-invalid.mlt
+what: data-invalid
+where: 1:30 E requires 1, called from 3:19 main
+why: n = 3
+want: (= (% n 2) 0)
+fix: the value made at 3:19, or requires 1 of E
+
+s-in-requires.mlt
+what: index-outside
+where: 1:56 f requires 1, called from 3:3 main
+why: index 2, len 2; i = 2, s = len 2: 97 98
+want: an index from 0 to len - 1
+fix: the expression at 1:56, or a requires of f that keeps such values out
+
+s-overflow-near-max.mlt
+what: overflow
+where: 2:55 main body
+why: (+ 9223372036854775807 1) = 9223372036854775808; i = 9223372036854775807
+want: a result from -9223372036854775808 to 9223372036854775807
+fix: the expression at 2:55
+
+s-unused-result-still-stops.mlt
+what: divide-by-zero
+where: 2:21 main body
+why: (/ 6 0); i = 2
+want: a divisor that is not 0
+fix: the expression at 2:21
+
+s-files.mlt
+what: divide-by-zero
+where: a/d:2:36 d body, called from app:2:49 main
+why: (/ 6 0); n = 0
+want: a divisor that is not 0
+fix: the expression at a/d:2:36, or a requires of d that keeps such values out
+
+r-name-reserved.mlt
+what: bad-name
+where: 2:8 main body
+why: par is a reserved word
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename par at 2:8 and every use of it
+
+r-fn-named-par.mlt
+what: bad-name
+where: 1:5
+why: par is a reserved word
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename par at 1:5 and every use of it
+
+r-no-e.mlt
+what: wrong-count
+where: 2:8 main body
+why: par has 3 parts after it
+want: 4 parts after par: (par NAME A B E)
+fix: the text at 2:8
+
+r-two-e.mlt
+what: wrong-count
+where: 2:8 main body
+why: par has 5 parts after it
+want: 4 parts after par: (par NAME A B E)
+fix: the text at 2:8
+
+r-name-is-form.mlt
+what: bad-name
+where: 2:13 main body
+why: a bracket form where a name must be
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: the text at 2:13
+
+r-name-visible.mlt
+what: name-in-use
+where: 2:22 main body
+why: i is already visible here
+want: a name that no visible value and no earlier function has
+fix: rename i at 2:22 and every use of it
+
+r-name-of-fn.mlt
+what: name-in-use
+where: 3:13 main body
+why: f is the name of this function or an earlier one
+want: a name that no visible value and no earlier function has
+fix: rename f at 3:13 and every use of it
+
+r-name-of-const.mlt
+what: name-in-use
+where: 3:13 main body
+why: N is the name of a constant
+want: a name that no visible value and no earlier function, type, case or constant has
+fix: rename N at 3:13 and every use of it
+
+r-nested-same-name.mlt
+what: name-in-use
+where: 2:29 main body
+why: i is already visible here
+want: a name that no visible value and no earlier function has
+fix: rename i at 2:29 and every use of it
+
+r-let-repeats-name.mlt
+what: name-in-use
+where: 2:24 main body
+why: i is already visible here
+want: a name that no visible value and no earlier function has
+fix: rename i at 2:24 and every use of it
+
+r-name-in-lo.mlt
+what: unknown-name
+where: 2:15 main body
+why: i is not visible here
+want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+fix: the text at 2:15
+
+r-name-in-hi.mlt
+what: unknown-name
+where: 2:17 main body
+why: i is not visible here
+want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+fix: the text at 2:17
+
+r-name-after.mlt
+what: unknown-name
+where: 2:26 main body
+why: i is not visible here
+want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+fix: the text at 2:26
+
+r-lo-bool.mlt
+what: wrong-type
+where: 2:15 main body
+why: true is bool
+want: int for the first value of par
+fix: the text at 2:15
+
+r-hi-row.mlt
+what: wrong-type
+where: 2:17 main body
+why: "ab" is seq
+want: int for the last value of par
+fix: the text at 2:17
+
+r-int-result-is-not-int.mlt
+what: wrong-type
+where: 2:3 main body
+why: the body is seq
+want: int, the declared result type of main
+fix: the text at 2:3
+
+r-bool-row-is-not-seq.mlt
+what: wrong-type
+where: 1:29 f body
+why: the body is (seq bool)
+want: seq, the declared result type of f
+fix: the text at 1:29
+
+r-unused-res-name.mlt
+what: unused-result
+where: 2:24 main body
+why: r is (res int) and is never used
+want: match or try on it; to go on after a failure write the case ((Err _) E)
+fix: the text at 2:24
+
+r-const.mlt
+what: bad-form
+where: 1:10 C
+why: (par i 0 3 i) is not a literal
+want: a number, true, false or a text as the value of a constant
+fix: the text at 1:10
+
+r-next-of-outer-loop.mlt
+what: bad-form
+where: 2:45 main body
+why: next cannot start an expression
+want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, par, do, a case, or a function call
+fix: the text at 2:45
+
+r-done-of-outer-loop.mlt
+what: bad-form
+where: 2:45 main body
+why: done cannot start an expression
+want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, par, do, a case, or a function call
+fix: the text at 2:45
+
+r-as-step.mlt
+what: bad-form
+where: 2:23 main body
+why: (par i 0 3 (next a))
+want: the loop step: (next E ...), possibly inside (let NAME E STEP) or (done C E STEP)
+fix: the text at 2:23
+
+r-refuse.mlt
+what: bad-form
+where: 1:55 main body
+why: refuse is not in the last place of the body of a main that takes raw
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, check or match
+fix: the text at 1:55
+
+r-refuse-as-e.mlt
+what: bad-form
+where: 1:54 main body
+why: refuse is not in the last place of the body of a main that takes raw
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, check or match
+fix: the text at 1:54
+
+r-change-outer.mlt
+what: name-in-use
+where: 2:33 main body
+why: a is already visible here
+want: a name that no visible value and no earlier function has
+fix: rename a at 2:33 and every use of it
+
+r-do.mlt
+what: action-in-par
+where: 2:23 main body
+why: do acts on the world outside, and this is inside a par
+want: only values with no actor and no capability inside the E of par; act before the par, or on the row it gives
+fix: the text at 2:23
+
+r-do-in-call.mlt
+what: action-in-par
+where: 2:28 main body
+why: do acts on the world outside, and this is inside a par
+want: only values with no actor and no capability inside the E of par; act before the par, or on the row it gives
+fix: the text at 2:28
+
+r-do-unknown-verb.mlt
+what: action-in-par
+where: 2:23 main body
+why: do acts on the world outside, and this is inside a par
+want: only values with no actor and no capability inside the E of par; act before the par, or on the row it gives
+fix: the text at 2:23
+
+r-cap-argument.mlt
+what: action-in-par
+where: 3:29 main body
+why: db is store, a capability, and this is inside a par
+want: only values with no actor and no capability inside the E of par; act before the par, or on the row it gives
+fix: the text at 3:29
+
+r-cap-argument-count.mlt
+what: wrong-count
+where: 3:23 main body
+why: save is called with 1 values
+want: 2 values, one per parameter of save
+fix: the text at 3:23
+
+r-cap-in-let.mlt
+what: action-in-par
+where: 2:30 main body
+why: db is store, a capability, and this is inside a par
+want: only values with no actor and no capability inside the E of par; act before the par, or on the row it gives
+fix: the text at 2:30
+
+r-cap-as-e.mlt
+what: action-in-par
+where: 2:23 main body
+why: db is store, a capability, and this is inside a par
+want: only values with no actor and no capability inside the E of par; act before the par, or on the row it gives
+fix: the text at 2:23
+
+r-cap-in-data.mlt
+what: action-in-par
+where: 3:29 main body
+why: db is store, a capability, and this is inside a par
+want: only values with no actor and no capability inside the E of par; act before the par, or on the row it gives
+fix: the text at 3:29
+
+r-narrow-argument.mlt
+what: action-in-par
+where: 3:26 main body
+why: narrow gives a capability, and this is inside a par
+want: only values with no actor and no capability inside the E of par; act before the par, or on the row it gives
+fix: the text at 3:26
+
+r-narrow-argument-short.mlt
+what: action-in-par
+where: 3:26 main body
+why: narrow gives a capability, and this is inside a par
+want: only values with no actor and no capability inside the E of par; act before the par, or on the row it gives
+fix: the text at 3:26
+
+r-narrow-loose.mlt
+what: action-in-par
+where: 3:23 main body
+why: narrow gives a capability, and this is inside a par
+want: only values with no actor and no capability inside the E of par; act before the par, or on the row it gives
+fix: the text at 3:23
+
+r-in-inner-bound.mlt
+what: action-in-par
+where: 2:37 main body
+why: do acts on the world outside, and this is inside a par
+want: only values with no actor and no capability inside the E of par; act before the par, or on the row it gives
+fix: the text at 2:37
+
+r-after-inner-par.mlt
+what: action-in-par
+where: 2:46 main body
+why: do acts on the world outside, and this is inside a par
+want: only values with no actor and no capability inside the E of par; act before the par, or on the row it gives
+fix: the text at 2:46
+
+r-actor-name.mlt
+what: action-in-par
+where: 2:33 main body
+why: w is actor, and this is inside a par
+want: only values with no actor and no capability inside the E of par; act before the par, or on the row it gives
+fix: the text at 2:33
+
+r-actor-argument.mlt
+what: action-in-par
+where: 3:26 main body
+why: w is actor, and this is inside a par
+want: only values with no actor and no capability inside the E of par; act before the par, or on the row it gives
+fix: the text at 3:26
+
+r-actor-as-e.mlt
+what: action-in-par
+where: 2:23 main body
+why: w is actor, and this is inside a par
+want: only values with no actor and no capability inside the E of par; act before the par, or on the row it gives
+fix: the text at 2:23
+
+r-actor-in-opt-name.mlt
+what: action-in-par
+where: 2:26 g body
+why: a is (opt actor), and this is inside a par
+want: only values with no actor and no capability inside the E of par; act before the par, or on the row it gives
+fix: the text at 2:26
+
+r-actor-in-res-name.mlt
+what: action-in-par
+where: 2:26 g body
+why: a is (res actor), and this is inside a par
+want: only values with no actor and no capability inside the E of par; act before the par, or on the row it gives
+fix: the text at 2:26
+
+r-none-actor.mlt
+what: action-in-par
+where: 2:19 main body
+why: (None actor) is (opt actor), and this is inside a par
+want: only values with no actor and no capability inside the E of par; act before the par, or on the row it gives
+fix: the text at 2:19
+
+r-call-gives-actor-type.mlt
+what: action-in-par
+where: 3:19 main body
+why: (g) is (opt actor), and this is inside a par
+want: only values with no actor and no capability inside the E of par; act before the par, or on the row it gives
+fix: the text at 3:19
+
+r-contract-do.mlt
+what: action-in-contract
+where: 1:54 g ensures 1
+why: do acts on the world outside
+want: a condition that touches nothing outside: no do, and no capability handed on
+fix: the text at 1:54
+
+r-contract-actor.mlt
+what: action-in-par
+where: 1:64 g requires 1
+why: a is actor, and this is inside a par
+want: only values with no actor and no capability inside the E of par; act before the par, or on the row it gives
+fix: the text at 1:64
+
+r-contract-narrow-argument.mlt
+what: action-in-contract
+where: 2:64 g ensures 1
+why: f is files, a capability
+want: a condition that touches nothing outside: no do, and no capability handed on
+fix: the text at 2:64
+
+r-contract-narrow-loose.mlt
+what: action-in-par
+where: 2:53 g ensures 1
+why: narrow gives a capability, and this is inside a par
+want: only values with no actor and no capability inside the E of par; act before the par, or on the row it gives
+fix: the text at 2:53
+
+r-acted-outside-test.mlt
+what: test-only
+where: 2:23 main body
+why: acted is outside a test
+want: acted only inside (test ...)
+fix: the text at 2:23
+
+r-stopped-outside-test.mlt
+what: test-only
+where: 2:19 main body
+why: stopped is outside a test
+want: stopped only inside (test ...)
+fix: the text at 2:19
+
+r-test-stopped.mlt
+what: action-in-par
+where: 3:27 a test
+why: stopped belongs to the test and its fakes, and this is inside a par
+want: only values with no actor and no capability inside the E of par; act before the par, or on the row it gives
+fix: the text at 3:27
+
+r-test-fake-raw.mlt
+what: action-in-par
+where: 3:33 a test
+why: fake belongs to the test and its fakes, and this is inside a par
+want: only values with no actor and no capability inside the E of par; act before the par, or on the row it gives
+fix: the text at 3:33
+
+r-test-fake-actor.mlt
+what: action-in-par
+where: 3:33 a test
+why: fake belongs to the test and its fakes, and this is inside a par
+want: only values with no actor and no capability inside the E of par; act before the par, or on the row it gives
+fix: the text at 3:33
+
+r-test-acted.mlt
+what: action-in-par
+where: 3:55 a test
+why: acted belongs to the test and its fakes, and this is inside a par
+want: only values with no actor and no capability inside the E of par; act before the par, or on the row it gives
+fix: the text at 3:55
+
+r-test-failed.mlt
+what: action-in-par
+where: 3:44 a test
+why: failed belongs to the test and its fakes, and this is inside a par
+want: only values with no actor and no capability inside the E of par; act before the par, or on the row it gives
+fix: the text at 3:44
+
+r-files.mlt
+what: action-in-par
+where: app:2:73 main body
+why: db is store, a capability, and this is inside a par
+want: only values with no actor and no capability inside the E of par; act before the par, or on the row it gives
+fix: the text at app:2:73
+
+t-fail-stop-inside.mlt
+test a
+what: divide-by-zero
+where: 1:36 f body, called from 4:34 a
+why: (/ 6 0); n = 0
+want: a divisor that is not 0
+fix: the expression at 1:36, or a requires of f that keeps such values out

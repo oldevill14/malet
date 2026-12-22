@@ -1,0 +1,3 @@
+(fn f ((d files)) int (ensures true) 1)
+(fn main ((db files)) (res int) (ensures true)
+  (Ok (len (par i 0 1 (f (narrow db))))))

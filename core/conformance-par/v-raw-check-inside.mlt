@@ -1,0 +1,2 @@
+(fn main ((r raw)) seq (ensures true)
+  (par i 0 2 (check s r (> (len s) i) (at s i) 45)))

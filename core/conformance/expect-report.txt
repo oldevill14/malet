@@ -331,7 +331,7 @@ r-next-in-let-value.mlt
 what: bad-form
 where: 1:59 main body
 why: next cannot start an expression
-want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, do, a case, or a function call
+want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, par, do, a case, or a function call
 fix: the text at 1:59
 
 r-next-inside-if.mlt
@@ -352,7 +352,7 @@ r-next-outside-loop.mlt
 what: bad-form
 where: 1:32 main body
 why: next cannot start an expression
-want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, do, a case, or a function call
+want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, par, do, a case, or a function call
 fix: the text at 1:32
 
 r-next-too-few.mlt
@@ -786,7 +786,7 @@ r-x-next-in-let-e.mlt
 what: bad-form
 where: 1:59 main body
 why: next cannot start an expression
-want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, do, a case, or a function call
+want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, par, do, a case, or a function call
 fix: the text at 1:59
 
 r-x-next-too-few.mlt

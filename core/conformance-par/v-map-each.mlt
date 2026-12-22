@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (let ms (par i 1 3 (mput (empty (map int int)) i (* i i))) (at (at ms 2) 0)))

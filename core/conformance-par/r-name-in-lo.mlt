@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (len (par i i 3 i)))

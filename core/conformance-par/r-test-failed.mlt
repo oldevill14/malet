@@ -1,0 +1,3 @@
+(fn main () int (ensures true)
+  1)
+(test a ((db (fake store))) (at (par i 0 3 (failed db)) 0))

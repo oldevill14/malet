@@ -1,0 +1,2 @@
+(fn main ((db store) (w actor)) (res int) (ensures true)
+  (Ok (len (par i 0 3 (len (get w name))))))

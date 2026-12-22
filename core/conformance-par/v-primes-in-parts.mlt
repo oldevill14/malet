@@ -1,0 +1,6 @@
+(fn primes_sum ((a int) (b int)) int (requires (>= a 2)) (ensures (>= result 0))
+  (loop n a b ((s 0))
+    (next (if (loop d 2 n ((p true)) (done (> (* d d) n) true (done (= (% n d) 0) false (next p)))) (+ s n) s))))
+(fn main () int (ensures true)
+  (let r (par k 0 3 (primes_sum (if (= k 0) 2 (* k 25)) (+ (* k 25) 24)))
+    (loop i 0 (- (len r) 1) ((s 0)) (next (+ s (at r i))))))

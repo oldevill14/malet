@@ -1,0 +1,3 @@
+(fn f () (seq seq) (ensures true) (par i 0 2 (push "a" i)))
+(fn main () int (ensures true)
+  (+ (* 10 (len (f))) (at (at (f) 2) 1)))

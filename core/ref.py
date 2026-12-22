@@ -39,16 +39,16 @@ ROOM = 2 ** 27
 RESERVED = set('fn requires ensures let loop next if and or not true false result int bool '
                'seq raw len at push done check refuse band bor bxor shl shr '
                'data get with match empty Some None Ok Err map opt res set mget mput mdel mkey compare muldiv const try use export file '
-               'actor files clock random net post store gate do narrow test fake acted stopped failed'.split())
+               'actor files clock random net post store gate do narrow test fake acted stopped failed par'.split())
 INT_RE = re.compile(r'0|-?[1-9][0-9]*|0x(0|[1-9a-f][0-9a-f]*)')
 NAME_RE = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')
 OPS = {**{o: ('int', 'int') for o in ('+', '-', '*', '/', '%', 'band', 'bor', 'bxor', 'shl', 'shr')},
        **{o: ('int', 'bool') for o in ('<', '<=', '>', '>=')},
        'and': ('bool', 'bool'), 'or': ('bool', 'bool')}
-FORMS = {w.split()[0][1:].rstrip(')'): w for w in (   # the words of rows, maps, data and muldiv, with the form of each
+FORMS = {w.split()[0][1:].rstrip(')'): w for w in (   # the words of rows, maps, data, muldiv and par, with the form of each
     '(len E)', '(at E I)', '(push E V)', '(set E I V)', '(get E FIELD)', '(with E (FIELD V) ...)',
     '(match E ((CASE BIND ...) E) ...)', '(empty TYPE)', '(Some E)', '(None TYPE)', '(Ok E)', '(Err TYPE FAULT)', '(try NAME E BODY)',
-    '(mget M K)', '(mput M K V)', '(mdel M K)', '(mkey M I)', '(compare A B)', '(muldiv A B C ROUND)')}
+    '(mget M K)', '(mput M K V)', '(mdel M K)', '(mkey M I)', '(compare A B)', '(muldiv A B C ROUND)', '(par NAME A B E)')}
 ROUNDS = ('down', 'up', 'half_up', 'half_even')
 TYPES = ('int', 'bool', 'seq', 'raw', 'actor')
 NEW = set(FORMS) - {'len', 'at', 'push'}
@@ -585,14 +585,24 @@ def contract(x, why):
     raise Reject('action-in-contract', x, why, 'a condition that touches nothing outside: no do, and no capability handed on')
 
 
+def outside_par(x, why):
+    """Stop here if x is inside the E of a par, where nothing that acts may be named."""
+    if CTX['par']:
+        raise Reject('action-in-par', x, why + ', and this is inside a par',
+                     'only values with no actor and no capability inside the E of par; act before the par, or on the row it gives')
+
+
 def cap(x, seen, wanted=None):
     """Check a place where a capability is handed on: NAME or (narrow CAP TEXT). Returns (node, type)."""
     if isinstance(x, str) and seen.get(x) in ACTIONS:
         if in_contract():
             contract(x, f'{x} is {seen[x]}, a capability')
+        outside_par(x, f'{x} is {seen[x]}, a capability')
         n, t = node(x, 'var', str(x)), seen[x]
     elif isinstance(x, list) and x and x[0] == 'narrow':
         form = '(narrow CAP TEXT) with a text or a constant'
+        if not in_contract():   # there the name inside is reported
+            outside_par(x, 'narrow gives a capability')
         if len(x) != 3:
             raise Reject('wrong-count', x, f'narrow has {len(x) - 1} parts after it', '2 parts after narrow: ' + form)
         inner, t = cap(x[1], seen)
@@ -672,6 +682,13 @@ def made(case):
 
 def ck(x, seen, fns, taken, tail=False):
     """Check one expression. Returns (node to run, type). tail: refuse is allowed here."""
+    n, t = ck_any(x, seen, fns, taken, tail)
+    if has_actor(t):
+        outside_par(x, f'{show(x)[:40]} is {t}')
+    return n, t
+
+
+def ck_any(x, seen, fns, taken, tail):
     if isinstance(x, str):
         if x[0] == '"':
             box = array('q', list(b''.join(bytes([int(m[1], 16)]) if m[1] else m[0].encode('utf-8') for m in re.finditer(r'\\(..)|.', x[1:-1]))))
@@ -685,6 +702,7 @@ def ck(x, seen, fns, taken, tail=False):
         if seen.get(x) in ACTIONS:
             if in_contract():
                 contract(x, f'{x} is {seen[x]}, a capability')
+            outside_par(x, f'{x} is {seen[x]}, a capability')
             raise Reject('capability-escape', x, f'{x} is {seen[x]}, a capability, and here it would be kept, returned or chosen',
                          'a capability only after do, or handed to a parameter of the same type')
         if x in seen:
@@ -826,11 +844,13 @@ def ck(x, seen, fns, taken, tail=False):
 def ck_act(x, h, a, need, sub, seen):
     """Check do, and the forms that only a test may use."""
     if h == 'narrow':
+        outside_par(x, 'narrow gives a capability')
         raise Reject('capability-escape', x, 'narrow gives a capability, and here it would be kept, returned or chosen',
                      'narrow only after do, or handed to a parameter of the same type')
     if h == 'do':
         if in_contract():
             contract(x, 'do acts on the world outside')
+        outside_par(x, 'do acts on the world outside')
         if len(a) < 2:
             raise Reject('wrong-count', x, f'do has {len(a)} parts after it', '(do CAP VERB E ...)')
         c, t = cap(a[0], seen)
@@ -845,6 +865,7 @@ def ck_act(x, h, a, need, sub, seen):
         return node(x, h, c, str(a[1]), args, takes, gives), gives
     if not CTX['test']:
         raise Reject('test-only', x, f'{h} is outside a test', f'{h} only inside (test ...)')
+    outside_par(x, f'{h} belongs to the test and its fakes')
     if h == 'stopped':
         need(1)
         return node(x, h, sub(a[0])[0]), 'bool'
@@ -936,6 +957,13 @@ def ck_data(x, h, a, need, sub, inner, name):
         if parts(tb)[0] != 'res':
             raise Reject('wrong-type', a[2], said(a[2], tb), '(res T) for the body of try')
         return node(x, h, str(n), e, body), tb
+    if h == 'par':
+        n = name(a[0], {})
+        lo, hi = sub(a[1], 'int', ' for the first value of par')[0], sub(a[2], 'int', ' for the last value of par')[0]
+        around, CTX['par'] = CTX['par'], True
+        e, t = inner(a[3], {n: 'int'}, False)
+        CTX['par'] = around
+        return node(x, h, str(n), lo, hi, e, t == 'int'), 'seq' if t == 'int' else made_type('seq', t)
     if h == 'compare':
         left, t = sub(a[0])
         if has_actor(t):
@@ -1070,6 +1098,7 @@ def start():
                data='',                        # the type being declared
                consts={}, later_consts=set(),  # constants declared so far: name -> (value, type); names of all in the file
                tests={}, test=False, strict=False,   # the tests: name -> what run_test needs; a test is being checked; it uses failed
+               par=False,                      # the E of a par is being checked
                entry=set(), acts=False,        # functions that only the system calls; this program needs capabilities
                types=dict(BUILT_IN_TYPES), cases={c.name: (c, t) for t, cs in BUILT_IN_TYPES.items() for c in cs})   # declared so far
     for w in ('raw', 'int', '(seq seq)', '(seq Entry)'):
@@ -1548,6 +1577,18 @@ def ev_data(k, e, env, fns):
             return True
     if k == 'empty':
         return Seq(Box([]), 0) if e[1] == 'seq' else Map()
+    if k == 'par':   # one after another, which is the meaning; a compiler may use more cores (section 7)
+        _, var, lo, hi, body, ints = e
+        lo, hi = ev(lo, env, fns), ev(hi, env, fns)
+        q = Seq(Box(array('q') if ints else []), 0)
+        for i in range(lo, hi + 1):
+            on_time()
+            v = ev(body, {**env, var: i}, fns)
+            try:
+                q = q.push(v)
+            except MemoryError:
+                raise Limit('out-of-storage', e)
+        return q
     if k == 'muldiv':
         a, b, c = [ev(y, env, fns) for y in e[1:4]]
         said, fix = f'(muldiv {a} {b} {c} {e[4]})', fix_at(e, fns)

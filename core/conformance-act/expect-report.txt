@@ -457,7 +457,7 @@ r-forged-owner-made.mlt
 what: bad-form
 where: 44:49 handle body
 why: actor cannot start an expression
-want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, do, a case, or a function call
+want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, par, do, a case, or a function call
 fix: the text at 44:49
 
 r-forged-owner-without-gate.mlt

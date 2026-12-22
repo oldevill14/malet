@@ -1,0 +1,2 @@
+(fn main ((r raw)) seq (ensures true)
+  (let rs (par i 0 2 r) (check s (at rs 2) true (push s (+ 48 (len rs))) "")))

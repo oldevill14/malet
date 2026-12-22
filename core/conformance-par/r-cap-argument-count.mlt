@@ -1,0 +1,3 @@
+(fn save ((db store) (n int)) int (ensures true) (do db size))
+(fn main ((db store) (w actor)) (res int) (ensures true)
+  (Ok (len (par i 0 3 (save db)))))

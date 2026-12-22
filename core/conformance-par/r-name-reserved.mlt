@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (let par 1 2))

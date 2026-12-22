@@ -149,7 +149,7 @@ r-const-inside-function.mlt
 what: bad-form
 where: 1:32 main body
 why: const cannot start an expression
-want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, do, a case, or a function call
+want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, par, do, a case, or a function call
 fix: the text at 1:32
 
 r-const-name-reserved.mlt
@@ -940,7 +940,7 @@ r-next-in-match.mlt
 what: bad-form
 where: 2:55 main body
 why: next cannot start an expression
-want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, do, a case, or a function call
+want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, par, do, a case, or a function call
 fix: the text at 2:55
 
 r-no-field-case-with-value.mlt
@@ -1871,7 +1871,7 @@ r-final-is-next.mlt
 what: bad-form
 where: 2:38 main body
 why: next cannot start an expression
-want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, do, a case, or a function call
+want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, par, do, a case, or a function call
 fix: the text at 2:38
 
 r-final-seventh-part.mlt

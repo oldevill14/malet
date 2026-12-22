@@ -1,0 +1,4 @@
+(fn digits ((s seq)) int (ensures true)
+  (loop i 0 (- (len s) 1) ((n 0)) (next (+ (* n 10) (at s i)))))
+(fn main () int (ensures true)
+  (let row "\01\02" (let g (par i 3 5 (digits (push row i))) (+ (+ (at g 0) (at g 2)) (* 1000 (digits row))))))

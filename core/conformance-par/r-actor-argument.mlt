@@ -1,0 +1,3 @@
+(fn g ((a actor)) int (ensures true) 1)
+(fn main ((db store) (w actor)) (res int) (ensures true)
+  (Ok (len (par i 0 3 (g w)))))

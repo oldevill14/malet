@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (let m (mput (mput (empty (map seq int)) "a" 4) "b" 5) (let r (par i 0 (- (len m) 1) (at m i)) (+ (* 10 (at r 0)) (at r 1)))))

@@ -1,0 +1,4 @@
+(fn digits ((s seq)) int (ensures true)
+  (loop i 0 (- (len s) 1) ((n 0)) (next (+ (* n 10) (at s i)))))
+(fn main () int (ensures true)
+  (let row (push (push (empty (seq (opt int))) (Some 4)) (None int)) (digits (par i 0 1 (match (at row i) ((Some n) n) ((None) 7))))))

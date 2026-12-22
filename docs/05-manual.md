@@ -89,7 +89,7 @@ A run ends one of five ways: `value`/output (exit 0), `stop` (run-time failure; 
 
 `Fault` exists already: `(data Fault (Fault (code int) (what seq)))`. All values are immutable. Names are letters, digits, `_`, not starting with a digit.
 
-Reserved, never usable as a name: `fn requires ensures let loop next if and or not true false result int bool seq raw len at push done check refuse band bor bxor shl shr data get with match empty Some None Ok Err map opt res set mget mput mdel mkey compare muldiv const try use export file actor files clock random net post store gate do narrow test fake acted stopped failed`.
+Reserved, never usable as a name: `fn requires ensures let loop next if and or not true false result int bool seq raw len at push done check refuse band bor bxor shl shr data get with match empty Some None Ok Err map opt res set mget mput mdel mkey compare muldiv const try use export file actor files clock random net post store gate do narrow test fake acted stopped failed par`.
 
 Strings: printable ASCII and any non-ASCII such as Thai, directly. Escapes are only `\hh` (two lowercase hex digits): newline `\0a`, tab `\09`, quote `\22`, backslash `\5c`. There is no `\n`. A byte that can be written directly must be. Length counts bytes: one Thai character is 3.
 
@@ -127,11 +127,12 @@ Strings: printable ASCII and any non-ASCII such as Thai, directly. Escapes are o
 | `(FN arg ...)` `(file.FN arg ...)` | declared types | result |
 | `(loop VAR lo hi ((ACC init) ...) step [FINAL])` | section 5 | first ACC, or FINAL |
 | `(next e ...)` / `(done c e step)` | only as a loop step | section 5 |
+| `(par NAME lo hi e)` | int, int; e any type without `actor` | row of e for NAME = lo..hi, section 18 |
 | `(do CAP VERB arg ...)` | a capability parameter | section 11 |
 | `(narrow CAP "dir/")` | files or net | smaller capability, section 11 |
 | `(fake KIND arg ...)` `(acted x)` `(stopped e)` `(failed x)` | tests only | section 12 |
 
-Scope: `let` `try` `check` `match` and `loop` names may not repeat a visible name, nor the name of a function, type, case or constant above (including the function you are writing). Separate branches may reuse a name.
+Scope: `let` `try` `check` `match` `loop` and `par` names may not repeat a visible name, nor the name of a function, type, case or constant above (including the function you are writing). Separate branches may reuse a name.
 
 `data` and `const`:
 ```shape
@@ -1069,12 +1070,68 @@ value 1
 
 ## 17. Where programs run
 
-- **Reference runner** (`core/ref.py`): everything in this manual.
-- **Native compiler** (`compiler/compiler.mlt`, macOS ARM64): data types, rows, `map`, text and several files (join first), including all of `std`. Storage is given back while the program runs. Not capabilities, `test` or services: such a program gets `reject`. Build it once, then feed it a program; it writes the executable to stdout:
+- **Reference runner** (`core/ref.py`): everything in this manual; `par` runs one element after another.
+- **Native compiler** (`compiler/compiler.mlt`, macOS ARM64): data types, rows, `map`, text and several files (join first), including all of `std`. Storage is given back while the program runs. Not capabilities, `test`, services or `par` (section 18): such a program gets `reject`. Build it once, then feed it a program; it writes the executable to stdout:
 ```sh
 python3 core/ref.py --in compiler/compiler.mlt compiler/compiler.mlt > mc && chmod +x mc
 ./mc < joined.mlt > app && chmod +x app && ./app
 ```
 - **Seed** (`seed/`, the hand-written first compiler): only the core of numbers and, from seed06, text, rows and input/output; no `data`, `match`, `const`, several files or anything later.
 
-Programs that must compile natively use no `test` or capability.
+Programs that must compile natively use no `test`, capability or `par`.
+
+## 18. Parallel work: par
+
+`(par NAME lo hi e)` computes `e` for every NAME from `lo` to `hi` (both included) and gives the row of the results in the order of NAME, never the order of finishing. `e` of type T gives `(seq T)`; int gives `seq`. `hi` < `lo` gives the empty row. The machine may use several cores; the program cannot ask how many, and the result is the same with one.
+
+Sum of the primes below 1000, in 4 parts:
+```mlt
+(note "The sum of the primes from a to b.")
+(fn primes_sum ((a int) (b int)) int
+  (requires (>= a 2))
+  (ensures (>= result 0))
+  (loop n a b ((sum 0))
+    (let prime (loop d 2 n ((p true))
+        (done (> (* d d) n) true
+          (done (= (% n d) 0) false
+            (next p))))
+      (next (if prime (+ sum n) sum)))))
+(note "The sum of the primes below n, worked out in parts pieces that may run at the same time.")
+(fn primes_below ((n int) (parts int)) int
+  (requires (and (>= n 2) (>= parts 1)))
+  (ensures (>= result 0))
+  (let size (+ (/ (- n 2) parts) 1)
+    (let sums (par k 0 (- parts 1)
+        (let from (+ 2 (* k size))
+          (let to (+ from (- size 1))
+            (primes_sum from (if (< to n) to (- n 1))))))
+      (loop i 0 (- (len sums) 1) ((all 0))
+        (next (+ all (at sums i)))))))
+(fn main () int (ensures true) (primes_below 1000 4))
+```
+```out
+value 76127
+```
+The pattern is always this: `par` over the pieces, then a `loop` that joins the row.
+
+- **When it pays:** few big pieces. As a rule of thumb (not measured yet), cut the work into about 4 to 32 pieces that each take milliseconds or more. A `par` over single additions or short rows costs more than it saves: use `loop`. Pieces of equal size are not needed, but one huge piece decides the total time.
+- `e` sees outer names but cannot change them, and one element cannot see another. If a step needs the result of the step before, it is a `loop`.
+- Several elements stop: the stop of the smallest NAME is reported, as if they were computed one after another. Contracts are checked as always.
+- **No actions in `e`:** no `do`, `narrow`, capability or `actor` in any way, not even `(get who name)`; in tests no `fake` `acted` `stopped` `failed`. Take what you need before with `let`, act on the row after. `raw` values and `check` are fine.
+- A service round (`turn`) may use `par`: compute the row, then `reply` and `append` with it. The time limit of a round counts the time spent in `par`.
+- `next`/`done` in `e` belong only to a loop that is itself inside `e`.
+
+```mlt
+(fn main ((db store)) (res int) (ensures true)
+  (let sizes (par i 1 3 (+ i (do db size)))
+    (Ok (len sizes))))
+```
+```out
+reject
+what: action-in-par
+where: 2:30 main body
+why: do acts on the world outside, and this is inside a par
+want: only values with no actor and no capability inside the E of par; act before the par, or on the row it gives
+fix: the text at 2:30
+```
+Right: `(let n (do db size) (par i 1 3 (+ i n)))`.

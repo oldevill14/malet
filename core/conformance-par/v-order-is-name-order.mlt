@@ -1,0 +1,5 @@
+(fn digits ((s seq)) int (ensures true)
+  (loop i 0 (- (len s) 1) ((n 0)) (next (+ (* n 10) (at s i)))))
+(fn slow ((n int)) int (ensures true) (loop k 1 (* n 500) ((a n)) (next a)))
+(fn main () int (ensures true)
+  (digits (par i 0 4 (slow (- 4 i)))))

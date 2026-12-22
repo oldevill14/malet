@@ -1,0 +1,3 @@
+(fn g () (opt actor) (ensures true) (None actor))
+(fn main () int (ensures true)
+  (len (par i 0 3 (g))))

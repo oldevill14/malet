@@ -1,0 +1,3 @@
+(fn main () int (ensures true)
+  1)
+(test a () (let r (fake raw "abc") (= 6 (len (par i 0 5 r)))))

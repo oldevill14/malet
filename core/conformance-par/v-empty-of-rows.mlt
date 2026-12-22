@@ -1,0 +1,3 @@
+(fn f () (seq seq) (ensures true) (par i 0 -1 "a"))
+(fn main () bool (ensures true)
+  (= (compare (f) (empty (seq seq))) 0))

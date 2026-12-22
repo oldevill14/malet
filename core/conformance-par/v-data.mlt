@@ -1,0 +1,3 @@
+(data P (P (x int) (y int) (requires (< x y))))
+(fn main () int (ensures true)
+  (let ps (par i 1 4 (P (x i) (y (* 2 i)))) (get (at ps 3) y)))

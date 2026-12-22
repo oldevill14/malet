@@ -1,0 +1,3 @@
+(const C (par i 0 3 i))
+(fn main () int (ensures true)
+  1)

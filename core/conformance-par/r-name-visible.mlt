@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (let i 1 (len (par i 0 3 i))))

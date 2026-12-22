@@ -1,0 +1,6 @@
+(fn work ((i int)) int (ensures true)
+  (if (= i 1)
+    (let a (loop k 1 5000 ((a 0)) (next (+ a 1))) (/ a 0))
+    (if (= i 2) (at "" i) i)))
+(fn main () int (ensures true)
+  (len (par i 0 3 (work i))))

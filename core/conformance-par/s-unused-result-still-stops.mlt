@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (let r (par i 0 3 (/ 6 (- 2 i))) 5))

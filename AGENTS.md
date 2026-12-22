@@ -3,7 +3,7 @@
 ## อ่านก่อนลงมือ
 
 - หลักของภาษาและสิ่งที่ตัดสินแล้ว: `docs/01-principles.md`
-- ข้อกำหนดของแกน: `docs/03-core-spec.md` ชุดทดสอบกลาง: `core/conformance/` `core/conformance-io/` `core/conformance-data/` `core/conformance-files/` และ `core/conformance-act/` (ชุดที่สองเมล็ดรองรับตั้งแต่รุ่นที่หก สามชุดหลังเมล็ดยังไม่รองรับ)
+- ข้อกำหนดของแกน: `docs/03-core-spec.md` ชุดทดสอบกลาง: `core/conformance/` `core/conformance-io/` `core/conformance-data/` `core/conformance-files/` `core/conformance-act/` และ `core/conformance-par/` (ชุดที่สองเมล็ดรองรับตั้งแต่รุ่นที่หก สี่ชุดหลังเมล็ดยังไม่รองรับ ชุดสุดท้ายตัวแปลก็ยังไม่รองรับ)
 - ที่มาของทุกอย่าง: `docs/00-history.md`
 - คู่มือเขียนโปรแกรมภาษานี้ (อังกฤษ): `docs/05-manual.md`
 
@@ -35,6 +35,7 @@ python3 core/ref.py --suite core/conformance-io   # ข้อความ แถ
 python3 core/ref.py --suite core/conformance-data   # ข้อมูลที่ประกาศเอง แถวของชนิดอื่น ตารางค้น muldiv UTF-8 ในข้อความ ค่าคงที่ เลขฐานสิบหก try ผลของ loop note (เมล็ดยังไม่รองรับ)
 python3 core/ref.py --suite core/conformance-files   # โปรแกรมหลายไฟล์ (เมล็ดยังไม่รองรับ)
 python3 core/ref.py --suite core/conformance-act   # การกระทำภายนอก เทสต์ในโปรแกรม บริการ กับของจำลอง (เมล็ดยังไม่รองรับ)
+python3 core/ref.py --suite core/conformance-par   # การคำนวณขนาน par (เมล็ดและตัวแปลยังไม่รองรับ)
 python3 core/ref.py --test FILE.mlt            # รันทุก test ในโปรแกรม แล้วรันซ้ำโดยให้การกระทำล้มทีละครั้ง
 python3 core/ref.py --grant db=FILE --grant g=gate --grant out=8080 FILE.mlt   # รันบริการหรือ main ที่มีสิทธิ์กับของจริง (ข้อกำหนด 12.8)
 python3 core/real-test/run.py --seed 1         # เทสต์ของการรันกับของจริง เฉพาะ 127.0.0.1 และโฟลเดอร์ชั่วคราว ราวสองนาที

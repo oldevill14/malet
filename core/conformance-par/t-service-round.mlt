@@ -1,0 +1,13 @@
+(fn work ((n int)) int (ensures (>= result 0)) (loop k 1 n ((a 0)) (next (+ a k))))
+(fn start ((db store)) int (ensures true) (do db size))
+(fn turn ((s int) (e Event) (db store) (out post) (g gate)) int (ensures true)
+  (match e
+    ((Request id body)
+      (let r (par i 1 3 (check b body (> (len b) i) (work (at b i)) -1))
+        (let _a (do out reply id (push "200 text\0a" (+ 48 (at r 0))))
+          (match (do db append (do g actor "svc") "t" (push "" (at r 2))) ((Ok n) n) ((Err _) s)))))
+    ((Answer _ _) s)
+    ((Tick _) s)))
+(test round ((db (fake store)) (out (fake post)) (g (fake gate)))
+  (let s (turn 0 (Request (id 1) (body (fake raw "\01\03\02\01"))) db out g)
+    (if (failed db) (= s 0) (and (= s 1) (= (compare (at (acted out) 0) "reply 1 200 text\0a6") 0)))))

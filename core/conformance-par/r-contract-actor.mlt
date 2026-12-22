@@ -1,0 +1,3 @@
+(fn g ((a actor)) int (requires (= 4 (len (par i 0 3 (len (get a name)))))) (ensures true) 1)
+(fn main () int (ensures true)
+  1)

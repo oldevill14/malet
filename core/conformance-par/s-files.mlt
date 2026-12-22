@@ -1,0 +1,6 @@
+(file a/d)
+(export d)
+(fn d ((n int)) int (ensures true) (/ 6 n))
+(file app)
+(use a/d)
+(fn main () int (ensures true) (len (par i -1 1 (d.d i))))

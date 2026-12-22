@@ -1,0 +1,7 @@
+(file a/sq)
+(export sq P)
+(data P (P (n int)))
+(fn sq ((n int)) P (ensures true) (P (n (* n n))))
+(file app)
+(use a/sq)
+(fn main () int (ensures true) (get (at (par i 1 5 (sq.sq i)) 4) n))

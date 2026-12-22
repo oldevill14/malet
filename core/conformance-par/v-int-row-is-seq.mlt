@@ -1,0 +1,3 @@
+(fn f ((n int)) seq (ensures (= (len result) n)) (par i 1 n i))
+(fn main () int (ensures true)
+  (len (push (f 3) 9)))

@@ -1,0 +1,117 @@
+v-squares.mlt value 149
+v-order-is-name-order.mlt value 43210
+v-empty.mlt value 0
+v-empty-is-empty-text.mlt value true
+v-one.mlt value 8
+v-negative-names.mlt value 1234
+v-at-max-int.mlt value 7
+v-at-min-int.mlt value 2
+v-empty-widest.mlt value 0
+v-int-row-is-seq.mlt value 4
+v-bool.mlt value true
+v-text-rows.mlt value 32
+v-empty-of-rows.mlt value true
+v-nested.mlt value 29
+v-nested-bounds-see-name.mlt value 321
+v-in-bound-of-par.mlt value 4
+v-same-name-in-two.mlt value 46
+v-sees-outer.mlt value 678
+v-outer-row-unchanged.mlt value 12248
+v-outer-row-set-by-each.mlt value 1368
+v-data.mlt value 8
+v-map-each.mlt value 9
+v-map-outer.mlt value 45
+v-opt.mlt value 104
+v-res.mlt value 803
+v-try-inside.mlt value 6
+v-match-inside.mlt value 47
+v-loop-inside-with-done.mlt value 468
+v-inside-loop.mlt value 6
+v-inside-loop-reads-acc.mlt value 8
+v-let-inside.mlt value 357
+v-const-in-bounds.mlt value 4
+v-in-contract.mlt value 3
+v-in-data-requires.mlt value 2
+v-name-of-later-fn.mlt value 3
+v-primes-in-parts.mlt value 1060
+v-raw-check-inside.mlt output
+v-row-of-raw.mlt output
+f-refuse-on-row.mlt refuse
+v-files-call.mlt value 25
+v-files-par-in-used.mlt value 3
+s-middle.mlt stop
+s-two-smaller-is-later-in-time.mlt stop
+s-two-kinds-smallest-name.mlt stop
+s-nested-smallest.mlt stop
+s-lo-first.mlt stop
+s-hi-before-e.mlt stop
+s-hi-though-e-unused.mlt stop
+s-requires-of-called.mlt stop
+s-ensures-of-called.mlt stop
+s-data-invalid.mlt stop
+s-in-requires.mlt stop
+s-overflow-near-max.mlt stop
+s-unused-result-still-stops.mlt stop
+s-files.mlt stop
+r-name-reserved.mlt reject
+r-fn-named-par.mlt reject
+r-no-e.mlt reject
+r-two-e.mlt reject
+r-name-is-form.mlt reject
+r-name-visible.mlt reject
+r-name-of-fn.mlt reject
+r-name-of-const.mlt reject
+r-nested-same-name.mlt reject
+r-let-repeats-name.mlt reject
+r-name-in-lo.mlt reject
+r-name-in-hi.mlt reject
+r-name-after.mlt reject
+r-lo-bool.mlt reject
+r-hi-row.mlt reject
+r-int-result-is-not-int.mlt reject
+r-bool-row-is-not-seq.mlt reject
+r-unused-res-name.mlt reject
+r-const.mlt reject
+r-next-of-outer-loop.mlt reject
+r-done-of-outer-loop.mlt reject
+r-as-step.mlt reject
+r-refuse.mlt reject
+r-refuse-as-e.mlt reject
+r-change-outer.mlt reject
+r-do.mlt reject
+r-do-in-call.mlt reject
+r-do-unknown-verb.mlt reject
+r-cap-argument.mlt reject
+r-cap-argument-count.mlt reject
+r-cap-in-let.mlt reject
+r-cap-as-e.mlt reject
+r-cap-in-data.mlt reject
+r-narrow-argument.mlt reject
+r-narrow-argument-short.mlt reject
+r-narrow-loose.mlt reject
+r-in-inner-bound.mlt reject
+r-after-inner-par.mlt reject
+r-actor-name.mlt reject
+r-actor-argument.mlt reject
+r-actor-as-e.mlt reject
+r-actor-in-opt-name.mlt reject
+r-actor-in-res-name.mlt reject
+r-none-actor.mlt reject
+r-call-gives-actor-type.mlt reject
+r-contract-do.mlt reject
+r-contract-actor.mlt reject
+r-contract-narrow-argument.mlt reject
+r-contract-narrow-loose.mlt reject
+r-acted-outside-test.mlt reject
+r-stopped-outside-test.mlt reject
+r-test-stopped.mlt reject
+r-test-fake-raw.mlt reject
+r-test-fake-actor.mlt reject
+r-test-acted.mlt reject
+r-test-failed.mlt reject
+r-files.mlt reject
+a-bounds-may-act.mlt limit
+t-service-round.mlt pass 1 tests, 2 faults
+t-stop-drops-round.mlt pass 1 tests, 0 faults
+t-raw-made-outside.mlt pass 1 tests, 0 faults
+t-fail-stop-inside.mlt fail 1 of 1 tests, 0 faults

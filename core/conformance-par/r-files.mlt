@@ -1,0 +1,6 @@
+(file a/s)
+(export s)
+(fn s ((db store)) int (ensures true) (do db size))
+(file app)
+(use a/s)
+(fn main ((db store)) (res int) (ensures true) (Ok (len (par i 0 3 (s.s db)))))

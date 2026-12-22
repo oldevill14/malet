@@ -1,0 +1,2 @@
+(fn main ((db store) (w actor)) (res int) (ensures true)
+  (let n (get w name) (Ok (len (par i 0 (do db size) (+ i (len n)))))))

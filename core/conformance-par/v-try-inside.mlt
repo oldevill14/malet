@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (let r (par i 0 1 (try a (if (= i 0) (Ok 5) (Err int (Fault (code 1) (what "")))) (Ok (+ a 1)))) (match (at r 0) ((Ok n) n) ((Err _) 0))))

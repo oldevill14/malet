@@ -1,0 +1,4 @@
+(fn g ((a (opt actor))) int (ensures true)
+  (len (par i 0 3 (match a ((Some _) 1) ((None) 0)))))
+(fn main () int (ensures true)
+  1)

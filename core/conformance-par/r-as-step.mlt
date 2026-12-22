@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (loop k 0 3 ((a 0)) (par i 0 3 (next a))))

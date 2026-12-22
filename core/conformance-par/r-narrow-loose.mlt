@@ -1,0 +1,3 @@
+(fn n ((f files)) int (ensures true) 1)
+(fn main ((f files)) (res int) (ensures true)
+  (Ok (len (par i 0 3 (narrow f "a/")))))

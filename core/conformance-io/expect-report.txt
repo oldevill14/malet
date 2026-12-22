@@ -121,7 +121,7 @@ r-done-in-next.mlt
 what: bad-form
 where: 1:58 main body
 why: done cannot start an expression
-want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, do, a case, or a function call
+want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, par, do, a case, or a function call
 fix: the text at 1:58
 
 r-done-inside-if.mlt
@@ -135,7 +135,7 @@ r-done-outside-loop.mlt
 what: bad-form
 where: 1:32 main body
 why: done cannot start an expression
-want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, do, a case, or a function call
+want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, par, do, a case, or a function call
 fix: the text at 1:32
 
 r-done-step-not-next.mlt
