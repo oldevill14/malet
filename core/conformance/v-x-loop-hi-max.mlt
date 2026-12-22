@@ -1,0 +1,1 @@
+(fn main () int (ensures true) (loop i 9223372036854775806 9223372036854775807 ((c 0) (seen 0)) (next (+ c 1) i)))

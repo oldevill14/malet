@@ -1,0 +1,2 @@
+(fn	main()int(ensures(= result 6))(*2(+	1
+2)))

@@ -7,8 +7,9 @@
 # The output program prints "value N" or "value true/false" (exit 0), or "stop" (exit 1) when a result leaves
 # the 64-bit range, divides by zero, or a requires/ensures is false. Anything the seed cannot read: it prints "reject", exits 2, writes no file.
 # macOS, ARM64. Every byte was written by hand as numbers. "#" starts a comment.
-# shortcut: input under 1024 characters and output code up to 0xd00 bytes, else exit 3
-# with no file; system-call errors are ignored; output name is fixed ("out");
+# shortcut: input under 1024 characters, output code up to 0xcf8 bytes, 128 value slots in a function,
+# 120 names, 64 parameters, else exit 3
+# with no new file; errors while writing "out" are ignored (failing to read or to create it is exit 3); output name is fixed ("out");
 # upgrade as the seed grows through the cases in ../core/conformance.
 
 # ---- file header: 9 commands, 440 bytes of commands ----
@@ -61,19 +62,19 @@
 # D+0x2000: signature. D+0x3000: 0x3000 zero bytes. D+0x6000: input text.
 00000200: 14 f0 01 10   # adr  x20, D
 # read(0, D+0x6000, 1024)
-00000204: 00 00 80 d2   # mov  x0, #0
-00000208: 81 1a 40 91   # add  x1, x20, #0x6000
-0000020c: 02 80 80 d2   # mov  x2, #0x400
-00000210: 70 00 80 d2   # mov  x16, #3 (read)
-00000214: 01 10 00 d4   # svc  #0x80
+00000204: 83 1a 40 91   # add  x3, x20, #0x6000
+00000208: 02 80 80 d2   # mov  x2, #0x400
+0000020c: 00 00 80 d2   # mov  x0, #0
+00000210: e1 03 03 aa   # mov  x1, x3
+00000214: 70 00 80 d2   # mov  x16, #3 (read)
 # (seed02's number reader was here)
-00000218: 7a 03 00 14   # b    0x1000 (read the program and write the output program)
-0000021c: 1f 20 03 d5   # nop (unused)
-00000220: 1f 20 03 d5   # nop (unused)
-00000224: 1f 20 03 d5   # nop (unused)
-00000228: 1f 20 03 d5   # nop (unused)
-0000022c: 1f 20 03 d5   # nop (unused)
-00000230: 1f 20 03 d5   # nop (unused)
+00000218: 01 10 00 d4   # svc  #0x80
+0000021c: 22 87 00 54   # b.hs 0x1300 (read failed)
+00000220: 80 00 00 b4   # cbz  x0, 0x230 (end of input)
+00000224: 63 00 00 8b   # add  x3, x3, x0
+00000228: 42 00 00 eb   # subs x2, x2, x0
+0000022c: 01 ff ff 54   # b.ne 0x20c
+00000230: c0 01 00 14   # b  0x930
 00000234: 1f 20 03 d5   # nop (unused)
 # copy the output's file header (0x190 bytes at 0x600) to D
 00000238: 46 1e 00 10   # adr  x6, 0x600
@@ -84,9 +85,9 @@
 0000024c: 08 05 00 f1   # subs x8, x8, #1
 00000250: a1 ff ff 54   # b.ne 0x244
 # (seed02 wrote the output's two instructions here)
-00000254: 1f 20 03 d5   # nop (unused)
-00000258: 1f 20 03 d5   # nop (unused)
-0000025c: 1f 20 03 d5   # nop (unused)
+00000254: 60 16 00 10   # adr  x0, 0x520
+00000258: 50 01 80 d2   # mov  x16, #10 (unlink)
+0000025c: 01 10 00 d4   # svc  #0x80
 00000260: 1f 20 03 d5   # nop (unused)
 00000264: 1f 20 03 d5   # nop (unused)
 00000268: 1f 20 03 d5   # nop (unused)
@@ -147,7 +148,7 @@
 00000330: a2 3d 80 d2   # mov  x2, #0x1ed
 00000334: b0 00 80 d2   # mov  x16, #5 (open)
 00000338: 01 10 00 d4   # svc  #0x80
-0000033c: f3 03 00 aa   # mov  x19, x0
+0000033c: 95 01 00 14   # b  0x990
 # write page 0, then 0x3000 zero bytes, then the signature
 00000340: e1 03 14 aa   # mov  x1, x20
 00000344: 02 00 82 d2   # mov  x2, #0x1000
@@ -245,6 +246,45 @@
 
 
 
+# ================= checks and repairs (page 0; reached by jumps from the code above and below) =================
+# every word and bracket passes here: too much output code, value slots or names -> exit 3
+00000900: 84 06 40 91   # add  x4, x20, #0x1000
+00000904: ff 00 04 eb   # cmp  x7, x4
+00000908: c8 4f 00 54   # b.hi 0x1300 (output code past page 0)
+0000090c: 7f 02 02 f1   # cmp  x19, #128
+00000910: 88 4f 00 54   # b.hi 0x1300 (more than 128 value slots)
+00000914: 84 0e 40 91   # add  x4, x20, #0x3000
+00000918: 3f 03 04 eb   # cmp  x25, x4
+0000091c: 28 4f 00 54   # b.hi 0x1300 (more than 120 name rows)
+00000920: 24 00 40 39   # ldrb w4, [x1]
+00000924: 7b 02 00 14   # b  0x1310
+# end of input: x0 = number of characters; the counters checked above start at 0
+00000930: 60 00 14 cb   # sub  x0, x3, x20
+00000934: 00 18 40 d1   # sub  x0, x0, #0x6000
+00000938: 13 00 80 d2   # mov  x19, #0
+0000093c: 19 00 80 d2   # mov  x25, #0
+00000940: b0 01 00 14   # b  0x1000
+# a name was found: skip it if it belongs to a loop whose INITs are still being read,
+# unless an accumulator is being checked against its own loop (bit 10 of x0)
+00000950: a3 09 40 f9   # ldr  x3, [x13, #16]
+00000954: c3 5e 40 36   # tbz  w3, #8, 0x152c
+00000958: a0 5e 50 37   # tbnz w0, #10, 0x152c
+0000095c: f1 02 00 14   # b  0x1520
+# check an accumulator name, first against all visible names, then against its own loop
+00000960: fe 0f 1f f8   # str  x30, [sp, #-16]!
+00000964: bb 02 00 94   # bl  0x1450
+00000968: cd 0a 40 f9   # ldr  x13, [x22, #16]
+0000096c: ad 81 00 d1   # sub  x13, x13, #32
+00000970: 00 80 80 d2   # mov  x0, #0x400
+00000974: dd 02 00 94   # bl  0x14e8
+00000978: 4d 4b 00 b5   # cbnz x13, 0x12e0
+0000097c: 00 00 80 d2   # mov  x0, #0
+00000980: fe 07 41 f8   # ldr  x30, [sp], #16
+00000984: c0 03 5f d6   # ret
+# "out" could not be created -> exit 3
+00000990: f3 03 00 aa   # mov  x19, x0
+00000994: 62 4b 00 54   # b.hs 0x1300 (open failed)
+00000998: 6a fe ff 17   # b  0x340
 # ================= translator (page 1): form A text -> instructions at D+0x300 =================
 # Registers of the seed while translating:
 #   x1 place in the input            x7 place for the next output instruction     x2 = 10
@@ -260,8 +300,8 @@
 #   keep x29/x30, room for 128 values at [x29 + 8*slot], copy parameters from the caller's stack,
 #   requires checks, "b body", ensures checks, load result, return, body:, body, keep result, "b ensures".
 #   Expression values are in x0 (bool 0/1). x21 "print number", x22 "stop", x23 "print true/false".
-# shortcut: 112 name rows, 80 function rows and 128 value slots have no bounds check; the
-# 1023-character input limit keeps all three lower. Add checks when that limit is raised.
+# 120 name rows and 128 value slots are checked at 0x900. shortcut: the 80 function rows have no bounds check; the
+# 1023-character input limit keeps them under 40. Add a check when that limit is raised.
 00001000: 81 1a 40 91   # add  x1, x20, #0x6000 (input text)
 00001004: 3a 00 00 8b   # add  x26, x1, x0 (end of input)
 00001008: 1f 00 10 f1   # cmp  x0, #0x400
@@ -471,7 +511,7 @@
 00001304: 30 00 80 d2   # mov  x16, #1 (exit)
 00001308: 01 10 00 d4   # svc  #0x80
 # skip spaces: leaves x1 at the next character and that character in w4 (0 = end)
-0000130c: 24 00 40 39   # ldrb w4, [x1]
+0000130c: 7d fd ff 17   # b  0x900
 00001310: 9f 80 00 71   # cmp  w4, #' '
 00001314: 00 01 00 54   # b.eq 0x1334
 00001318: 9f 24 00 71   # cmp  w4, #9
@@ -608,7 +648,7 @@
 000014fc: a5 01 40 f9   # ldr  x5, [x13]
 00001500: 06 00 80 d2   # mov  x6, #0
 00001504: df 00 0f eb   # cmp  x6, x15
-00001508: 22 01 00 54   # b.hs 0x152c (all characters equal: found)
+00001508: 42 a2 ff 54   # b.hs 0x950
 0000150c: a3 68 66 38   # ldrb w3, [x5, x6]
 00001510: 24 6a 66 38   # ldrb w4, [x17, x6]
 00001514: c6 04 00 91   # add  x6, x6, #1
@@ -1193,7 +1233,7 @@
 00001eec: 22 fd ff 97   # bl   0x1374
 00001ef0: 3a fd ff 97   # bl   0x13d8 (read ACC)
 00001ef4: ab c3 00 91   # add  x11, x29, #48
-00001ef8: 56 fd ff 97   # bl   0x1450 (check the name)
+00001ef8: 9a fa ff 97   # bl  0x960
 00001efc: f1 3f bf a9   # stp  x17, x15, [sp, #-16]!
 00001f00: 8c fd ff 97   # bl   0x1530 (INIT)
 00001f04: f1 3f c1 a8   # ldp  x17, x15, [sp], #16
@@ -1268,10 +1308,10 @@
 00004064: 00 00 00 00 00 00 00 01
 0000406c: 73 65 65 64 30 34 00
 # SHA-256 of page 0 of this file, then of three all-zero pages
-00004073: c3 4e 9c d0 23 2c 63 10 1c b9 76 f4 09 2f 47 1b
-00004083: 6c 74 93 12 b2 a3 b5 5e f8 6e dd 07 04 d0 70 79
-00004093: d8 dc 6b 5e 47 b5 84 8e 47 4a 44 d0 94 e3 f3 61
-000040a3: d9 85 3c 58 5a 6f 64 81 d9 dd 69 1a a4 2b 4a e7
+00004073: 38 90 53 a6 53 bc b6 79 bd b6 12 61 b2 8e f7 91
+00004083: b0 64 eb bb ee 70 b3 a7 6b 1b fa 65 bb 54 77 a4
+00004093: 76 e0 79 6b de 92 62 ae 7a 7c 7a cd 6f f7 85 7a
+000040a3: ef db a2 41 05 c7 02 6e a4 a5 49 55 3c 6c c0 58
 000040b3: ad 7f ac b2 58 6f c6 e9 66 c0 04 d7 d1 d1 6b 02
 000040c3: 4f 58 05 ff 7c b4 7c 7a 85 da bd 8b 48 89 2c a7
 000040d3: ad 7f ac b2 58 6f c6 e9 66 c0 04 d7 d1 d1 6b 02

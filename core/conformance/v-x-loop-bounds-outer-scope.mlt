@@ -1,0 +1,1 @@
+(fn main () int (ensures true) (+ (let n 3 (loop i 1 n ((s n)) (let t (+ s i) (let u t (next u))))) (loop i 1 4 ((s 0)) (next (+ s i)))))

@@ -1,0 +1,1 @@
+(fn f ((x int)) int (requires (> x 0)) (requires (< x 10)) (ensures true) x) (fn main () int (ensures true) (let u (f 10) 1))

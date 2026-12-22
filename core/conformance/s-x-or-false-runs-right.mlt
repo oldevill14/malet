@@ -1,0 +1,1 @@
+(fn main () int (ensures true) (if (or false (= (/ 1 0) 0)) 1 2))

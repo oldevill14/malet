@@ -285,6 +285,10 @@ def check(forms):
             if t != 'bool':
                 raise Reject('wrong-type', c[1], f'{show(c[1])[:40]} is {t}', f'bool for {c[0]}')
             (req if c[0] == 'requires' else ens).append(n)
+        if isinstance(f[-1], list) and f[-1] and f[-1][0] in ('requires', 'ensures'):
+            CTX['part'] = ''
+            raise Reject('bad-form', f[-1], f'{name} has no body: its last part is {show(f[-1])[:40]}', 'one expression as the body, after every ensures',
+                         f'add the body after {at(f[-1].pos)}')
         if not ens:
             CTX['part'] = ''
             raise Reject('no-ensures', f, f'{name} has no ensures', 'at least one (ensures E) before the body',

@@ -1,0 +1,2 @@
+(fn p ((x int)) bool (ensures true) (> x 0))
+(fn main () int (requires (p 1)) (ensures (let y 1 (= result y))) 1)

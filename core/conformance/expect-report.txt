@@ -370,11 +370,11 @@ want: 1 values, one per accumulator, in order
 fix: the text at 1:52
 
 r-no-body.mlt
-what: no-ensures
-where: 1:1 main
-why: main has no ensures
-want: at least one (ensures E) before the body
-fix: add (ensures E) before the body; (ensures true) if nothing can be promised
+what: bad-form
+where: 1:17 main
+why: main has no body: its last part is (ensures true)
+want: one expression as the body, after every ensures
+fix: add the body after 1:17
 
 r-no-ensures.mlt
 what: no-ensures
@@ -726,6 +726,132 @@ why: 42
 want: (fn NAME ((PARAM TYPE) ...) TYPE (requires E)... (ensures E)... BODY)
 fix: the text at 2:1
 
+r-x-eq-mixed-uncalled.mlt
+what: wrong-type
+where: 1:35 f body
+why: true is bool
+want: int, the same type as the left side of =
+fix: the text at 1:35
+
+r-x-forward-call.mlt
+what: unknown-function
+where: 1:33 main body
+why: g is this function or is declared later; only earlier functions can be called
+want: a function declared earlier in the file
+fix: the text at 1:33
+
+r-x-init-sees-var.mlt
+what: unknown-name
+where: 1:48 main body
+why: i belongs to this loop; an INIT is worked out before the loop starts
+want: only names visible outside the loop
+fix: the text at 1:48
+
+r-x-leading-zero.mlt
+what: bad-number
+where: 1:32 main body
+why: 007
+want: 0, or digits not starting with 0, with an optional - in front
+fix: the text at 1:32
+
+r-x-let-shadows-var.mlt
+what: name-in-use
+where: 1:57 main body
+why: i is already visible here
+want: a name that no visible value and no earlier function has
+fix: rename i at 1:57 and every use of it
+
+r-x-literal-above-max-dead.mlt
+what: bad-number
+where: 1:42 main body
+why: 9223372036854775808
+want: a whole number from -9223372036854775808 to 9223372036854775807
+fix: the text at 1:42
+
+r-x-main-with-param.mlt
+what: no-main
+where: 1:1
+why: main has parameters
+want: main with no parameters: (fn main () ...)
+fix: the text at 1:1
+
+r-x-negative-zero.mlt
+what: bad-number
+where: 1:32 main body
+why: -0
+want: 0, or digits not starting with 0, with an optional - in front
+fix: the text at 1:32
+
+r-x-next-in-let-e.mlt
+what: bad-form
+where: 1:59 main body
+why: next cannot start an expression
+want: an operator, if, let, loop, or a function call
+fix: the text at 1:59
+
+r-x-next-too-few.mlt
+what: wrong-count
+where: 1:58 main body
+why: next has 1 values
+want: 2 values, one per accumulator, in order
+fix: the text at 1:58
+
+r-x-next-under-if.mlt
+what: bad-form
+where: 1:52 main body
+why: (if true (next a) (next a))
+want: the loop step: (next E ...), possibly inside (let NAME E STEP)
+fix: the text at 1:52
+
+r-x-no-ensures.mlt
+what: no-ensures
+where: 1:1 main
+why: main has no ensures
+want: at least one (ensures E) before the body
+fix: add (ensures E) before the body; (ensures true) if nothing can be promised
+
+r-x-param-named-own-fn.mlt
+what: name-in-use
+where: 1:9 f parameters
+why: f is the name of this function or an earlier one
+want: a name that no visible value and no earlier function has
+fix: rename f at 1:9 and every use of it
+
+r-x-plus-sign.mlt
+what: bad-number
+where: 1:32 main body
+why: +5
+want: 0, or digits not starting with 0, with an optional - in front
+fix: the text at 1:32
+
+r-x-requires-after-ensures.mlt
+what: requires-after-ensures
+where: 1:32 main requires 1
+why: a requires after an ensures
+want: every requires before the first ensures
+fix: move the requires at 1:32 before the first ensures
+
+r-x-result-in-body.mlt
+what: unknown-name
+where: 1:42 main body
+why: result is known only inside ensures
+want: a parameter of this function, or a let/loop name whose form encloses this place
+fix: the text at 1:42
+
+r-x-result-in-requires.mlt
+what: unknown-name
+where: 1:30 main requires 1
+why: result is known only inside ensures
+want: a parameter of this function, or a let/loop name whose form encloses this place
+fix: the text at 1:30
+
+r-x-value-named-earlier-fn.mlt
+what: name-in-use
+where: 1:68 main body
+why: f is the name of this function or an earlier one
+want: a name that no visible value and no earlier function has
+fix: rename f at 1:68 and every use of it
+
 s-add-overflow-negative.mlt
 what: overflow
 where: 1:32 main body
@@ -858,3 +984,101 @@ where: 1:32 main body
 why: (- -9223372036854775808 1) = -9223372036854775809
 want: a result from -9223372036854775808 to 9223372036854775807
 fix: the expression at 1:32
+
+s-x-add-overflow.mlt
+what: overflow
+where: 1:32 main body
+why: (+ 9223372036854775807 1) = 9223372036854775808
+want: a result from -9223372036854775808 to 9223372036854775807
+fix: the expression at 1:32
+
+s-x-and-left-mod-zero.mlt
+what: divide-by-zero
+where: 1:44 main body
+why: (% 5 0)
+want: a divisor that is not 0
+fix: the expression at 1:44
+
+s-x-ensures-div-zero.mlt
+what: divide-by-zero
+where: 1:29 main ensures 1
+why: (/ 1 0); result = 1
+want: a divisor that is not 0
+fix: the expression at 1:29
+
+s-x-init-of-empty-loop.mlt
+what: divide-by-zero
+where: 1:54 main body
+why: (/ 1 0)
+want: a divisor that is not 0
+fix: the expression at 1:54
+
+s-x-intermediate-overflow.mlt
+what: overflow
+where: 1:35 main body
+why: (+ 9223372036854775807 1) = 9223372036854775808
+want: a result from -9223372036854775808 to 9223372036854775807
+fix: the expression at 1:35
+
+s-x-main-requires-false.mlt
+what: requires-false
+where: 1:27 main requires 1
+why: the condition is false; it uses no names
+want: false
+fix: requires 1 of main
+
+s-x-min-div-neg-one.mlt
+what: overflow
+where: 1:32 main body
+why: (/ -9223372036854775808 -1) = 9223372036854775808
+want: a result from -9223372036854775808 to 9223372036854775807
+fix: the expression at 1:32
+
+s-x-mul-wraps-to-zero.mlt
+what: overflow
+where: 1:32 main body
+why: (* 4294967296 4294967296) = 18446744073709551616
+want: a result from -9223372036854775808 to 9223372036854775807
+fix: the expression at 1:32
+
+s-x-or-false-runs-right.mlt
+what: divide-by-zero
+where: 1:49 main body
+why: (/ 1 0)
+want: a divisor that is not 0
+fix: the expression at 1:49
+
+s-x-second-ensures-callee.mlt
+what: ensures-false
+where: 1:53 f ensures 2, called from 1:101 main
+why: result = 5
+want: (< result 5)
+fix: the body of f at 1:67, or ensures 2 of f
+
+s-x-second-requires.mlt
+what: requires-false
+where: 1:50 f requires 2, called from 1:116 main
+why: x = 10
+want: (< x 10)
+fix: the call at 1:116, or requires 2 of f
+
+s-x-sub-overflow.mlt
+what: overflow
+where: 1:32 main body
+why: (- -9223372036854775808 1) = -9223372036854775809
+want: a result from -9223372036854775808 to 9223372036854775807
+fix: the expression at 1:32
+
+s-x-unread-acc-last-round.mlt
+what: overflow
+where: 1:84 main body
+why: (+ 9223372036854775807 1) = 9223372036854775808; b = 9223372036854775807
+want: a result from -9223372036854775808 to 9223372036854775807
+fix: the expression at 1:84
+
+s-x-unused-let.mlt
+what: divide-by-zero
+where: 1:44 main body
+why: (/ 1 0)
+want: a divisor that is not 0
+fix: the expression at 1:44

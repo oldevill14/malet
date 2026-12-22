@@ -1,0 +1,1 @@
+(fn f () int (ensures true) 1) (fn main () int (ensures true) (let f 2 f))

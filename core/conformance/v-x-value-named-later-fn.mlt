@@ -1,0 +1,1 @@
+(fn f ((g int)) int (ensures (= result (+ g 1))) (let main 1 (+ g main))) (fn g () int (ensures true) (f 40)) (fn main () int (ensures true) (g))

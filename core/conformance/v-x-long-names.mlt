@@ -1,0 +1,1 @@
+(fn abcdefghijklmnopqrstuvwxyz_abcdefghijklmnopqrstuvwxyz_1 () int (ensures true) 10) (fn abcdefghijklmnopqrstuvwxyz_abcdefghijklmnopqrstuvwxyz_2 () int (ensures true) 3) (fn main () int (ensures true) (- (abcdefghijklmnopqrstuvwxyz_abcdefghijklmnopqrstuvwxyz_1) (abcdefghijklmnopqrstuvwxyz_abcdefghijklmnopqrstuvwxyz_2)))

@@ -1,0 +1,1 @@
+(fn main () int (requires (= result 1)) (ensures true) 1)

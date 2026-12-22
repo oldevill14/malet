@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (loop i 0 3 ((a 1) (b (let a 5 a))) (next (+ a b) b)))

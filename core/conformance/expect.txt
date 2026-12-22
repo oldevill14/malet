@@ -102,6 +102,24 @@ r-type-not-int.mlt reject
 r-type-requires.mlt reject
 r-unknown-clause.mlt reject
 r-word-at-top.mlt reject
+r-x-eq-mixed-uncalled.mlt reject
+r-x-forward-call.mlt reject
+r-x-init-sees-var.mlt reject
+r-x-leading-zero.mlt reject
+r-x-let-shadows-var.mlt reject
+r-x-literal-above-max-dead.mlt reject
+r-x-main-with-param.mlt reject
+r-x-negative-zero.mlt reject
+r-x-next-in-let-e.mlt reject
+r-x-next-too-few.mlt reject
+r-x-next-under-if.mlt reject
+r-x-no-ensures.mlt reject
+r-x-param-named-own-fn.mlt reject
+r-x-plus-sign.mlt reject
+r-x-requires-after-ensures.mlt reject
+r-x-result-in-body.mlt reject
+r-x-result-in-requires.mlt reject
+r-x-value-named-earlier-fn.mlt reject
 s-add-overflow-negative.mlt stop
 s-add-overflow.mlt stop
 s-and-reaches-right.mlt stop
@@ -121,6 +139,20 @@ s-stop-inside-requires.mlt stop
 s-sub-overflow-max-minus-neg1.mlt stop
 s-sub-overflow-zero-minus-min.mlt stop
 s-sub-overflow.mlt stop
+s-x-add-overflow.mlt stop
+s-x-and-left-mod-zero.mlt stop
+s-x-ensures-div-zero.mlt stop
+s-x-init-of-empty-loop.mlt stop
+s-x-intermediate-overflow.mlt stop
+s-x-main-requires-false.mlt stop
+s-x-min-div-neg-one.mlt stop
+s-x-mul-wraps-to-zero.mlt stop
+s-x-or-false-runs-right.mlt stop
+s-x-second-ensures-callee.mlt stop
+s-x-second-requires.mlt stop
+s-x-sub-overflow.mlt stop
+s-x-unread-acc-last-round.mlt stop
+s-x-unused-let.mlt stop
 v-add-to-max.mlt value 9223372036854775807
 v-add.mlt value 5
 v-and-skips-right.mlt value false
@@ -161,6 +193,9 @@ v-lit-zero.mlt value 0
 v-loop-bool-acc.mlt value false
 v-loop-bounds-and-init-see-outer.mlt value 13
 v-loop-bounds-read-once.mlt value 9
+v-loop-init-let-reuses-acc.mlt value 21
+v-loop-init-let-reuses-var.mlt value 11
+v-loop-init-loop-reuses-var.mlt value 8
 v-loop-let-in-step.mlt value 2
 v-loop-let-two-deep.mlt value 2
 v-loop-negative-range.mlt value 0
@@ -190,7 +225,26 @@ v-nested.mlt value 14
 v-not.mlt value true
 v-or-skips-right.mlt value true
 v-or.mlt value true
+v-requires-calls-function.mlt value 1
 v-requires-true.mlt value 5
 v-sub-to-min.mlt value -9223372036854775808
 v-sub.mlt value -3
 v-two-requires-two-ensures.mlt value 25
+v-x-bool-accumulator.mlt value false
+v-x-bool-equality.mlt value true
+v-x-contracts-case-names.mlt value 7
+v-x-if-untaken-arms.mlt value 9
+v-x-let-e-reuses-name.mlt value 12
+v-x-long-names.mlt value 7
+v-x-loop-bounds-outer-scope.mlt value 19
+v-x-loop-empty-extremes.mlt value 42
+v-x-loop-hi-max.mlt value 2
+v-x-loop-simultaneous.mlt value 5
+v-x-min-rem-neg-one.mlt value 0
+v-x-mul-exact-min.mlt value -9223372036854775808
+v-x-nested-loop-in-step-let.mlt value 14
+v-x-short-circuit.mlt value true
+v-x-tab-cr-no-space.mlt value 6
+v-x-trunc-neg-dividend.mlt value -301
+v-x-trunc-neg-divisor.mlt value -299
+v-x-value-named-later-fn.mlt value 41

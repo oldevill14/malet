@@ -1,0 +1,1 @@
+(fn main () int (ensures true) (let x (let x 3 (+ x 1)) (loop i 1 2 ((a (let a x a))) (next (+ a x)))))

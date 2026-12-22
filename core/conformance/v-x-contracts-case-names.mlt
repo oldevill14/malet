@@ -1,0 +1,1 @@
+(fn f ((True int) (If int)) int (requires (< True If)) (requires (> If 0)) (ensures (= result (- If True))) (ensures (> result 0)) (- If True)) (fn main () int (requires true) (ensures (= result 7)) (f 3 10))
