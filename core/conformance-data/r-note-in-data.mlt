@@ -1,0 +1,3 @@
+(data P (note "x") (P (a int)))
+(fn main () int (ensures true)
+  1)

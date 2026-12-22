@@ -1,0 +1,38 @@
+(export Rand Drawn start between pick)
+
+(note "Not for secrets, passwords or keys: the numbers can be predicted.")
+(data Rand (Rand (state int) (requires (!= state 0))))
+(data Drawn (Drawn (value int) (rand Rand)))
+
+(fn step ((x int)) int
+  (requires (!= x 0))
+  (ensures (!= result 0))
+  (let a (bxor x (shl x 13))
+    (let b (bxor a (shr a 7))
+      (bxor b (shl b 17)))))
+
+(note "The same seed gives the same numbers. Different seeds are not promised to give independent ones.")
+(fn start ((seed int)) Rand
+  (ensures true)
+  (let mixed (bxor seed 0x1e3779b97f4a7c15)
+    (Rand (state
+      (loop i 1 20 ((x (if (= mixed 0) 1 mixed)))
+        (next (step x)))))))
+
+(note "Leaving out the bits above last adds no bias. The generator itself never gives the state 0, a difference of about 1 in 2 to the power 64.")
+(fn between ((rand Rand) (low int) (high int)) Drawn
+  (requires (<= low high))
+  (requires (< (- high low) 0x7fffffffffffffff))
+  (ensures (and (>= (get result value) low) (<= (get result value) high)))
+  (let size (+ (- high low) 1)
+    (let last (- 0x7fffffffffffffff (% (+ (% 0x7fffffffffffffff size) 1) size))
+      (loop i 0 0x7fffffffffffffff ((x (step (get rand state))))
+        (let bits (shr x 1)
+          (done (<= bits last) (Drawn (value (+ low (% bits size))) (rand (Rand (state x))))
+            (next (step x))))
+        (Drawn (value low) (rand (Rand (state x))))))))
+
+(fn pick ((rand Rand) (length int)) Drawn
+  (requires (> length 0))
+  (ensures (and (>= (get result value) 0) (< (get result value) length)))
+  (between rand 0 (- length 1)))

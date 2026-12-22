@@ -1,0 +1,4 @@
+(note "a")
+(func f)
+(fn main () int (ensures true)
+  1)

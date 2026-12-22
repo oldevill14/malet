@@ -54,7 +54,7 @@ WORD_RE = re.compile(r'[()"]|[^ \t\n\r()"][^ \t\n\r()]*')   # a " here opens a t
 NAME_RULE = 'a name of letters, digits and _, not starting with a digit, not a reserved word'
 MAIN_FORMS = '(fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY)'
 FN_FORM = '(fn NAME ((PARAM TYPE) ...) TYPE (requires E)... (ensures E)... BODY)'
-TOP = ('fn', 'data', 'const', 'use', 'export', 'file')   # words that start a top-level form
+TOP = ('fn', 'data', 'const', 'use', 'export', 'file', 'note')   # words that start a top-level form
 FILE_RE = re.compile(r'(?:\A|(?<=[\r\n]))\(file ([!#-\x27*-~]+)\)(?=[\r\n]|\Z)')   # the line that starts a file
 PATH_RE = re.compile(NAME_RE.pattern + '(/' + NAME_RE.pattern + ')*')
 SEP = '\x01'                                 # PATH SEP NAME is a name in the whole program; no source text has this character
@@ -364,7 +364,7 @@ def unbalanced(toks):
             if not depth:
                 return Reject('unbalanced-brackets', t, ') with no ( before it', want)
             depth -= 1
-    name = ' '.join(t for t in toks[first + 1:first + (2 if toks[first + 1] in ('use', 'export') else 3)] if NAME_RE.fullmatch(t)) if toks[first + 1:first + 2] and toks[first + 1] in TOP else 'the form'
+    name = ' '.join(t for t in toks[first + 1:first + (2 if toks[first + 1] in ('use', 'export', 'note') else 3)] if NAME_RE.fullmatch(t)) if toks[first + 1:first + 2] and toks[first + 1] in TOP else 'the form'
     return Reject('unbalanced-brackets', toks[first], f'the ( here is not closed before {end}', want,
                   f"add {depth} ) to {name} at {at(toks[first].pos)}, somewhere before {end}")
 
@@ -476,6 +476,20 @@ def fresh(n, seen, taken):
     return n
 
 
+def said(x, t):
+    """For why: the expression x has the type t."""
+    return f'{show(x)[:40]} is {t}{from_loop(x, t)}'
+
+
+def from_loop(x, t):
+    """For why: the accumulator that gave x its type t, when x is a loop without FINAL or a let that ends in one."""
+    while isinstance(x, list) and x[0] == 'let':
+        x = x[3]
+    if isinstance(x, list) and x[0] == 'loop' and len(x) == 6:
+        return f'; the loop at {at(x.pos)} gives its first accumulator {x[4][0][0]}, which is {t}'
+    return ''
+
+
 def write(form, x):
     """The fix: line for when only one form is right."""
     return f'write {form} at {at(x.pos)}'
@@ -579,7 +593,7 @@ def ck(x, seen, fns, taken, tail=False):
     def sub(y, wanted=None, note='', tail=False):
         n, t = ck(y, seen, fns, taken, tail)
         if wanted and t != wanted:
-            raise Reject('wrong-type', y, f'{show(y)[:40]} is {t}', f'{wanted}{note or " for " + h}')
+            raise Reject('wrong-type', y, said(y, t), f'{wanted}{note or " for " + h}')
         return n, t
 
     if h in OPS:
@@ -590,7 +604,7 @@ def ck(x, seen, fns, taken, tail=False):
         need(2)
         left, t = sub(a[0])
         if t not in ('int', 'bool'):
-            raise Reject('wrong-type', a[0], f'{show(a[0])[:40]} is {t}', f'int or bool for {h}; other types without raw are compared as ({h} (compare A B) 0)')
+            raise Reject('wrong-type', a[0], said(a[0], t), f'int or bool for {h}; other types without raw are compared as ({h} (compare A B) 0)')
         return node(x, 'op', str(h), left, sub(a[1], t, f', the same type as the left side of {h}')[0]), 'bool'
     if h in FORMS:
         return ck_data(x, str(h), a, need, sub, lambda y, names, tail=tail: ck(y, {**seen, **names}, fns, taken, tail),
@@ -620,7 +634,7 @@ def ck(x, seen, fns, taken, tail=False):
         opened = {**seen, n: 'seq'}
         c, tc = ck(a[2], opened, fns, taken)
         if tc != 'bool':
-            raise Reject('wrong-type', a[2], f'{show(a[2])[:40]} is {tc}', 'bool for the condition of check')
+            raise Reject('wrong-type', a[2], said(a[2], tc), 'bool for the condition of check')
         good, t = ck(a[3], opened, fns, taken, tail)
         return node(x, 'check', str(n), v, c, good, sub(a[4], t, ', the same type as the other branch of check', tail)[0]), t
     if h == 'refuse':
@@ -630,7 +644,8 @@ def ck(x, seen, fns, taken, tail=False):
         need(1)
         return node(x, 'refuse', sub(a[0], 'seq')[0]), 'seq'
     if h == 'loop':
-        need(5)
+        if len(a) not in (5, 6):
+            raise Reject('wrong-count', x, f'loop has {len(a)} parts after it', '5 parts after loop, or 6 with FINAL: (loop NAME A B ((ACC INIT) ...) STEP FINAL)')
         var = fresh(a[0], seen, taken)
         lo, hi = sub(a[1], 'int', ' for the first value of loop')[0], sub(a[2], 'int', ' for the last value of loop')[0]
         if not isinstance(a[3], list) or not a[3]:
@@ -647,7 +662,14 @@ def ck(x, seen, fns, taken, tail=False):
             inner[n] = t
             accs.append((str(n), init, t))
             types.append(t)
-        return node(x, 'loop', str(var), lo, hi, accs, step(a[4], inner, fns, taken, accs)), types[0]
+        final, gives, note = None, types[0], f'the type of the first accumulator {accs[0][0]}'
+        if len(a) == 6:   # before the step, because done needs its type
+            if a[5] == accs[0][0]:
+                raise Reject('bad-form', a[5], f'{a[5]} is the first accumulator, which a loop gives without FINAL', 'no FINAL, or one that gives something else',
+                             f'remove {a[5]} at {at(a[5].pos)}')
+            final, gives = ck(a[5], {**seen, **{n: t for n, _, t in accs}}, fns, taken)
+            note = 'the type of FINAL of this loop'
+        return node(x, 'loop', str(var), lo, hi, accs, step(a[4], inner, fns, taken, accs, (gives, note)), final), gives
     if h in RESERVED:
         raise Reject('bad-form', x, f'{h} cannot start an expression', 'an operator, if, let, loop, check, ' + ', '.join(FORMS) + ', a case, or a function call')
     if h not in fns:
@@ -706,7 +728,7 @@ def ck_data(x, h, a, need, sub, inner, name):
         """Check y, whose type must be made with one of words. Returns (node, type, its part types)."""
         n, t = sub(y)
         if parts(t)[0] not in words:
-            raise Reject('wrong-type', y, f'{show(y)[:40]} is {t}', f'{want} for {h}')
+            raise Reject('wrong-type', y, said(y, t), f'{want} for {h}')
         return n, t, parts(t)[1]
 
     if h in ('len', 'at'):
@@ -739,12 +761,12 @@ def ck_data(x, h, a, need, sub, inner, name):
         e, _, (t,) = of(a[1], ('res',), '(res T)')
         body, tb = inner(a[2], {n: t}, False)
         if parts(tb)[0] != 'res':
-            raise Reject('wrong-type', a[2], f'{show(a[2])[:40]} is {tb}', '(res T) for the body of try')
+            raise Reject('wrong-type', a[2], said(a[2], tb), '(res T) for the body of try')
         return node(x, h, str(n), e, body), tb
     if h == 'compare':
         left, t = sub(a[0])
         if has_raw(t):
-            raise Reject('wrong-type', a[0], f'{show(a[0])[:40]} is {t}' + (', which has raw inside' if t != 'raw' else ''), 'a type with no raw inside for compare')
+            raise Reject('wrong-type', a[0], said(a[0], t) + (', which has raw inside' if t != 'raw' else ''), 'a type with no raw inside for compare')
         return node(x, h, left, sub(a[1], t, ', the same type as the left side of compare')[0]), 'int'
     if h == 'muldiv':
         nums = [sub(y, 'int')[0] for y in a[:3]]
@@ -758,7 +780,7 @@ def ck_data(x, h, a, need, sub, inner, name):
     if h in ('get', 'with'):
         if len(cases) != 1:
             many = f', a type with {len(cases)} cases' if cases else ''
-            raise Reject('wrong-type', a[0], f'{show(a[0])[:40]} is {t}{many}', f'a data type with one case for {h}' + ('; match opens the others' if cases else ''))
+            raise Reject('wrong-type', a[0], f'{show(a[0])[:40]} is {t}{many}' + from_loop(a[0], t), f'a data type with one case for {h}' + ('; match opens the others' if cases else ''))
         case, types = cases[0]
         if h == 'get':
             if a[1] not in case.fields:
@@ -772,7 +794,7 @@ def ck_data(x, h, a, need, sub, inner, name):
         return node(x, h, n, new, [i for i, c in enumerate(case.req) if used(c) & changed]), t
 
     if not cases:
-        raise Reject('wrong-type', a[0], f'{show(a[0])[:40]} is {t}', 'a data type, (opt T) or (res T) for match')
+        raise Reject('wrong-type', a[0], said(a[0], t), 'a data type, (opt T) or (res T) for match')
     form = '(match E ' + ' '.join('((' + ' '.join([c.name] + ['_'] * len(c.fields)) + ') E)' for c, _ in cases) + ')'
     want, names = f'every case of {t} once, in the declared order, and no other', [c.name for c, _ in cases]
 
@@ -787,6 +809,12 @@ def ck_data(x, h, a, need, sub, inner, name):
         if c in names[:i]:
             bad('missing-case', arm, f'{c} is written twice')
         if c != names[i]:
+            q = names[i].rpartition(SEP)[0]   # right: how this file must write the case, as partition gives it
+            pre = '' if q == (CTX['file'] or '') else next((p for p, f in CTX['uses'][CTX['file']].items() if f == q), '')
+            right = (pre, bare(names[i])) if pre else (bare(names[i]), '')
+            if any(isinstance(y, list) and y and isinstance(y[0], list) and y[0] and isinstance(y[0][0], str) and
+                   y[0][0].partition('.')[::2] == right for y in a[i + 2:]):
+                bad('case-order', arm, f'{c} is written where {names[i]} must be, and {names[i]} is written later')
             bad('missing-case', arm, f'{c} is written where {names[i]} must be')
     if len(a) - 1 < len(cases):
         bad('missing-case', x, f'{names[len(a) - 1]} is missing')
@@ -800,7 +828,7 @@ def ck_data(x, h, a, need, sub, inner, name):
                 new[name(b, new)] = bt
         body, tb = inner(arm[1], new)
         if tout and tb != tout:
-            raise Reject('wrong-type', arm[1], f'{show(arm[1])[:40]} is {tb}', f'{tout}, the same type as the first case of match')
+            raise Reject('wrong-type', arm[1], said(arm[1], tb), f'{tout}, the same type as the first case of match')
         tout = tb
         arms.append(([str(b) for b in binds], body))
     return node(x, h, n, arms), tout
@@ -811,13 +839,14 @@ def made_type(word, t):
     return f'({word} {t})'
 
 
-def step(x, seen, fns, taken, accs):
+def step(x, seen, fns, taken, accs, done):
+    """Check the step of a loop. done: the type that a done must give, and for want: where that type comes from."""
     if isinstance(x, list) and x and x[0] == 'let':
         if len(x) != 4:
             raise Reject('wrong-count', x, f'let has {len(x) - 1} parts after it', '3 parts after let')
         n = fresh(x[1], seen, taken)
         v, tv = ck(x[2], seen, fns, taken)
-        return node(x, 'let', str(n), v, step(x[3], {**seen, n: tv}, fns, taken, accs))
+        return node(x, 'let', str(n), v, step(x[3], {**seen, n: tv}, fns, taken, accs, done))
     if isinstance(x, list) and x and x[0] == 'next':
         if len(x) - 1 != len(accs):
             raise Reject('wrong-count', x, f'next has {len(x) - 1} values', f'{len(accs)} values, one per accumulator, in order')
@@ -825,19 +854,19 @@ def step(x, seen, fns, taken, accs):
         for y, (name, _, t) in zip(x[1:], accs):
             n, ty = ck(y, seen, fns, taken)
             if ty != t:
-                raise Reject('wrong-type', y, f'{show(y)[:40]} is {ty}', f'{t} for accumulator {name}')
+                raise Reject('wrong-type', y, said(y, ty), f'{t} for accumulator {name}')
             out.append(n)
         return node(x, 'next', out)
     if isinstance(x, list) and x and x[0] == 'done':
         if len(x) != 4:
             raise Reject('wrong-count', x, f'done has {len(x) - 1} parts after it', '3 parts after done')
         out = []
-        for y, t, note in ((x[1], 'bool', 'done'), (x[2], accs[0][2], f'done, the type of the first accumulator {accs[0][0]}')):
+        for y, t, note in ((x[1], 'bool', 'done'), (x[2], done[0], f'done, {done[1]}')):
             n, ty = ck(y, seen, fns, taken)
             if ty != t:
-                raise Reject('wrong-type', y, f'{show(y)[:40]} is {ty}', f'{t} for {note}')
+                raise Reject('wrong-type', y, said(y, ty), f'{t} for {note}')
             out.append(n)
-        return node(x, 'done', *out, step(x[3], seen, fns, taken, accs))
+        return node(x, 'done', *out, step(x[3], seen, fns, taken, accs, done))
     raise Reject('bad-form', x if not isinstance(x, tuple) else (1, 1), show(x)[:40],
                  'the loop step: (next E ...), possibly inside (let NAME E STEP) or (done C E STEP)')
 
@@ -889,7 +918,7 @@ def check_data(f, taken):
             CTX['part'] = f'case {own} requires {len(case.req) + 1}'
             n, t = ck(p[1], seen, CTX['fns'], known)
             if t != 'bool':
-                raise Reject('wrong-type', p[1], f'{show(p[1])[:40]} is {t}', 'bool for requires')
+                raise Reject('wrong-type', p[1], said(p[1], t), 'bool for requires')
             case.req.append(n)
     name = str(key(name))
     CTX['types'][name] = cases
@@ -1031,12 +1060,19 @@ def check_file(forms, last):
     if not forms and last:
         raise Reject('no-main', top(), 'the file has no function', MAIN_FORMS)
     named = [f for f in forms if isinstance(f, list) and len(f) > 1]
-    CTX['all'] = set(fns) | {str(key(f[1])) for f in named if f[0] not in ('data', 'const') and isinstance(f[1], str) and NAME_RE.fullmatch(f[1])}
+    CTX['all'] = set(fns) | {str(key(f[1])) for f in named if f[0] not in ('data', 'const', 'note') and isinstance(f[1], str) and NAME_RE.fullmatch(f[1])}
     CTX['later_consts'] = {str(key(f[1])) for f in named if f[0] == 'const' and isinstance(f[1], str) and NAME_RE.fullmatch(f[1])}
     CTX['later'] = {str(key(n)) for f in named if f[0] == 'data' for n in [f[1]] + [c[0] for c in f[2:] if isinstance(c, list) and c] if isinstance(n, str) and NAME_RE.fullmatch(n)}
-    for f in forms:
+    for i, f in enumerate(forms):
         CTX['fn'] = CTX['part'] = ''
         names = set(fns) | set(CTX['types']) | set(CTX['cases'])
+        if head(f) == 'note':
+            follows = head(forms[i + 1]) if i + 1 < len(forms) else 'the end of the file'
+            if len(f) != 2 or not isinstance(f[1], str) or f[1][0] != '"':
+                raise Reject('bad-form', f, show(f)[:40], '(note TEXT) with one text')
+            if follows in ('use', 'export', 'file', 'the end of the file'):   # any other wrong form is reported itself
+                raise Reject('bad-form', f, f'a note before {follows}', 'a note directly before a data, fn or const, or before another note')
+            continue
         if isinstance(f, list) and f and f[0] == 'data':
             check_data(f, names)
             continue
@@ -1073,7 +1109,7 @@ def check_file(forms, last):
             CTX['part'] = f"{c[0]} {len(req if c[0] == 'requires' else ens) + 1}"
             n, t = ck(c[1], seen if c[0] == 'requires' else {**seen, 'result': ret}, fns, taken)
             if t != 'bool':
-                raise Reject('wrong-type', c[1], f'{show(c[1])[:40]} is {t}', f'bool for {c[0]}')
+                raise Reject('wrong-type', c[1], said(c[1], t), f'bool for {c[0]}')
             (req if c[0] == 'requires' else ens).append(n)
         if isinstance(f[-1], list) and f[-1] and f[-1][0] in ('requires', 'ensures'):
             CTX['part'] = ''
@@ -1086,7 +1122,7 @@ def check_file(forms, last):
         CTX['part'] = 'body'
         body, t = ck(f[-1], seen, fns, taken, name == 'main' and list(seen.values()) == ['raw'] and ret == 'seq')
         if t != ret:
-            raise Reject('wrong-type', f[-1], f'the body is {t}', f'{ret}, the declared result type of {name}')
+            raise Reject('wrong-type', f[-1], f'the body is {t}' + from_loop(f[-1], t), f'{ret}, the declared result type of {name}')
         fns[str(key(name))] = dict(params=list(seen), ptypes=list(seen.values()), ret=ret, req=req, ens=ens, body=body, pos=f.pos)
     CTX['fn'] = CTX['part'] = ''
 
@@ -1179,15 +1215,15 @@ def ev(e, env, fns):
     if k == 'next':
         return [ev(y, env, fns) for y in e[1]]
     if k == 'loop':
-        _, var, lo, hi, accs, st = e
+        _, var, lo, hi, accs, st, final = e
         lo, hi = ev(lo, env, fns), ev(hi, env, fns)
         vals = [ev(init, env, fns) for _, init, _ in accs]
         names = [n for n, _, _ in accs]
         for i in range(lo, hi + 1):
             vals = ev(st, {**env, var: i, **dict(zip(names, vals))}, fns)
             if type(vals) is tuple:   # done
-                break
-        return vals[0]
+                return vals[0]
+        return ev(final, {**env, **dict(zip(names, vals))}, fns) if final else vals[0]
     return ev_data(k, e, env, fns)
 
 

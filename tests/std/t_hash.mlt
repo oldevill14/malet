@@ -1,0 +1,24 @@
+(use std/text)
+(use std/hash)
+(use tests/std/wire)
+
+(fn maybe ((s (opt seq))) seq (ensures true)
+  (match s ((Some bytes) (push bytes 33)) ((None) "none")))
+
+(fn answer ((r (seq seq))) seq (ensures true)
+  (let op (at r 0) (let a (at r 1)
+    (if (= (compare op "sha") 0) (hash.sha256 a)
+    (if (= (compare op "hmac") 0) (hash.hmac_sha256 a (at r 2))
+    (if (= (compare op "hex") 0) (hash.to_hex a)
+    (if (= (compare op "unhex") 0) (maybe (hash.from_hex a))
+    (if (= (compare op "b64") 0) (hash.to_base64 a)
+    (if (= (compare op "unb64") 0) (maybe (hash.from_base64 a))
+    (if (= (compare op "equal") 0) (if (hash.equal_secret a (at r 2)) "yes" "no")
+      "unknown"))))))))))
+
+(fn main ((input raw)) seq (ensures true)
+  (check s input true
+    (let rows (wire.rows s)
+      (loop i 0 (- (len rows) 1) ((out ""))
+        (next (push (text.append out (wire.hex (answer (at rows i)))) 10))))
+    (refuse "")))

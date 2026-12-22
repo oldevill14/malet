@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (match (Some 1) ((Some n) n)  ((None) (loop i 1 3 ((good true)) (next good)))))

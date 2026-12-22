@@ -1,0 +1,27 @@
+(use std/text)
+(use std/money)
+(use tests/std/wire)
+
+(fn coins ((n int)) money.Money (ensures true) (money.Money (units n)))
+(fn shown ((m money.Money)) seq (ensures true) (text.from_int (get m units)))
+(fn split ((r (seq seq))) seq (ensures true)
+  (let parts (money.split (coins (wire.number (at r 1)))
+      (loop i 2 (- (len r) 1) ((weights "")) (next (push weights (wire.number (at r i))))))
+    (loop i 0 (- (len parts) 1) ((out ""))
+      (next (push (text.append out (shown (at parts i))) 32)))))
+
+(fn answer ((r (seq seq))) seq (ensures true)
+  (let op (at r 0) (let a (at r 1)
+    (if (= (compare op "add") 0) (shown (money.add (coins (wire.number a)) (coins (wire.number (at r 2)))))
+    (if (= (compare op "subtract") 0) (shown (money.subtract (coins (wire.number a)) (coins (wire.number (at r 2)))))
+    (if (= (compare op "times") 0) (shown (money.times (coins (wire.number a)) (wire.number (at r 2))))
+    (if (= (compare op "tax") 0) (shown (money.tax (coins (wire.number a)) (wire.number (at r 2))))
+    (if (= (compare op "split") 0) (split r)
+      "unknown"))))))))
+
+(fn main ((input raw)) seq (ensures true)
+  (check s input true
+    (let rows (wire.rows s)
+      (loop i 0 (- (len rows) 1) ((out ""))
+        (next (push (text.append out (wire.hex (answer (at rows i)))) 10))))
+    (refuse "")))

@@ -874,9 +874,9 @@ want: a data type, (opt T) or (res T) for match
 fix: the text at 2:10
 
 r-match-order.mlt
-what: missing-case
+what: case-order
 where: 2:19 main body
-why: None is written where Some must be
+why: None is written where Some must be, and Some is written later
 want: every case of (opt int) once, in the declared order, and no other
 fix: write (match E ((Some _) E) ((None) E)) at 2:3
 
@@ -1796,3 +1796,262 @@ where: 4:25 main body
 why: (/ 1 0)
 want: a divisor that is not 0
 fix: the expression at 4:25
+
+s-final-divides.mlt
+what: divide-by-zero
+where: 2:38 main body
+why: (/ 1 0); n = 0
+want: a divisor that is not 0
+fix: the expression at 2:38
+
+s-final-round-stops-first.mlt
+what: overflow
+where: 2:35 main body
+why: (+ 9223372036854775807 1) = 9223372036854775808; i = 1
+want: a result from -9223372036854775808 to 9223372036854775807
+fix: the expression at 2:35
+
+r-final-first-accumulator.mlt
+what: bad-form
+where: 2:38 main body
+why: n is the first accumulator, which a loop gives without FINAL
+want: no FINAL, or one that gives something else
+fix: remove n at 2:38
+
+r-final-first-of-two.mlt
+what: bad-form
+where: 2:46 main body
+why: n is the first accumulator, which a loop gives without FINAL
+want: no FINAL, or one that gives something else
+fix: remove n at 2:46
+
+r-final-sees-counter.mlt
+what: unknown-name
+where: 2:43 main body
+why: i is not visible here
+want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+fix: the text at 2:43
+
+r-final-sees-step-name.mlt
+what: unknown-name
+where: 2:53 main body
+why: k is not visible here
+want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+fix: the text at 2:53
+
+r-final-hides-accumulator.mlt
+what: name-in-use
+where: 2:43 main body
+why: n is already visible here
+want: a name that no visible value and no earlier function has
+fix: rename n at 2:43 and every use of it
+
+r-final-accumulator-leaks.mlt
+what: unknown-name
+where: 2:50 main body
+why: n is not visible here
+want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+fix: the text at 2:50
+
+r-final-type.mlt
+what: wrong-type
+where: 2:3 main body
+why: the body is bool
+want: int, the declared result type of main
+fix: the text at 2:3
+
+r-final-done-type.mlt
+what: wrong-type
+where: 3:34 main body
+why: n is int
+want: bool for done, the type of FINAL of this loop
+fix: the text at 3:34
+
+r-final-is-next.mlt
+what: bad-form
+where: 2:38 main body
+why: next cannot start an expression
+want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, a case, or a function call
+fix: the text at 2:38
+
+r-final-seventh-part.mlt
+what: wrong-count
+where: 2:3 main body
+why: loop has 7 parts after it
+want: 5 parts after loop, or 6 with FINAL: (loop NAME A B ((ACC INIT) ...) STEP FINAL)
+fix: the text at 2:3
+
+r-final-checked-before-step.mlt
+what: unknown-name
+where: 2:38 main body
+why: y is not visible here
+want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+fix: the text at 2:38
+
+r-refuse-in-final.mlt
+what: bad-form
+where: 2:42 main body
+why: refuse is not in the last place of the body of a main that takes raw
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, check or match
+fix: the text at 2:42
+
+r-loop-gives-other-type.mlt
+what: wrong-type
+where: 2:3 main body
+why: the body is seq; the loop at 2:3 gives its first accumulator s, which is seq
+want: int, the declared result type of main
+fix: the text at 2:3
+
+r-loop-gives-other-type-in-let.mlt
+what: wrong-type
+where: 2:3 main body
+why: the body is bool; the loop at 2:12 gives its first accumulator good, which is bool
+want: int, the declared result type of main
+fix: the text at 2:3
+
+r-loop-gives-other-type-to-operator.mlt
+what: wrong-type
+where: 2:8 main body
+why: (loop i 1 3 ((good true) (n 0)) (next go is bool; the loop at 2:8 gives its first accumulator good, which is bool
+want: int for +
+fix: the text at 2:8
+
+r-loop-gives-other-type-to-get.mlt
+what: wrong-type
+where: 3:8 main body
+why: (loop i 1 3 ((n 0)) (next i)) is int; the loop at 3:8 gives its first accumulator n, which is int
+want: a data type with one case for get
+fix: the text at 3:8
+
+r-loop-gives-other-type-to-match.mlt
+what: wrong-type
+where: 2:41 main body
+why: (loop i 1 3 ((good true)) (next good)) is bool; the loop at 2:41 gives its first accumulator good, which is bool
+want: int, the same type as the first case of match
+fix: the text at 2:41
+
+r-match-order-three.mlt
+what: case-order
+where: 3:40 main body
+why: C is written where B must be, and B is written later
+want: every case of D once, in the declared order, and no other
+fix: write (match E ((A) E) ((B) E) ((C) E)) at 3:3
+
+r-match-order-and-missing.mlt
+what: case-order
+where: 3:14 main body
+why: B is written where A must be, and A is written later
+want: every case of D once, in the declared order, and no other
+fix: write (match E ((A) E) ((B) E) ((C) E)) at 3:3
+
+r-match-missing-then-order.mlt
+what: missing-case
+where: 3:14 main body
+why: B is written where A must be
+want: every case of D once, in the declared order, and no other
+fix: write (match E ((A) E) ((B) E) ((C) E)) at 3:3
+
+r-match-order-later-arm-malformed.mlt
+what: missing-case
+where: 2:19 main body
+why: None is written where Some must be
+want: every case of (opt int) once, in the declared order, and no other
+fix: write (match E ((Some _) E) ((None) E)) at 2:3
+
+r-note-at-end.mlt
+what: bad-form
+where: 2:1
+why: a note before the end of the file
+want: a note directly before a data, fn or const, or before another note
+fix: the text at 2:1
+
+r-note-only.mlt
+what: bad-form
+where: 1:1
+why: a note before the end of the file
+want: a note directly before a data, fn or const, or before another note
+fix: the text at 1:1
+
+r-note-in-body.mlt
+what: unknown-function
+where: 2:4 main body
+why: note is not a function declared before this one
+want: a function or case declared earlier in the file
+fix: the text at 2:4
+
+r-note-before-body.mlt
+what: bad-form
+where: 2:3 main conditions
+why: (note "x")
+want: (requires E) or (ensures E) before the body; the body is one expression, the last part of fn
+fix: the text at 2:3
+
+r-note-in-data.mlt
+what: bad-form
+where: 1:15 P case note
+why: "x"
+want: (FIELD TYPE) or (requires E) in a case
+fix: the text at 1:15
+
+r-note-without-text.mlt
+what: bad-form
+where: 1:1
+why: (note)
+want: (note TEXT) with one text
+fix: the text at 1:1
+
+r-note-two-texts.mlt
+what: bad-form
+where: 1:1
+why: (note "a" "b")
+want: (note TEXT) with one text
+fix: the text at 1:1
+
+r-note-not-a-text.mlt
+what: bad-form
+where: 1:1
+why: (note shortcut)
+want: (note TEXT) with one text
+fix: the text at 1:1
+
+r-note-hidden-character.mlt
+what: bad-text
+where: 1:8
+why: the text opened at 1:7 contains the hidden character U+202E itself
+want: " then characters 32..126 except " and \, visible characters above 127, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+fix: write \e2\80\ae at 1:8
+
+r-note-line-break.mlt
+what: bad-text
+where: 1:9
+why: the text opened at 1:7 contains byte 10 itself
+want: " then characters 32..126 except " and \, visible characters above 127, or \hh (two of 0-9 a-f) for any other byte, then " and a space, bracket or line end
+fix: the text at 1:9
+
+r-note-not-closed.mlt
+what: unbalanced-brackets
+where: 1:1
+why: the ( here is not closed before 2:1
+want: one ) for every (
+fix: add 1 ) to note at 1:1, somewhere before 2:1
+
+r-note-after-open-function.mlt
+what: unbalanced-brackets
+where: 1:1
+why: the ( here is not closed before 2:1
+want: one ) for every (
+fix: add 1 ) to fn f at 1:1, somewhere before 2:1
+
+r-note-before-wrong-form.mlt
+what: bad-form
+where: 2:1
+why: (func f)
+want: (fn NAME ((PARAM TYPE) ...) TYPE (requires E)... (ensures E)... BODY), (data NAME CASE ...) or (const NAME LITERAL)
+fix: the text at 2:1
+
+r-note-line-counts.mlt
+what: unknown-name
+where: 4:3 main body
+why: x is not visible here
+want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+fix: the text at 4:3

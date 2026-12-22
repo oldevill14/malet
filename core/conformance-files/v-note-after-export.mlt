@@ -1,0 +1,8 @@
+(file m)
+(export K)
+(note "what K is")
+(const K 3)
+(file app)
+(use m)
+(note "start")
+(fn main () int (ensures true) m.K)

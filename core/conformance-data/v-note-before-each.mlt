@@ -1,0 +1,8 @@
+(note "a row")
+(data P (P (a int)))
+(note "the limit")
+(const K 4)
+(note "starts here")
+(note "second note")
+(fn main () int (ensures true)
+  (+ K (get (P (a 5)) a)))

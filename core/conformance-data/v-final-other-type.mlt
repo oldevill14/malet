@@ -1,0 +1,2 @@
+(fn main () bool (ensures true)
+  (loop i 1 4 ((n 0)) (next (+ n i)) (= n 10)))

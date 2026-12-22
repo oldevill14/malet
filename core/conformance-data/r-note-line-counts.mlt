@@ -1,0 +1,4 @@
+(note "a")
+(note "b")
+(fn main () int (ensures true)
+  x)

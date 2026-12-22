@@ -1,0 +1,2 @@
+(fn main () bool (ensures true)
+  (loop i 1 5 ((n 0)) (done (= i 2) false (next i)) (> n 0)))

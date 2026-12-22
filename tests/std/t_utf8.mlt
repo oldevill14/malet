@@ -1,0 +1,24 @@
+(use std/text)
+(use std/utf8)
+(use tests/std/wire)
+
+(fn codes ((s seq)) seq (ensures true)
+  (loop k 0 (len s) ((out "") (i 0))
+    (done (= i (len s)) out
+      (next (push (text.append out (text.from_int (utf8.code_at s i))) 32)
+        (+ i (utf8.size_at s i))))))
+
+(fn answer ((r (seq seq))) seq (ensures true)
+  (let op (at r 0) (let a (at r 1)
+    (if (= (compare op "walk") 0)
+      (if (utf8.valid a) (text.append (codes a) (text.from_int (utf8.count a))) "bad")
+    (if (= (compare op "encode") 0) (utf8.encode (wire.number a))
+    (if (= (compare op "cut") 0) (utf8.cut a (wire.number (at r 2)))
+      "unknown"))))))
+
+(fn main ((input raw)) seq (ensures true)
+  (check s input true
+    (let rows (wire.rows s)
+      (loop i 0 (- (len rows) 1) ((out ""))
+        (next (push (text.append out (wire.hex (answer (at rows i)))) 10))))
+    (refuse "")))

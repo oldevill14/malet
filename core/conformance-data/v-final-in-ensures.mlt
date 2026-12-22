@@ -1,0 +1,1 @@
+(fn main () int (ensures (loop i 1 result ((n 0)) (next (+ n 1)) (= n 6))) 6)

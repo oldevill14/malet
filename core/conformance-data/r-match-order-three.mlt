@@ -1,0 +1,3 @@
+(data D (A) (B) (C))
+(fn main () int (ensures true)
+  (match (B) ((A) 1)                   ((C) 3) ((B) 2)))

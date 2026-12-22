@@ -1,0 +1,84 @@
+(export Date Moment make make_buddhist buddhist_year to_days from_days weekday at_offset to_seconds)
+
+(note "Added on every day of the year, so it does not match Thai papers from before 2484, when the year began on another day.")
+(const BUDDHIST 543)
+(const EPOCH 719162)
+(const DAY 86400)
+
+(fn is_leap ((year int)) bool
+  (ensures (or (not result) (= (% year 4) 0)))
+  (and (= (% year 4) 0) (or (!= (% year 100) 0) (= (% year 400) 0))))
+
+(fn month_days ((year int) (month int)) int
+  (requires (and (>= month 1) (<= month 12)))
+  (ensures (and (>= result 28) (<= result 31)))
+  (if (= month 2) (if (is_leap year) 29 28)
+    (if (or (or (= month 4) (= month 6)) (or (= month 9) (= month 11))) 30 31)))
+
+(fn is_date ((year int) (month int) (day int)) bool
+  (ensures (or (not result) (<= day 31)))
+  (and (and (>= year 1) (<= year 9999))
+    (and (and (>= month 1) (<= month 12))
+      (and (>= day 1) (<= day (month_days year month))))))
+
+(data Date (Date (year int) (month int) (day int)
+  (requires (is_date year month day))))
+(note "shortcut: offset is the minutes from UTC that the caller gives, a table of time zones when places must be named.")
+(data Moment (Moment (date Date) (second int) (offset int)
+  (requires (and (>= second 0) (< second DAY)))
+  (requires (and (> offset -1440) (< offset 1440)))))
+
+(fn make ((year int) (month int) (day int)) (opt Date)
+  (ensures (match result ((Some date) (and (= (get date year) year) (and (= (get date month) month) (= (get date day) day))))
+    ((None) (not (is_date year month day)))))
+  (if (is_date year month day)
+    (Some (Date (year year) (month month) (day day)))
+    (None Date)))
+
+(fn buddhist_year ((date Date)) int
+  (ensures (and (> result BUDDHIST) (<= result 10542)))
+  (+ (get date year) BUDDHIST))
+
+(fn make_buddhist ((year int) (month int) (day int)) (opt Date)
+  (ensures (match result ((Some date) (= (buddhist_year date) year)) ((None) true)))
+  (if (< year 0) (None Date) (make (- year BUDDHIST) month day)))
+
+(fn days_before_year ((year int)) int
+  (requires (>= year 1))
+  (ensures (>= result (* 365 (- year 1))))
+  (let past (- year 1)
+    (+ (* 365 past) (+ (- (/ past 4) (/ past 100)) (/ past 400)))))
+
+(fn to_days ((date Date)) int
+  (ensures (and (>= result (- 0 EPOCH)) (<= result 2932896)))
+  (loop month 1 (- (get date month) 1)
+      ((days (- (+ (days_before_year (get date year)) (get date day)) (+ EPOCH 1))))
+    (next (+ days (month_days (get date year) month)))))
+
+(fn from_days ((days int)) Date
+  (requires (and (>= days (- 0 EPOCH)) (<= days 2932896)))
+  (ensures (= (to_days result) days))
+  (let day (+ days EPOCH)
+    (let near (+ (/ (* day 400) 146097) 1)
+      (let year (if (<= (days_before_year (+ near 1)) day) (+ near 1) near)
+        (loop month 1 11 ((left (- day (days_before_year year))))
+          (let size (month_days year month)
+            (done (< left size) (Date (year year) (month month) (day (+ left 1)))
+              (next (- left size))))
+          (Date (year year) (month 12) (day (+ left 1))))))))
+
+(fn weekday ((date Date)) int
+  (ensures (and (>= result 1) (<= result 7)))
+  (+ (% (+ (to_days date) EPOCH) 7) 1))
+
+(fn to_seconds ((moment Moment)) int
+  (ensures (= (% (- result (get moment second)) 60) 0))
+  (- (+ (* (to_days (get moment date)) DAY) (get moment second)) (* (get moment offset) 60)))
+
+(fn at_offset ((seconds int) (offset int)) Moment
+  (requires (and (> offset -1440) (< offset 1440)))
+  (requires (and (>= seconds (- (* offset -60) (* EPOCH DAY)))
+    (< seconds (- (* 2932897 DAY) (* offset 60)))))
+  (ensures (= (to_seconds result) seconds))
+  (let local (+ (+ seconds (* offset 60)) (* EPOCH DAY))
+    (Moment (date (from_days (- (/ local DAY) EPOCH))) (second (% local DAY)) (offset offset))))

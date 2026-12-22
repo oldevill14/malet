@@ -233,7 +233,7 @@ r-loop-missing-step.mlt
 what: wrong-count
 where: 1:32 main body
 why: loop has 4 parts after it
-want: 5 parts after loop
+want: 5 parts after loop, or 6 with FINAL: (loop NAME A B ((ACC INIT) ...) STEP FINAL)
 fix: the text at 1:32
 
 r-loop-no-acc.mlt

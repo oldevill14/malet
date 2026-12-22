@@ -1,0 +1,76 @@
+(use std/text)
+(export size_at valid count code_at encode cut)
+
+(fn tail ((s seq) (i int)) int
+  (requires (<= 0 i))
+  (ensures (and (>= result -1) (<= result 0x3f)))
+  (if (and (< i (len s)) (and (>= (at s i) 0x80) (<= (at s i) 0xbf)))
+    (- (at s i) 0x80) -1))
+
+(fn head_size ((c int)) int
+  (ensures (and (>= result 0) (<= result 4)))
+  (if (or (< c 0) (> c 0xf4)) 0
+    (if (< c 0x80) 1
+      (if (< c 0xc2) 0
+        (if (< c 0xe0) 2 (if (< c 0xf0) 3 4))))))
+
+(fn second_fits ((c int) (d int)) bool
+  (ensures (or (not result) (and (>= d 0x80) (<= d 0xbf))))
+  (and (>= d (if (= c 0xe0) 0xa0 (if (= c 0xf0) 0x90 0x80)))
+    (<= d (if (= c 0xed) 0x9f (if (= c 0xf4) 0x8f 0xbf)))))
+
+(fn size_at ((s seq) (i int)) int
+  (requires (and (<= 0 i) (< i (len s))))
+  (ensures (and (>= result 0) (and (<= result 4) (<= result (- (len s) i)))))
+  (let size (head_size (at s i))
+    (if (<= size 1) size
+      (if (or (> size (- (len s) i)) (not (second_fits (at s i) (at s (+ i 1))))) 0
+        (loop k 2 (- size 1) ((whole size))
+          (done (= (tail s (+ i k)) -1) 0 (next whole)))))))
+
+(fn walk ((s seq)) int
+  (ensures (and (>= result -1) (<= result (len s))))
+  (loop k 0 (len s) ((n 0) (i 0))
+    (done (= i (len s)) n
+      (let size (size_at s i)
+        (done (= size 0) -1
+          (next (+ n 1) (+ i size)))))))
+
+(fn valid ((s seq)) bool
+  (ensures (or result (> (len s) 0)))
+  (!= (walk s) -1))
+
+(note "Stops on bytes that are not UTF-8. Ask valid first.")
+(fn count ((s seq)) int
+  (requires (valid s))
+  (ensures (and (<= result (len s)) (<= (- (len s) result) (* 3 result))))
+  (walk s))
+
+(fn code_at ((s seq) (i int)) int
+  (requires (and (<= 0 i) (and (< i (len s)) (> (size_at s i) 0))))
+  (ensures (and (>= result 0) (<= result 0x10ffff)))
+  (let size (size_at s i)
+    (if (= size 1) (at s i)
+      (loop k 1 (- size 1) ((code (band (at s i) (shr 0x7f size))))
+        (next (bor (shl code 6) (tail s (+ i k))))))))
+
+(fn encode ((code int)) seq
+  (requires (and (>= code 0) (<= code 0x10ffff)))
+  (requires (or (< code 0xd800) (> code 0xdfff)))
+  (ensures (= (code_at result 0) code))
+  (if (< code 0x80) (push "" code)
+    (let size (if (< code 0x800) 2 (if (< code 0x10000) 3 4))
+      (loop k 2 size ((out (push ""
+          (bor (band 0xff (shl 0xf0 (- 4 size))) (shr code (* 6 (- size 1)))))))
+        (next (push out (bor 0x80 (band 0x3f (shr code (* 6 (- size k)))))))))))
+
+(note "Never cuts a character, but can part a vowel or tone mark from the letter that it belongs to.")
+(note "Stops on bytes that are not UTF-8. Ask valid first.")
+(fn cut ((s seq) (room int)) seq
+  (requires (and (>= room 0) (valid s)))
+  (ensures (and (<= (len result) room)
+    (or (= (len result) (len s)) (> (len result) (- room 4)))))
+  (if (<= (len s) room) s
+    (text.slice s 0
+      (loop back 0 3 ((end room))
+        (done (= (tail s end) -1) end (next (- end 1)))))))

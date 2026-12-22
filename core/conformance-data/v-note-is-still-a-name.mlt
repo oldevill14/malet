@@ -1,0 +1,4 @@
+(data P (P (note int)))
+(fn note ((s seq)) int (ensures true) (len s))
+(fn main () int (ensures true)
+  (+ (note "abc") (get (P (note 2)) note)))

@@ -1,0 +1,6 @@
+(file lib)
+(export T)
+(data T (A) (B))
+(file app)
+(use lib)
+(fn main () int (ensures true) (match (lib.A) ((lib.B) 0) ((A) 1)))

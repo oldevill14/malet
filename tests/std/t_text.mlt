@@ -1,0 +1,25 @@
+(use std/text)
+(use tests/std/wire)
+
+(fn shown ((n (opt int))) seq (ensures true)
+  (match n ((Some v) (text.from_int v)) ((None) "none")))
+(fn yes ((b bool)) seq (ensures true) (if b "yes" "no"))
+
+(fn answer ((r (seq seq))) seq (ensures true)
+  (let op (at r 0) (let a (at r 1) (let b (at r 2)
+    (if (= (compare op "slice") 0) (text.slice a (wire.number b) (wire.number (at r 3)))
+    (if (= (compare op "find") 0) (shown (text.find a b (wire.number (at r 3))))
+    (if (= (compare op "split") 0) (text.join (text.split a b) "|\00|")
+    (if (= (compare op "trim") 0) (text.trim a)
+    (if (= (compare op "to_int") 0) (shown (text.to_int a))
+    (if (= (compare op "from_int") 0) (text.from_int (wire.number a))
+    (if (= (compare op "starts") 0) (yes (text.starts_with a b (wire.number (at r 3))))
+    (if (= (compare op "case") 0) (yes (text.equal_ignoring_case a b))
+      "unknown"))))))))))))
+
+(fn main ((input raw)) seq (ensures true)
+  (check s input true
+    (let rows (wire.rows s)
+      (loop i 0 (- (len rows) 1) ((out ""))
+        (next (push (text.append out (wire.hex (answer (at rows i)))) 10))))
+    (refuse "")))

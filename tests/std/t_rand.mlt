@@ -1,0 +1,23 @@
+(use std/text)
+(use std/rand)
+(use tests/std/wire)
+
+(fn draws ((seed int) (low int) (high int) (n int)) seq (ensures true)
+  (loop i 1 n ((out "") (rand (rand.start seed)))
+    (let d (rand.between rand low high)
+      (next (push (text.append out (text.from_int (get d value))) 32) (get d rand)))))
+(fn picks ((seed int) (length int)) seq (ensures true)
+  (text.from_int (get (rand.pick (rand.start seed) length) value)))
+
+(fn answer ((r (seq seq))) seq (ensures true)
+  (let op (at r 0) (let a (at r 1)
+    (if (= (compare op "draws") 0) (draws (wire.number a) (wire.number (at r 2)) (wire.number (at r 3)) (wire.number (at r 4)))
+    (if (= (compare op "pick") 0) (picks (wire.number a) (wire.number (at r 2)))
+      "unknown")))))
+
+(fn main ((input raw)) seq (ensures true)
+  (check s input true
+    (let rows (wire.rows s)
+      (loop i 0 (- (len rows) 1) ((out ""))
+        (next (push (text.append out (wire.hex (answer (at rows i)))) 10))))
+    (refuse "")))

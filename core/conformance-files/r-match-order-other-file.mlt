@@ -1,0 +1,7 @@
+(file m)
+(export D)
+(data D (A) (B))
+(file app)
+(use m)
+(fn main () int (ensures true)
+     (match (m.A)    ((m.B) 1) ((m.A) 2)))

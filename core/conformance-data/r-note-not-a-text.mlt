@@ -1,0 +1,3 @@
+(note shortcut)
+(fn main () int (ensures true)
+  1)

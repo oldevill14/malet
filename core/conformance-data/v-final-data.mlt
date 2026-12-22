@@ -1,0 +1,3 @@
+(data P (P (a int) (b bool)))
+(fn main () int (ensures true)
+  (get (loop i 1 3 ((n 0) (odd false)) (next (+ n i) (not odd)) (P (a n) (b odd))) a))

@@ -1,0 +1,109 @@
+(export append join slice find split trim from_int to_int starts_with equal_ignoring_case)
+
+(fn append ((a seq) (b seq)) seq
+  (ensures (= (len result) (+ (len a) (len b))))
+  (loop i 0 (- (len b) 1) ((out a))
+    (next (push out (at b i)))))
+
+(fn join ((parts (seq seq)) (between seq)) seq
+  (ensures (>= (len result) (* (len between) (- (len parts) 1))))
+  (loop i 0 (- (len parts) 1) ((out ""))
+    (next (append (if (= i 0) out (append out between)) (at parts i)))))
+
+(fn part ((s seq) (from int) (to int)) seq
+  (requires (and (<= 0 from) (and (<= from to) (<= to (len s)))))
+  (ensures (= (len result) (- to from)))
+  (loop i from (- to 1) ((out ""))
+    (next (push out (at s i)))))
+
+(fn splits_character ((s seq) (i int)) bool
+  (requires (and (<= 0 i) (<= i (len s))))
+  (ensures (or (not result) (< i (len s))))
+  (and (< i (len s)) (and (>= (at s i) 0x80) (<= (at s i) 0xbf))))
+
+(note "Stops when from or to is inside a character. In bytes that are not text any byte from 0x80 to 0xbf counts as inside one.")
+(fn slice ((s seq) (from int) (to int)) seq
+  (requires (and (<= 0 from) (and (<= from to) (<= to (len s)))))
+  (requires (not (splits_character s from)))
+  (requires (not (splits_character s to)))
+  (ensures (= (len result) (- to from)))
+  (part s from to))
+
+(fn starts_with ((s seq) (start seq) (from int)) bool
+  (requires (and (<= 0 from) (<= from (len s))))
+  (ensures (or (not result) (<= (len start) (- (len s) from))))
+  (and (<= (len start) (- (len s) from))
+    (loop i 0 (- (len start) 1) ((same true))
+      (done (!= (at s (+ from i)) (at start i)) false (next same)))))
+
+(fn find ((s seq) (wanted seq) (from int)) (opt int)
+  (requires (and (<= 0 from) (<= from (len s))))
+  (ensures (match result
+    ((Some i) (and (>= i from) (starts_with s wanted i)))
+    ((None) (> (len wanted) 0))))
+  (loop i from (- (len s) (len wanted)) ((found (None int)))
+    (done (starts_with s wanted i) (Some i) (next found))))
+
+(note "Works on bytes: a separator that is only a part of a character can cut a character in two.")
+(fn split ((s seq) (between seq)) (seq seq)
+  (requires (> (len between) 0))
+  (ensures (= (compare (join result between) s) 0))
+  (loop i 0 (len s) ((parts (empty (seq seq))) (from 0))
+    (let cut (match (find s between from) ((Some k) k) ((None) (len s)))
+      (let longer (push parts (part s from cut))
+        (done (= cut (len s)) longer
+          (next longer (+ cut (len between))))))))
+
+(fn is_space ((c int)) bool
+  (ensures (or (not result) (<= c 32)))
+  (or (= c 32) (or (= c 9) (or (= c 10) (= c 13)))))
+
+(note "Takes off only space, tab, line feed and carriage return.")
+(fn trim ((s seq)) seq
+  (ensures (or (= (len result) 0)
+    (not (or (is_space (at result 0)) (is_space (at result (- (len result) 1)))))))
+  (let from (loop i 0 (- (len s) 1) ((end (len s)))
+      (done (not (is_space (at s i))) i (next end)))
+    (part s from
+      (loop i from (- (len s) 1) ((end from))
+        (next (if (is_space (at s i)) end (+ i 1)))))))
+
+(fn minus_value ((s seq) (from int)) int
+  (requires (<= 0 from))
+  (ensures (<= result 1))
+  (if (>= from (len s)) 1
+    (loop i from (- (len s) 1) ((total 0))
+      (let digit (- (at s i) 48)
+        (done (or (< digit 0) (> digit 9)) 1
+          (done (or (< total -922337203685477580) (and (= total -922337203685477580) (> digit 8))) 1
+            (next (- (* total 10) digit))))))))
+
+(fn to_int ((s seq)) (opt int)
+  (ensures (match result
+    ((Some n) (and (> (len s) 0) (or (= n 0) (= (< n 0) (= (at s 0) 45)))))
+    ((None) true)))
+  (let minus (and (> (len s) 0) (= (at s 0) 45))
+    (let total (minus_value s (if minus 1 0))
+      (if (= total 1) (None int)
+        (if minus (Some total)
+          (if (= total -9223372036854775808) (None int) (Some (- 0 total))))))))
+
+(fn from_int ((n int)) seq
+  (ensures (match (to_int result) ((Some back) (= back n)) ((None) false)))
+  (let digits (loop i 0 19 ((out "") (left n))
+      (done (and (= left 0) (> i 0)) out
+        (let digit (% left 10)
+          (next (push out (+ 48 (if (< digit 0) (- 0 digit) digit))) (/ left 10)))))
+    (loop i 1 (len digits) ((out (if (< n 0) "-" "")))
+      (next (push out (at digits (- (len digits) i)))))))
+
+(fn lower ((c int)) int
+  (ensures (or (= result c) (= result (+ c 32))))
+  (if (and (>= c 65) (<= c 90)) (+ c 32) c))
+
+(note "shortcut: only A to Z have two cases here, a table of letters when other alphabets need it.")
+(fn equal_ignoring_case ((a seq) (b seq)) bool
+  (ensures (or (not result) (= (len a) (len b))))
+  (and (= (len a) (len b))
+    (loop i 0 (- (len a) 1) ((same true))
+      (done (!= (lower (at a i)) (lower (at b i))) false (next same)))))

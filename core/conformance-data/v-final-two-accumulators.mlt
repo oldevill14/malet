@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (loop i 1 4 ((n 0) (s 0)) (next (+ n 1) (+ s i)) (+ (* s 3) n)))

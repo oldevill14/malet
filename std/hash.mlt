@@ -1,0 +1,142 @@
+(export sha256 hmac_sha256 equal_secret to_hex from_hex to_base64 from_base64)
+
+(const START "6a09e667bb67ae853c6ef372a54ff53a510e527f9b05688c1f83d9ab5be0cd19")
+(const KEYS "428a2f9871374491b5c0fbcfe9b5dba53956c25b59f111f1923f82a4ab1c5ed5d807aa9812835b01243185be550c7dc372be5d7480deb1fe9bdc06a7c19bf174e49b69c1efbe47860fc19dc6240ca1cc2de92c6f4a7484aa5cb0a9dc76f988da983e5152a831c66db00327c8bf597fc7c6e00bf3d5a7914706ca63511429296727b70a852e1b21384d2c6dfc53380d13650a7354766a0abb81c2c92e92722c85a2bfe8a1a81a664bc24b8b70c76c51a3d192e819d6990624f40e3585106aa07019a4c1161e376c082748774c34b0bcb5391c0cb34ed8aa4a5b9cca4f682e6ff3748f82ee78a5636f84c878148cc7020890befffaa4506cebbef9a3f7c67178f2")
+(const HEX "0123456789abcdef")
+(const BASE64 "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/")
+
+(fn is_bytes ((s seq)) bool
+  (ensures (or result (> (len s) 0)))
+  (loop i 0 (- (len s) 1) ((good true))
+    (done (or (< (at s i) 0) (> (at s i) 0xff)) false (next good))))
+
+(fn to_hex ((s seq)) seq
+  (requires (is_bytes s))
+  (ensures (= (len result) (* 2 (len s))))
+  (loop i 0 (- (len s) 1) ((out ""))
+    (next (push (push out (at HEX (shr (at s i) 4))) (at HEX (band (at s i) 15))))))
+
+(fn hex_value ((c int)) int
+  (ensures (and (>= result -1) (<= result 15)))
+  (if (and (>= c 48) (<= c 57)) (- c 48)
+    (if (and (>= c 97) (<= c 102)) (- c 87)
+      (if (and (>= c 65) (<= c 70)) (- c 55) -1))))
+
+(fn is_hex ((s seq)) bool
+  (ensures (or (not result) (= (% (len s) 2) 0)))
+  (and (= (% (len s) 2) 0)
+    (loop i 0 (- (len s) 1) ((good true))
+      (done (= (hex_value (at s i)) -1) false (next good)))))
+
+(fn from_hex ((s seq)) (opt seq)
+  (ensures (match result ((Some bytes) (= (* 2 (len bytes)) (len s))) ((None) (not (is_hex s)))))
+  (if (not (is_hex s)) (None seq)
+    (Some (loop i 0 (- (/ (len s) 2) 1) ((out ""))
+      (next (push out (+ (* 16 (hex_value (at s (* 2 i)))) (hex_value (at s (+ (* 2 i) 1))))))))))
+
+(fn to_words ((hex seq)) seq
+  (requires (= (% (len hex) 8) 0))
+  (ensures (= (* 8 (len result)) (len hex)))
+  (loop i 0 (- (/ (len hex) 8) 1) ((out ""))
+    (next (push out
+      (loop k (* 8 i) (+ (* 8 i) 7) ((word 0))
+        (next (+ (* 16 word) (hex_value (at hex k)))))))))
+
+(fn low32 ((x int)) int
+  (ensures (= (shr result 32) 0))
+  (band x 0xffffffff))
+
+(fn turn ((x int) (n int)) int
+  (requires (and (> n 0) (< n 32)))
+  (ensures (= (shr result 32) 0))
+  (bor (shr x n) (low32 (shl x (- 32 n)))))
+
+(fn pad ((s seq)) seq
+  (ensures (= (% (len result) 64) 0))
+  (let marked (loop i 0 (% (- 119 (% (len s) 64)) 64) ((out s))
+      (next (push out (if (= i 0) 0x80 0))))
+    (loop i 0 7 ((out marked))
+      (next (push out (band 0xff (shr (* 8 (len s)) (- 56 (* 8 i)))))))))
+
+(fn schedule ((s seq) (from int)) seq
+  (requires (and (>= from 0) (<= from (- (len s) 64))))
+  (ensures (= (len result) 64))
+  (loop t 0 63 ((w ""))
+    (next (push w
+      (if (< t 16)
+        (loop k (+ from (* 4 t)) (+ from (+ (* 4 t) 3)) ((word 0))
+          (next (+ (* 256 word) (at s k))))
+        (let x (at w (- t 15)) (let y (at w (- t 2))
+          (low32 (+
+            (+ (at w (- t 16)) (bxor (turn x 7) (bxor (turn x 18) (shr x 3))))
+            (+ (at w (- t 7)) (bxor (turn y 17) (bxor (turn y 19) (shr y 10)))))))))))))
+
+(fn mix ((old seq) (w seq) (keys seq)) seq
+  (requires (and (= (len old) 8) (and (= (len w) 64) (= (len keys) 64))))
+  (ensures (= (len result) 8))
+  (loop t 0 63 ((a (at old 0)) (b (at old 1)) (c (at old 2)) (d (at old 3))
+                (e (at old 4)) (f (at old 5)) (g (at old 6)) (h (at old 7)))
+    (let one (+ (+ h (bxor (turn e 6) (bxor (turn e 11) (turn e 25))))
+        (+ (bxor (band e f) (band (bxor e 0xffffffff) g)) (+ (at keys t) (at w t))))
+      (let two (+ (bxor (turn a 2) (bxor (turn a 13) (turn a 22)))
+          (bxor (band a b) (bxor (band a c) (band b c))))
+        (next (low32 (+ one two)) a b c (low32 (+ d one)) e f g)))
+    (push (push (push (push (push (push (push (push ""
+      (low32 (+ a (at old 0)))) (low32 (+ b (at old 1)))) (low32 (+ c (at old 2)))) (low32 (+ d (at old 3))))
+      (low32 (+ e (at old 4)))) (low32 (+ f (at old 5)))) (low32 (+ g (at old 6)))) (low32 (+ h (at old 7))))))
+
+(fn sha256 ((s seq)) seq
+  (requires (is_bytes s))
+  (ensures (= (len result) 32))
+  (let padded (pad s)
+    (let keys (to_words KEYS)
+      (let state (loop i 0 (- (/ (len padded) 64) 1) ((now (to_words START)))
+          (next (mix now (schedule padded (* 64 i)) keys)))
+        (loop i 0 31 ((out ""))
+          (next (push out (band 0xff (shr (at state (/ i 4)) (- 24 (* 8 (% i 4))))))))))))
+
+(fn keyed ((key seq) (mask int) (s seq)) seq
+  (requires (<= (len key) 64))
+  (ensures (= (len result) (+ 64 (len s))))
+  (loop i 0 (+ 63 (len s)) ((out ""))
+    (next (push out
+      (if (>= i 64) (at s (- i 64)) (bxor mask (if (< i (len key)) (at key i) 0)))))))
+
+(fn hmac_sha256 ((key seq) (s seq)) seq
+  (requires (is_bytes key))
+  (ensures (= (len result) 32))
+  (let short (if (> (len key) 64) (sha256 key) key)
+    (sha256 (keyed short 0x5c (sha256 (keyed short 0x36 s))))))
+
+(note "For rows of equal length it looks at every byte. Different lengths are answered at once. But neither the language nor the runner promises how long it takes.")
+(fn equal_secret ((a seq) (b seq)) bool
+  (ensures (or (not result) (= (len a) (len b))))
+  (and (= (len a) (len b))
+    (= 0 (loop i 0 (- (len a) 1) ((different 0))
+      (next (bor different (bxor (at a i) (at b i))))))))
+
+(fn to_base64 ((s seq)) seq
+  (requires (is_bytes s))
+  (ensures (= (len result) (* 4 (/ (+ (len s) 2) 3))))
+  (loop i 0 (- (* 4 (/ (+ (len s) 2) 3)) 1) ((out ""))
+    (let from (* 3 (/ i 4)) (let k (% i 4)
+      (next (push out
+        (if (> (+ from k) (len s)) 61
+          (let left (if (= k 0) 0 (at s (- (+ from k) 1)))
+            (let right (if (or (= k 3) (= (+ from k) (len s))) 0 (at s (+ from k)))
+              (at BASE64 (band 63 (shr (+ (* 256 left) right) (+ 2 (* 2 k))))))))))))))
+
+(fn base64_value ((c int)) int
+  (ensures (and (>= result 0) (< result 64)))
+  (loop i 0 63 ((value 0))
+    (done (= (at BASE64 i) c) i (next value))))
+
+(fn from_base64 ((s seq)) (opt seq)
+  (ensures (match result ((Some bytes) (= (len s) (* 4 (/ (+ (len bytes) 2) 3)))) ((None) (> (len s) 0))))
+  (let size (loop k 1 2 ((left (len s)))
+      (next (if (and (> left 0) (= (at s (- left 1)) 61)) (- left 1) left)))
+    (loop i 0 (- size 1) ((out "") (last 0))
+      (let value (base64_value (at s i)) (let k (% i 4)
+        (next (if (= k 0) out (push out (band 0xff (shr (+ (* 64 last) value) (- 6 (* 2 k))))))
+          value)))
+      (if (= (compare (to_base64 out) s) 0) (Some out) (None seq)))))

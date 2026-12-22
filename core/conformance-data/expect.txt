@@ -441,3 +441,60 @@ v-with-keeps-others.mlt value 500
 v-with-old-unchanged.mlt value 2
 v-with-one.mlt value 9
 v-with-two.mlt value 12
+v-final-two-accumulators.mlt value 34
+v-final-other-type.mlt value true
+v-final-data.mlt value 6
+v-final-no-round.mlt value 12
+v-final-second-accumulator.mlt value 6
+v-final-literal.mlt value -1
+v-final-not-after-done.mlt value 2
+v-final-done-in-last-round.mlt value 3
+v-final-done-type.mlt value false
+v-final-reuses-counter-name.mlt value 7
+v-final-is-a-loop.mlt value 12
+v-final-inner-sees-outer.mlt value 18
+v-final-calls-function.mlt value 12
+v-final-in-ensures.mlt value 6
+v-final-counter-to-max.mlt value 2
+s-final-divides.mlt stop
+s-final-round-stops-first.mlt stop
+r-final-first-accumulator.mlt reject
+r-final-first-of-two.mlt reject
+r-final-sees-counter.mlt reject
+r-final-sees-step-name.mlt reject
+r-final-hides-accumulator.mlt reject
+r-final-accumulator-leaks.mlt reject
+r-final-type.mlt reject
+r-final-done-type.mlt reject
+r-final-is-next.mlt reject
+r-final-seventh-part.mlt reject
+r-final-checked-before-step.mlt reject
+r-refuse-in-final.mlt reject
+r-loop-gives-other-type.mlt reject
+r-loop-gives-other-type-in-let.mlt reject
+r-loop-gives-other-type-to-operator.mlt reject
+r-loop-gives-other-type-to-get.mlt reject
+r-loop-gives-other-type-to-match.mlt reject
+r-match-order-three.mlt reject
+r-match-order-and-missing.mlt reject
+r-match-missing-then-order.mlt reject
+r-match-order-later-arm-malformed.mlt reject
+v-note-before-each.mlt value 9
+v-note-visible-thai.mlt value 1
+v-note-empty-text.mlt value 1
+v-note-one-line.mlt value 1
+v-note-is-still-a-name.mlt value 5
+r-note-at-end.mlt reject
+r-note-only.mlt reject
+r-note-in-body.mlt reject
+r-note-before-body.mlt reject
+r-note-in-data.mlt reject
+r-note-without-text.mlt reject
+r-note-two-texts.mlt reject
+r-note-not-a-text.mlt reject
+r-note-hidden-character.mlt reject
+r-note-line-break.mlt reject
+r-note-not-closed.mlt reject
+r-note-after-open-function.mlt reject
+r-note-before-wrong-form.mlt reject
+r-note-line-counts.mlt reject

@@ -348,6 +348,20 @@ why: price.Card is missing
 want: every case of price.Pay once, in the declared order, and no other
 fix: write (match E ((price.Cash) E) ((price.Card _) E)) at app:2:32
 
+r-match-late-case-without-file.mlt
+what: missing-case
+where: app:2:47 main body
+why: lib.B is written where lib.A must be
+want: every case of lib.T once, in the declared order, and no other
+fix: write (match E ((lib.A) E) ((lib.B) E)) at app:2:32
+
+r-match-order-other-file.mlt
+what: case-order
+where: app:3:22 main body
+why: m.B is written where m.A must be, and m.A is written later
+want: every case of m.D once, in the declared order, and no other
+fix: write (match E ((m.A) E) ((m.B) E)) at app:3:6
+
 r-name-with-dot-declared.mlt
 what: bad-name
 where: app:2:5
@@ -389,6 +403,27 @@ where: app:2:11 f parameters
 why: T is not given by the export line of m
 want: a name that m exports, or a case of a type that it exports
 fix: the text at app:2:11
+
+r-note-before-export.mlt
+what: bad-form
+where: m:1:1
+why: a note before export
+want: a note directly before a data, fn or const, or before another note
+fix: the text at m:1:1
+
+r-note-before-next-file.mlt
+what: bad-form
+where: m:3:1
+why: a note before the end of the file
+want: a note directly before a data, fn or const, or before another note
+fix: the text at m:3:1
+
+r-note-before-use.mlt
+what: bad-form
+where: app:1:1
+why: a note before use
+want: a note directly before a data, fn or const, or before another note
+fix: the text at app:1:1
 
 r-open-third-file-get.mlt
 what: unknown-file

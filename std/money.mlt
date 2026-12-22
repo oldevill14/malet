@@ -1,0 +1,45 @@
+(export Money add subtract times tax split)
+
+(note "The smallest unit, such as satang. The currency is not kept, so adding two currencies is not caught.")
+(data Money (Money (units int)))
+
+(fn add ((a Money) (b Money)) Money
+  (ensures (= (- (get result units) (get b units)) (get a units)))
+  (Money (units (+ (get a units) (get b units)))))
+
+(fn subtract ((a Money) (b Money)) Money
+  (ensures (= (+ (get result units) (get b units)) (get a units)))
+  (Money (units (- (get a units) (get b units)))))
+
+(fn times ((a Money) (quantity int)) Money
+  (ensures (or (= quantity 0) (= (muldiv (get result units) 1 quantity up) (get a units))))
+  (Money (units (* (get a units) quantity))))
+
+(note "Stops when the rate is below 0.")
+(fn tax ((a Money) (basis_points int)) Money
+  (requires (>= basis_points 0))
+  (ensures (or (= (get result units) (muldiv (get a units) basis_points 10000 down))
+    (= (get result units) (muldiv (get a units) basis_points 10000 up))))
+  (Money (units (muldiv (get a units) basis_points 10000 half_up))))
+
+(fn weight_sum ((weights seq)) int
+  (ensures (>= result -1))
+  (loop i 0 (- (len weights) 1) ((sum 0))
+    (done (< (at weights i) 0) -1
+      (next (+ sum (at weights i))))))
+
+(fn total ((parts (seq Money))) int
+  (ensures (or (> (len parts) 0) (= result 0)))
+  (loop i 0 (- (len parts) 1) ((sum 0))
+    (next (+ sum (get (at parts i) units)))))
+
+(note "Stops when there are no weights, a weight is below 0, or the sum of the weights is 0 or overflows. The remainder is spread by rounding the running total: 2 over 1 1 1 1 gives 0 1 0 1.")
+(fn split ((a Money) (weights seq)) (seq Money)
+  (requires (> (weight_sum weights) 0))
+  (ensures (= (len result) (len weights)))
+  (ensures (= (total result) (get a units)))
+  (let whole (weight_sum weights)
+    (loop i 0 (- (len weights) 1) ((parts (empty (seq Money))) (weight 0) (given 0))
+      (let reached (+ weight (at weights i))
+        (let due (muldiv (get a units) reached whole down)
+          (next (push parts (Money (units (- due given)))) reached due))))))

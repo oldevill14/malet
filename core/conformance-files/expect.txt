@@ -49,12 +49,17 @@ r-lines-end-with-cr-lf.mlt reject
 r-main-not-in-last.mlt reject
 r-main-only-in-first.mlt reject
 r-match-case-missing.mlt reject
+r-match-late-case-without-file.mlt reject
+r-match-order-other-file.mlt reject
 r-name-with-dot-declared.mlt reject
 r-no-main-in-last.mlt reject
 r-not-declared-in-other-file.mlt reject
 r-not-exported-const.mlt reject
 r-not-exported-function.mlt reject
 r-not-exported-type.mlt reject
+r-note-before-export.mlt reject
+r-note-before-next-file.mlt reject
+r-note-before-use.mlt reject
 r-open-third-file-get.mlt reject
 r-open-third-file-match.mlt reject
 r-open-third-file-with.mlt reject
@@ -113,6 +118,7 @@ v-main-type-not-function.mlt value 1
 v-map-key-and-compare.mlt value -1
 v-match-cases.mlt value 42
 v-match-one-case-type.mlt value 8
+v-note-after-export.mlt value 3
 v-one-file.mlt value 1
 v-only-in-requires-of-data.mlt value 2
 v-own-name-as-exported.mlt value 6

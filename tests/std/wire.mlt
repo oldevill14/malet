@@ -1,0 +1,32 @@
+(use std/text)
+(export rows hex number)
+
+(fn digit ((c int)) int
+  (requires (or (and (>= c 48) (<= c 57)) (and (>= c 97) (<= c 102))))
+  (ensures (and (>= result 0) (< result 16)))
+  (if (< c 97) (- c 48) (- c 87)))
+
+(fn plain ((s seq)) seq
+  (requires (= (% (len s) 2) 0))
+  (ensures (= (len s) (* 2 (len result))))
+  (loop i 0 (- (/ (len s) 2) 1) ((out ""))
+    (next (push out (+ (* 16 (digit (at s (* 2 i)))) (digit (at s (+ (* 2 i) 1))))))))
+
+(fn rows ((s seq)) (seq (seq seq))
+  (ensures (> (len result) 0))
+  (let lines (text.split s "\0a")
+    (loop i 0 (- (len lines) 1) ((out (empty (seq (seq seq)))))
+      (let cells (text.split (at lines i) " ")
+        (next (push out
+          (loop k 0 (- (len cells) 1) ((row (empty (seq seq))))
+            (next (push row (plain (at cells k)))))))))))
+
+(fn hex ((s seq)) seq
+  (ensures (= (len result) (* 2 (len s))))
+  (loop i 0 (- (len s) 1) ((out ""))
+    (next (push (push out (at "0123456789abcdef" (shr (at s i) 4)))
+      (at "0123456789abcdef" (band (at s i) 15))))))
+
+(fn number ((s seq)) int
+  (ensures (= (compare (text.from_int result) s) 0))
+  (match (text.to_int s) ((Some n) n) ((None) (/ 1 0))))

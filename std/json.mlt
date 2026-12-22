@@ -1,0 +1,315 @@
+(use std/text)
+(use std/utf8)
+(export Value Doc read write member)
+
+(fn byte ((s seq) (i int)) int
+  (requires (>= i 0))
+  (ensures (or (< i (len s)) (= result -1)))
+  (if (< i (len s)) (at s i) -1))
+
+(fn is_digit ((c int)) bool
+  (ensures (or (not result) (> c 0)))
+  (and (>= c 48) (<= c 57)))
+
+(fn digits_end ((s seq) (from int)) int
+  (requires (>= from 0))
+  (ensures (>= result from))
+  (loop i from (len s) ((end from))
+    (done (not (is_digit (byte s i))) i (next end))))
+
+(fn whole_end ((s seq) (from int)) int
+  (requires (>= from 0))
+  (ensures (>= result from))
+  (let first (+ from (if (= (byte s from) 45) 1 0))
+    (let end (if (= (byte s first) 48) (+ first 1) (digits_end s first))
+      (if (= end first) from end))))
+
+(fn number_end ((s seq) (from int)) int
+  (requires (>= from 0))
+  (ensures (>= result (whole_end s from)))
+  (let whole (whole_end s from)
+    (if (= whole from) from
+      (let tenths (if (= (byte s whole) 46) (digits_end s (+ whole 1)) whole)
+        (let end (if (= tenths (+ whole 1)) whole tenths)
+          (if (not (or (= (byte s end) 101) (= (byte s end) 69))) end
+            (let sign (byte s (+ end 1))
+              (let from_power (+ end (if (or (= sign 43) (= sign 45)) 2 1))
+                (let power (digits_end s from_power)
+                  (if (= power from_power) end power))))))))))
+
+(note "shortcut: a number with a fraction or a power is kept as its text in Number, a decimal type when programs must count with it.")
+(data Value
+  (Null)
+  (Bool (on bool))
+  (Int (value int))
+  (Number (source seq)
+    (requires (> (len source) 0))
+    (requires (= (number_end source 0) (len source)))
+    (requires (< (whole_end source 0) (len source))))
+  (Text (text seq) (requires (utf8.valid text)))
+  (List (items seq))
+  (Object (members (map seq int))))
+
+(fn all_below ((items seq) (limit int)) bool
+  (ensures (or result (> (len items) 0)))
+  (loop i 0 (- (len items) 1) ((good true))
+    (done (or (< (at items i) 0) (>= (at items i) limit)) false (next good))))
+
+(fn members_good ((members (map seq int)) (limit int)) bool
+  (ensures (or result (> (len members) 0)))
+  (loop i 0 (- (len members) 1) ((good true))
+    (done (or (< (at members i) 0) (or (>= (at members i) limit) (not (utf8.valid (mkey members i))))) false
+      (next good))))
+
+(fn points_back ((nodes (seq Value))) bool
+  (ensures (or result (> (len nodes) 0)))
+  (loop i 0 (- (len nodes) 1) ((good true))
+    (done (not (match (at nodes i)
+        ((Null) true) ((Bool _) true) ((Int _) true) ((Number _) true) ((Text _) true)
+        ((List items) (all_below items i))
+        ((Object members) (members_good members i)))) false
+      (next good))))
+
+(data Doc (Doc (nodes (seq Value))
+  (requires (> (len nodes) 0))
+  (requires (points_back nodes))))
+
+(data Piece (Piece (text seq) (after int)))
+
+(fn hex4 ((s seq) (from int)) int
+  (requires (>= from 0))
+  (ensures (and (>= result -1) (<= result 0xffff)))
+  (loop i from (+ from 3) ((code 0))
+    (let c (byte s i)
+      (let value (if (is_digit c) (- c 48)
+          (if (and (>= c 97) (<= c 102)) (- c 87) (if (and (>= c 65) (<= c 70)) (- c 55) -1)))
+        (done (= value -1) -1 (next (+ (* 16 code) value)))))))
+
+(fn escaped_code ((s seq) (piece Piece)) (res Piece)
+  (ensures (match result ((Ok p) (> (get p after) (get piece after))) ((Err f) (= (get f code) (get piece after)))))
+  (let from (get piece after)
+    (let high (hex4 s (+ from 2))
+      (if (and (>= high 0) (or (< high 0xd800) (> high 0xdfff)))
+        (Ok (Piece (text (text.append (get piece text) (utf8.encode high))) (after (+ from 6))))
+        (let low (if (and (= (byte s (+ from 6)) 92) (= (byte s (+ from 7)) 117)) (hex4 s (+ from 8)) -1)
+          (if (or (or (< high 0xd800) (> high 0xdbff)) (or (< low 0xdc00) (> low 0xdfff)))
+            (Err Piece (Fault (code from) (what "a \5cu escape that is not a character")))
+            (Ok (Piece
+              (text (text.append (get piece text)
+                (utf8.encode (+ 0x10000 (+ (shl (- high 0xd800) 10) (- low 0xdc00))))))
+              (after (+ from 12))))))))))
+
+(fn short_escape ((c int)) int
+  (ensures (and (>= result -1) (<= result 92)))
+  (loop i 0 7 ((code -1))
+    (done (= (at "\22\5c/bfnrt" i) c) (at "\22\5c/\08\0c\0a\0d\09" i) (next code))))
+
+(fn text_step ((s seq) (piece Piece)) (res Piece)
+  (ensures (match result ((Ok p) (> (get p after) (get piece after))) ((Err f) (= (get f code) (get piece after)))))
+  (let from (get piece after)
+    (let c (byte s from)
+      (if (= c -1) (Err Piece (Fault (code from) (what "a text that is not closed")))
+      (if (< c 32) (Err Piece (Fault (code from) (what "a control byte in a text")))
+      (if (!= c 92) (Ok (Piece (text (push (get piece text) c)) (after (+ from 1))))
+      (if (= (byte s (+ from 1)) 117) (escaped_code s piece)
+        (let code (short_escape (byte s (+ from 1)))
+          (if (= code -1) (Err Piece (Fault (code from) (what "an unknown escape")))
+            (Ok (Piece (text (push (get piece text) code)) (after (+ from 2)))))))))))))
+
+(fn text_over ((s seq) (got (res Piece))) bool
+  (ensures (match got ((Ok _) true) ((Err _) result)))
+  (match got ((Ok piece) (= (byte s (get piece after)) 34)) ((Err _) true)))
+
+(fn read_text ((s seq) (from int)) (res Piece)
+  (requires (= (byte s from) 34))
+  (ensures (match result ((Ok p) (= (byte s (- (get p after) 1)) 34)) ((Err f) (> (get f code) from))))
+  (try piece (loop i from (len s) ((got (Ok (Piece (text "") (after (+ from 1))))))
+      (done (text_over s got) got
+        (next (try p got (text_step s p)))))
+    (Ok (with piece (after (+ (get piece after) 1))))))
+
+(data Open (InList (items seq)) (InObject (members (map seq int)) (key seq)))
+(data Want (WantValue) (WantValueOrEnd) (WantKey) (WantKeyOrEnd) (WantMore))
+(data State (State (place int) (nodes (seq Value)) (open (seq Open)) (depth int) (want Want)
+  (requires (and (>= depth 0) (<= depth (len open))))))
+
+(fn put_open ((open (seq Open)) (depth int) (new Open)) (seq Open)
+  (requires (and (>= depth 0) (<= depth (len open))))
+  (ensures (> (len result) depth))
+  (if (= depth (len open)) (push open new) (set open depth new)))
+
+(fn enter ((state State) (new Open) (want Want)) State
+  (ensures (= (get result depth) (+ (get state depth) 1)))
+  (with state (place (+ (get state place) 1))
+    (open (put_open (get state open) (get state depth) new))
+    (depth (+ (get state depth) 1)) (want want)))
+
+(fn add ((state State) (value Value) (place int)) State
+  (ensures (= (len (get result nodes)) (+ (len (get state nodes)) 1)))
+  (let index (len (get state nodes)) (let top (- (get state depth) 1)
+    (with state (place place) (nodes (push (get state nodes) value))
+      (open (if (= top -1) (get state open)
+        (set (get state open) top (match (at (get state open) top)
+          ((InList items) (InList (items (push items index))))
+          ((InObject members key) (InObject (members (mput members key index)) (key key)))))))
+      (want (WantMore))))))
+
+(fn leave ((state State)) State
+  (requires (> (get state depth) 0))
+  (ensures (= (get result depth) (- (get state depth) 1)))
+  (let top (- (get state depth) 1)
+    (add (with state (depth top))
+      (match (at (get state open) top)
+        ((InList items) (List (items items)))
+        ((InObject members _) (Object (members members))))
+      (+ (get state place) 1))))
+
+(fn read_number ((s seq) (state State)) (res State)
+  (ensures (match result ((Ok after) (> (get after place) (get state place))) ((Err f) (= (get f code) (get state place)))))
+  (let from (get state place) (let end (number_end s from)
+    (if (= end from) (Err State (Fault (code from) (what "expected a value")))
+      (let source (text.slice s from end)
+        (if (< (whole_end s from) end) (Ok (add state (Number (source source)) end))
+          (match (text.to_int source)
+            ((Some n) (Ok (add state (Int (value n)) end)))
+            ((None) (Err State (Fault (code from) (what "a whole number out of range")))))))))))
+
+(fn read_value ((s seq) (state State)) (res State)
+  (ensures (match result ((Ok after) (> (get after place) (get state place))) ((Err f) (>= (get f code) (get state place)))))
+  (let from (get state place) (let c (byte s from)
+    (if (= c 91) (Ok (enter state (InList (items "")) (WantValueOrEnd)))
+    (if (= c 123) (Ok (enter state (InObject (members (empty (map seq int))) (key "")) (WantKeyOrEnd)))
+    (if (= c 34) (try piece (read_text s from) (Ok (add state (Text (text (get piece text))) (get piece after))))
+    (if (= c -1) (Err State (Fault (code from) (what "expected a value")))
+    (if (text.starts_with s "true" from) (Ok (add state (Bool (on true)) (+ from 4)))
+    (if (text.starts_with s "false" from) (Ok (add state (Bool (on false)) (+ from 5)))
+    (if (text.starts_with s "null" from) (Ok (add state (Null) (+ from 4)))
+      (read_number s state)))))))))))
+
+(fn skip_space ((s seq) (from int)) int
+  (requires (and (>= from 0) (<= from (len s))))
+  (ensures (and (>= result from) (<= result (len s))))
+  (loop i from (len s) ((end from))
+    (let c (byte s i)
+      (done (not (or (or (= c 32) (= c 10)) (or (= c 13) (= c 9)))) i (next end)))))
+
+(fn read_key ((s seq) (state State)) (res State)
+  (requires (> (get state depth) 0))
+  (ensures (match result ((Ok after) (> (get after place) (get state place))) ((Err f) (>= (get f code) (get state place)))))
+  (let from (get state place) (let top (- (get state depth) 1)
+    (if (!= (byte s from) 34) (Err State (Fault (code from) (what "expected a key")))
+      (try piece (read_text s from)
+        (let colon (skip_space s (get piece after))
+          (if (!= (byte s colon) 58) (Err State (Fault (code colon) (what "expected :")))
+            (match (at (get state open) top)
+              ((InList _) (Err State (Fault (code from) (what "a key in a list"))))
+              ((InObject members _) (match (mget members (get piece text))
+                ((Some _) (Err State (Fault (code from) (what "the same key twice"))))
+                ((None) (Ok (with state (place (+ colon 1))
+                  (open (set (get state open) top (InObject (members members) (key (get piece text)))))
+                  (want (WantValue)))))))))))))))
+
+(fn read_more ((s seq) (state State)) (res State)
+  (requires (> (get state depth) 0))
+  (ensures (match result ((Ok after) (> (get after place) (get state place))) ((Err f) (>= (get f code) (get state place)))))
+  (let from (get state place) (let c (byte s from)
+    (let in_list (match (at (get state open) (- (get state depth) 1)) ((InList _) true) ((InObject _ _) false))
+      (if (= c 44) (Ok (with state (place (+ from 1)) (want (if in_list (WantValue) (WantKey)))))
+        (if (= c (if in_list 93 125)) (Ok (leave state))
+          (Err State (Fault (code from) (what "expected , or the end of a list or object")))))))))
+
+(fn read_step ((s seq) (before State)) (res State)
+  (ensures (match result ((Ok after) (> (get after place) (get before place))) ((Err f) (>= (get f code) (get before place)))))
+  (let state (with before (place (skip_space s (get before place))))
+    (let c (byte s (get state place))
+      (match (get state want)
+        ((WantValue) (read_value s state))
+        ((WantValueOrEnd) (if (= c 93) (Ok (leave state)) (read_value s state)))
+        ((WantKey) (read_key s state))
+        ((WantKeyOrEnd) (if (= c 125) (Ok (leave state)) (read_key s state)))
+        ((WantMore) (read_more s state))))))
+
+(fn read_over ((got (res State))) bool
+  (ensures (match got ((Ok _) true) ((Err _) result)))
+  (match got
+    ((Ok state) (and (= (get state depth) 0) (= (compare (get state want) (WantMore)) 0)))
+    ((Err _) true)))
+
+(fn read ((s seq)) (res Doc)
+  (ensures (match result
+    ((Ok doc) (<= (len (get doc nodes)) (len s)))
+    ((Err f) (and (>= (get f code) 0) (<= (get f code) (len s))))))
+  (if (not (utf8.valid s)) (Err Doc (Fault (code 0) (what "not UTF-8")))
+    (try state
+      (loop i 0 (len s) ((got (Ok (State (place 0) (nodes (empty (seq Value)))
+          (open (empty (seq Open))) (depth 0) (want (WantValue))))))
+        (done (read_over got) got
+          (next (try state got (read_step s state)))))
+      (let end (skip_space s (get state place))
+        (if (< end (len s)) (Err Doc (Fault (code end) (what "more after the value")))
+          (Ok (Doc (nodes (get state nodes)))))))))
+
+(fn member ((doc Doc) (index int) (key seq)) (opt int)
+  (requires (and (>= index 0) (< index (len (get doc nodes)))))
+  (ensures (match result ((Some child) (< child index)) ((None) true)))
+  (match (at (get doc nodes) index)
+    ((Null) (None int)) ((Bool _) (None int)) ((Int _) (None int)) ((Number _) (None int))
+    ((Text _) (None int)) ((List _) (None int))
+    ((Object members) (mget members key))))
+
+(fn quoted ((s seq)) seq
+  (ensures (>= (len result) (+ (len s) 2)))
+  (push
+    (loop i 0 (- (len s) 1) ((out "\22"))
+      (let c (at s i)
+        (let short (loop k 0 6 ((letter 0))
+            (done (= (at "\22\5c\08\0c\0a\0d\09" k) c) (at "\22\5cbfnrt" k) (next letter)))
+          (next (if (> short 0) (push (push out 92) short)
+            (if (>= c 32) (push out c)
+              (push (push (text.append out "\5cu00") (+ 48 (shr c 4)))
+                (at "0123456789abcdef" (band c 15)))))))))
+    34))
+
+(data Job (Node (index int)) (Bytes (text seq)))
+(data Writing (Writing (out seq) (jobs (seq Job)) (depth int)
+  (requires (and (>= depth 0) (<= depth (len jobs))))))
+
+(fn later ((w Writing) (job Job)) Writing
+  (ensures (= (get result depth) (+ (get w depth) 1)))
+  (let depth (get w depth) (let jobs (get w jobs)
+    (with w (jobs (if (= depth (len jobs)) (push jobs job) (set jobs depth job)))
+      (depth (+ depth 1))))))
+
+(fn write_value ((w Writing) (value Value)) Writing
+  (ensures (>= (get result depth) (get w depth)))
+  (match value
+    ((Null) (with w (out (text.append (get w out) "null"))))
+    ((Bool on) (with w (out (text.append (get w out) (if on "true" "false")))))
+    ((Int n) (with w (out (text.append (get w out) (text.from_int n)))))
+    ((Number source) (with w (out (text.append (get w out) source))))
+    ((Text s) (with w (out (text.append (get w out) (quoted s)))))
+    ((List items)
+      (loop k 1 (len items) ((now (later (with w (out (push (get w out) 91))) (Bytes (text "]")))))
+        (let i (- (len items) k)
+          (let node (later now (Node (index (at items i))))
+            (next (if (= i 0) node (later node (Bytes (text ",")))))))))
+    ((Object members)
+      (loop k 1 (len members) ((now (later (with w (out (push (get w out) 123))) (Bytes (text "}")))))
+        (let i (- (len members) k)
+          (let name (push (quoted (mkey members i)) 58)
+            (next (later (later now (Node (index (at members i))))
+              (Bytes (text (if (= i 0) name (text.append "," name))))))))))))
+
+(note "Members come out in the order of the bytes of their names. The order that was read is not kept.")
+(fn write ((doc Doc)) seq
+  (ensures (utf8.valid result))
+  (let nodes (get doc nodes)
+    (get
+      (loop i 0 0x7fffffffffffffff
+          ((w (later (Writing (out "") (jobs (empty (seq Job))) (depth 0)) (Node (index (- (len nodes) 1))))))
+        (done (= (get w depth) 0) w
+          (let left (with w (depth (- (get w depth) 1)))
+            (next (match (at (get w jobs) (get left depth))
+              ((Node index) (write_value left (at nodes index)))
+              ((Bytes text) (with left (out (text.append (get left out) text)))))))))
+      out)))
