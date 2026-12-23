@@ -141,7 +141,7 @@ left, fds = processes(p.args[0]), files(p.pid)
 check('1000 par leave no process, file or memory', p.poll() is None and len(left) == 1 and fds == [0, 1, 2] and size < 4000, (p.poll(), left, fds, size))
 p.kill(); p.communicate()
 
-long = made(EAGER, busy + main('(len (par i 1 40 (busy (+ i 300000000))))'), 'long')
+long = made(EAGER, busy + main('(len (par i 1 40 (busy (+ i 3000000000))))'), 'long')   # long enough to be found at work on a busy machine
 endless = made(EAGER, busy + main('(len (par i 1 40 (busy %d)))' % MAX), 'endless')
 lock = open(TMP + '/lock', 'w')
 fcntl.flock(lock, fcntl.LOCK_EX)
@@ -166,8 +166,10 @@ for n in range(300):   # killed while the workers are being started
 check('nor one killed while it starts them', gone(endless), processes(endless))
 for path, some in (endless, 99), (long, 1):
     p, workers, guard = started(path)
-    for w in workers[:some]:
-        os.kill(w, signal.SIGKILL)
+    os.kill(workers[0], signal.SIGKILL)
+    for w in workers[1:some]:   # the program ends these too once it sees the first
+        try: os.kill(w, signal.SIGKILL)
+        except ProcessLookupError: pass
     got = ended(p)
     check('killed workers are a limit', got == (3, 'limit') and gone(path), (got, processes(path)))
 p, workers, guard = started(long)

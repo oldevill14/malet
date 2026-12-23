@@ -767,7 +767,7 @@ def killed():
         db = f'{TMP}/k-{verb}'
         write(db, OLD)
         now, tries, dead, undone, halves, usual = real.entries_of(OLD)[0], 0, 0, 0, 0, []
-        while dead < 100 and tries < 1000:
+        while dead < 100 and tries < 5000:   # a busy machine starts programs slower, so fewer are hit
             tries += 1
             ops = f'a{chr(97 + tries % 26)}{tries}|b{rnd.choice((10, 40000))}' if verb == 'append' else f'a1{tries}|e{len(now) + 1}|b{40000 if tries % 9 == 0 else 1}'
             p = subprocess.Popen(ends(f'k{tries}', ops, db), stderr=subprocess.DEVNULL)

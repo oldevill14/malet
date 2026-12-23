@@ -61,13 +61,21 @@ done
 python3 tests/par.py "$tmp/G2"
 
 # the compiler with the reasons in it: the same executables, the reports of ref.py, programs of more than 1 MB
-compiler/build.sh "$tmp/mc"
+compiler/build.sh "$tmp/mc" x86-here
 "$tmp/mc" <"$src" | cmp - "$tmp/G2"
 python3 tests/native-test.py "$tmp/mt"
 python3 tests/explain.py "$tmp/mc" 2000 </dev/null
 python3 tests/large.py "$tmp/mc" </dev/null
+# programs for x86-64: the .exe is read strictly, the same code runs here in the other wrapping, and the compiler so made writes the same bytes
+# (tests/windows.py runs them on a Windows machine)
+"$tmp/mw" <"$src" >"$tmp/G2.exe"
+python3 tests/pe.py "$tmp/G2.exe"
+python3 tests/suite.py -v --x86 --with "$tmp/x86-here"
+"$tmp/x86-here" <"$src" >"$tmp/x86"
+chmod +x "$tmp/x86"
+"$tmp/x86" <"$src" | cmp - "$tmp/G2"
 # and with the long way to every stop in programs of every size
-sed 's/(if (> (len near_enough) 0) (executable near_enough)/(if false ""/; s/(if (<= base (REACH)) (set code/(if false (set code/' "$tmp/checking.mlt" >"$tmp/gaps.mlt"
+sed 's/(if (> (len near_enough) 0) (made_file near_enough)/(if false ""/; s/(if (<= base (REACH)) (set code/(if false (set code/' "$tmp/checking.mlt" >"$tmp/gaps.mlt"
 [ "$(diff "$tmp/checking.mlt" "$tmp/gaps.mlt" | grep -c '^>')" = 2 ]
 "$tmp/G2" <"$tmp/gaps.mlt" >"$tmp/gaps"
 chmod +x "$tmp/gaps"

@@ -8,6 +8,8 @@ seed/out
 seed/*.new
 /mc
 /mt
+/mw
+/x86-here
 __pycache__/
 .DS_Store
 .omc/
