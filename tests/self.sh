@@ -123,4 +123,5 @@ END
 chmod +x "$tmp/as-seed"
 python3 core/fuzz.py --compiler "$tmp/as-seed" --workers 3 --count "${1:-1000}"
 python3 core/fuzz.py --compiler "$tmp/as-seed" --workers 3 --wide --count "${1:-1000}"
+python3 core/fuzz.py --compiler "$tmp/as-seed" --workers 3 --shapes --count "${1:-1000}"
 python3 tests/fuzz-data.py "$tmp/G2" --count 1500 </dev/null

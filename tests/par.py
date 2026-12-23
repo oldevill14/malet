@@ -22,6 +22,8 @@ def made(compiler, source, name):
     if out.returncode:
         raise SystemExit(f'{name}: {out.stderr.decode()}')
     path = f'{TMP}/{name}'
+    if os.path.exists(path):   # macOS kills a program written over one that has run
+        os.unlink(path)
     with open(path, 'wb') as f:
         f.write(out.stdout)
     os.chmod(path, 0o755)

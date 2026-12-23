@@ -167,6 +167,122 @@ def wide(r):
             f'(fn main () {typ} (ensures true) {body}{last}{tail})')
 
 
+DIVISORS = list(range(-70, 71)) + [sign * 2 ** k for k in range(7, 63) for sign in (1, -1)] + [ref.MIN, ref.MAX, 10 ** 9 + 7, 1000003, -10 ** 18]
+
+
+def division(r, d):
+    """Quotient, remainder and both questions about it, by one constant, for numbers at every end."""
+    near = [k * d + e for k in (0, 1, -1, 2, r.randint(-10 ** 6, 10 ** 6)) for e in (-1, 0, 1)]
+    ends = [ref.MIN + (d == -1), ref.MIN + 1, ref.MAX, ref.MAX - 1, r.randint(ref.MIN, ref.MAX)] + near
+    row = '""'
+    for x in ends:
+        row = f'(push {row} {min(max(x, ref.MIN + (d == -1)), ref.MAX)})'
+    low = r.choice(['', '(requires (>= x 0)) '])
+    x = '(if (< x 0) (bxor x -1) x)' if low else 'x'
+    return (f'(fn f ((x int)) int {low}(ensures true) (bxor (bxor (shl (/ x {d}) 3) (% x {d})) '
+            f'(+ (if (= (% x {d}) {r.choice([1, 1, 2, -1])}) 4 0) (if (!= (% x {d}) 0) 2 0))))\n'
+            f'(fn main () int (ensures true) (let s {row} (loop i 0 (- (len s) 1) ((n 0)) (let x (at s i) (next (bxor (shl n 1) (f {x})))))))')
+
+
+def shapes(r):
+    """Loops that come to rest, small functions with contracts, and division by constants: what the passes on rows change."""
+    ends = [ref.MIN, ref.MIN + 1, ref.MAX, ref.MAX - 1, -1, 0, 1, 2, -2, 3, 7, 10, 64, -64]
+    num = lambda: str(r.choice(ends) if r.random() < .3 else r.randint(-9, 9))
+    small = lambda: str(r.randint(-3, 5))
+    power = lambda: r.choice([1, 1, 1, -1]) * 2 ** r.randint(0, 62)
+    divisor = lambda: str(power() if r.random() < .5 else r.randint(-70, 70))
+    ints = ['a', 'b', 'p', 'q']
+
+    def value(depth, names):
+        if depth == 0 or r.random() < .25:
+            return r.choice(names) if r.random() < .75 else num()
+        x, k = value(depth - 1, names), r.random()
+        if k < .2:
+            return f'({r.choice("/%")} {x} {divisor()})'
+        if k < .28:
+            return f'(% {x} {value(depth - 1, names)})'
+        if k < .36:
+            return f'(if {asks(names)} {x} {value(depth - 1, names)})'
+        if k < .5:
+            return f'({r.choice(["g", "h"])} {x} {value(depth - 1, names)})'
+        if k < .56:
+            return f'(at s {x})'
+        if k < .6:
+            return '(len s)'
+        return f'({r.choice(["+", "+", "+", "-", "-", "*", "band", "bxor"])} {x} {r.choice([small(), value(depth - 1, names)])})'
+
+    def asks(names):
+        k = r.random()
+        if k < .15:
+            return f'({r.choice(["=", "!="])} (% {r.choice(names)} {r.choice(["2", "4", "8", divisor()])}) {r.choice(["0", "0", small()])})'
+        if k < .25:
+            return f'(= (at s {r.choice(names)}) {small()})'
+        return f'({r.choice(["<", "<=", ">", ">=", "=", "=", "!=", "!="])} {r.choice(names)} {r.choice([small(), small(), r.choice(names)])})'
+
+    def small_function(name, calls):
+        body = value(2, ['x', 'y']).replace('(at s ', '(+ 1 ').replace('(len s)', 'x')
+        for other in ('g', 'h'):
+            if other not in calls:
+                body = body.replace(f'({other} ', '(- ')
+        test = lambda *v: r.choice(['true', f'({r.choice(["<", ">=", "!=", "<="])} {r.choice(v)} {num()})', f'(or (< x {small()}) (> y {small()}))'])
+        if r.random() < .3:
+            body = f'(let z {body} (if (> z {small()}) (- z y) z))'
+        return f'(fn {name} ((x int) (y int)) int (requires {test("x", "y")}) (ensures {test("result", "x")}) {body})'
+
+    def rests():
+        names = ints + (['i'] if r.random() < .4 else [])
+        flag = r.random() < .35
+        ask = r.choice(['ok', '(not ok)']) if flag else (f'({r.choice(["=", "!=", ">", "<"])} i {r.randint(1, 6)})' if r.random() < .2 else asks(ints if r.random() < .85 else names))
+        same = re.fullmatch(r'\((!?=) (\S+) (\S+)\)', ask)
+        first = r.random() < .5
+        still = r.random() < .85
+        both = lambda name, other: ((name, other) if first else (other, name))
+        def step(name):
+            other = value(2, names + ['i']) if name != 'ok' else r.choice([asks(names), asks(names + ['i']), 'true', 'false'])
+            kept = name if still or r.random() < .5 else (small() if name != 'ok' else 'true')
+            if same and name in same.groups() and r.random() < .5:
+                kept = same[3] if name == same[2] else same[2]
+            if r.random() < .2:
+                kept = f'(let z {value(1, ints)} {kept})'   # a stop on the way that changes nothing
+            if flag and name == 'ok' and r.random() < .5:
+                return f'({r.choice(["and", "or"])} ok {other})'
+            if r.random() < .1:
+                return kept if name != 'ok' else 'ok'
+            return '(if %s %s %s)' % ((ask,) + both(kept, other))
+        body = f'(next {step("a")} {step("b")} {step("ok")})'
+        k = r.random()
+        if k < .2:
+            body = f'(let c {value(1, names)} {body.replace("(next a", "(next c")})'
+        elif k < .35:
+            body = f'(done {asks(names + ["i"])} {r.choice(ints)} {body})'
+        elif k < .45:
+            body = f'(let c (+ a {small()}) (next (if {ask} a c) (if {ask} b (+ b c)) ok))'
+        elif k < .6:
+            body = f'(next {r.choice(["a", "(+ a 1)"])} (if {ask} b (loop i2 1 3 ((n b)) (next (if (= n {small()}) n (+ n {small()}))))) ok)'
+        after = r.choice(['', '(+ a b)', '(if ok a b)', '(g a b)', '(- a (if ok 1 b))'])
+        low, high = r.choice([('1', '12'), ('0', '(- (len s) 1)'), (small(), '9'), (str(ref.MAX - 5), str(ref.MAX)), (str(ref.MIN), str(ref.MIN + 6)), ('p', '(+ p 5)'), ('0', '(len s)')])
+        return f'(loop i {low} {high} ((a {r.choice(ints[2:] + [small()])}) (b {r.choice(ints[2:] + [small()])}) (ok {r.choice(["true", "false"])})) {body} {after})'
+
+    def rows():
+        """A row walked by its length, itself or a copy that grows, shrinks or ends inside the loop."""
+        low = r.choice(['0', '0', '0', '1', '-1', small()])
+        high = r.choice(['(- (len s) 1)'] * 4 + ['(- (len s) 0)', '(len s)', '(- (len s) 2)'])
+        one = value(1, ['i', 'p', '(at t i)', '(at s i)', '(at s i)'])
+        t = r.choice([f'(set t i {one})', f'(push t {one})', f'(if (= i {r.randint(0, 5)}) "" t)', f'(if {asks(["i", "p"])} (push "" i) t)', 't'])
+        return f'(loop i {low} {high} ((n {small()}) (t s)) (next (bxor n (at {r.choice(["s", "s", "t"])} i)) {t}) (+ n (len t)))'
+
+    kind = r.random()
+    body = rests() if kind < .65 else rows() if kind < .8 else value(3, ['p', 'q'])
+    grows = f'(loop j 1 {r.randint(0, 6)} ((s "")) (next (push s {r.choice(["j", "0", "(- j 3)"])})))'
+    if r.random() < .15:
+        grows = f'(loop j 0 6 ((s (push "" {small()}))) (next (if (> (len s) {r.randint(0, 5)}) s (push s (+ (at s j) 1)))))'
+    call = f'(f {num()} {num()} s)'
+    if r.random() < .5:
+        call = f'(loop m {small()} 6 ((t 0)) (next (bxor t (f m {r.choice([num(), "m", "t"])} s))))'
+    return (f'{small_function("g", "")}\n{small_function("h", "g")}\n'
+            f'(fn f ((p int) (q int) (s seq)) int (ensures true) {body})\n(fn main () int (ensures true) (let s {grows} {call}))')
+
+
 def mutate(src, rng):
     edits = list(TOKENS.finditer(src))
     for _ in range(20):
@@ -178,10 +294,13 @@ def mutate(src, rng):
     return src + ')'
 
 
-def generate(seed, count, is_wide=False):
+def generate(seed, count, is_wide=False, is_shapes=False):
     rng = random.Random(seed)
     if is_wide:
         yield from ((i, wide(rng)) for i in range(count))
+        return
+    if is_shapes:
+        yield from ((i, shapes(rng) if i % 4 else division(rng, DIVISORS[i // 4 % len(DIVISORS)])) for i in range(count))
         return
     for i in range(count):
         gen = Generator(rng)
@@ -332,6 +451,7 @@ def main():
     parser.add_argument('--timeout', type=float, default=2)
     parser.add_argument('--compiler', type=Path, default=BINARY)
     parser.add_argument('--wide', action='store_true', help='programs with more live values than registers')
+    parser.add_argument('--shapes', action='store_true', help='loops that come to rest, small functions with contracts, division by constants')
     parser.add_argument('--selftest', action='store_true')
     args = parser.parse_args()
     if args.count < 1 or args.timeout <= 0:
@@ -345,7 +465,7 @@ def main():
         return 0
     failed = False
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
-        runs = [(seed, list(generate(seed, args.count, args.wide)), []) for seed in args.seed]
+        runs = [(seed, list(generate(seed, args.count, args.wide, args.shapes)), []) for seed in args.seed]
         for i in range(0, args.count, 50):
             for _, cases, jobs in runs:
                 jobs.append(pool.submit(batch, (cases[i:i + 50], args.timeout, compiler, False)))
