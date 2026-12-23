@@ -303,14 +303,14 @@ r-next-inside-if.mlt
 what: bad-form
 where: 1:52 main body
 why: (if true (next 1) (next 2))
-want: the steps of a loop: (let NAME E), (done C E) or (try NAME E), then (next E)
+want: the steps of a loop: (let NAME E), (done C E), (try NAME E) or (check NAME RAW COND ELSE), then (next E)
 fix: put the if inside (next E) as the value of one E, or leave the loop with (done C E) before next
 
 r-next-inside-operator.mlt
 what: bad-form
 where: 1:52 main body
 why: (+ 1 (next a))
-want: the steps of a loop: (let NAME E), (done C E) or (try NAME E), then (next E)
+want: the steps of a loop: (let NAME E), (done C E), (try NAME E) or (check NAME RAW COND ELSE), then (next E)
 fix: write (next E), or a step before it, at 1:52
 
 r-next-outside-loop.mlt
@@ -527,7 +527,7 @@ r-step-not-next.mlt
 what: bad-form
 where: 1:52 main body
 why: (+ a 1)
-want: the steps of a loop: (let NAME E), (done C E) or (try NAME E), then (next E)
+want: the steps of a loop: (let NAME E), (done C E), (try NAME E) or (check NAME RAW COND ELSE), then (next E)
 fix: write (next E), or a step before it, at 1:52
 
 r-two-bodies.mlt
@@ -751,7 +751,7 @@ r-x-next-under-if.mlt
 what: bad-form
 where: 1:52 main body
 why: (if true (next a) (next a))
-want: the steps of a loop: (let NAME E), (done C E) or (try NAME E), then (next E)
+want: the steps of a loop: (let NAME E), (done C E), (try NAME E) or (check NAME RAW COND ELSE), then (next E)
 fix: put the if inside (next E) as the value of one E, or leave the loop with (done C E) before next
 
 r-x-no-ensures.mlt

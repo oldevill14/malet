@@ -1,0 +1,4 @@
+(fn main () int
+  (ensures true)
+  (let t (seq (seq seq) (seq seq "a" "bcd") (seq seq) (seq seq "")))
+  (+ (* 100 (len t)) (+ (* 10 (len (at (at t 0) 1))) (len (at t 2)))))

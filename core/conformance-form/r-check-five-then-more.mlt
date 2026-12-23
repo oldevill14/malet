@@ -1,0 +1,4 @@
+(fn main ((in raw)) seq
+  (ensures true)
+  (check s in true s "")
+  s)

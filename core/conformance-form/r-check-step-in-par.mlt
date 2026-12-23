@@ -1,0 +1,5 @@
+(fn main ((in raw)) seq
+  (ensures true)
+  (par i 0 1
+    (check s in true 0)
+    (len s)))

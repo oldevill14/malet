@@ -1,0 +1,3 @@
+(fn main () int
+  (ensures true)
+  (+ (compare (seq int) "") (+ (len (seq seq)) (compare (seq (seq seq)) (empty (seq (seq seq)))))))

@@ -1,0 +1,10 @@
+(data Box (Box (seq (seq seq)) (kind int)))
+(fn count ((seq (seq seq))) int
+  (ensures true)
+  (len seq))
+(fn main () int
+  (ensures true)
+  (let b (Box (seq (seq seq "a" "b")) (kind 1)))
+  (let n (loop i 0 1 ((seq "")) (next (push seq i))))
+  (let seq (get b seq))
+  (+ (* 10 (count seq)) (+ (len (seq (seq seq) seq seq (seq seq))) (len n))))

@@ -440,6 +440,23 @@ def values():
         check(len(set(a[2])) > 240 and len({a[2][i:i + 256] for i in range(0, 4864, 256)}) == 19, 'random has all values, and no part twice')
 
 
+def steps():
+    """check as a step and rows written directly, in programs whose words are read again behind the helpers of the actions."""
+    p = compiled('steps', '''(const TABLE (seq (seq seq) (seq seq "a.txt" "in/b.txt") (seq seq) (seq seq "in")))
+(const FAR (seq int -5 9223372036854775807 4294967296 7))
+(fn opened ((r raw) (n int)) seq (ensures true)
+  (check s r (> (len s) n) (seq int 83 (+ 48 n))) (check t r (< (len t) 99) "L") (push t 47))
+(fn last ((r raw)) seq (ensures true)
+  (loop i 0 (- (len FAR) 1) ((o "")) (check s r (< (len s) i) (seq int (+ 48 i) (at FAR 3))) (next (push o (+ 65 i)))))
+(fn main ((disk files) (p actor)) (res int) (ensures true)
+  (try r (do disk read (rest p)))
+  (let from (loop i 0 (- (len TABLE) 1) ((n (at FAR 0))) (next (+ n (len (at TABLE i))))))
+  (check s r (!= (len s) (+ from 1)) (say "one"))
+  (try all (do disk list (at (at TABLE 2) 0)))
+  (say (loop i 0 3 ((o (last r))) (next (loop j 0 (- (len (opened r i)) 1) ((q o)) (next (push q (at (opened r i) j))))))))''')
+    every([(f'steps {x}', p, ['disk=@', f'p=x{x}']) for x in ('a.txt', 'in/b.txt', 'none')])
+
+
 def loops():
     """Many actions in one run: 40 open files allowed, storage flat, and a folder that turns into a link in between."""
     box = os.path.join(TMP, 'loops')
@@ -588,9 +605,19 @@ def journal():
         both('no room in the log ' + name, change, ['disk=@', 'p=xnew', 'd=xnew'], lambda box, log=log: (os.mkdir(box), write(box + '/../log', log)), (2, want), **full)
 
 
+LOGGED = [   # name, body of main, what stands behind it, whether --log must be given
+    ('read', '(try a (do d read "a.txt") (Ok 0))', '', False),
+    ('list', '(try a (do (narrow d "in/") list "") (Ok 0))', '', False),
+    ('create', '(try a (do d create w "made" "x") (Ok 0))', '', True),
+    ('replace', '(try a (do (narrow d "in/") replace w "b.txt" "x") (Ok 0))', '', True),
+    ('uncalled', '(Ok 0)', '(fn save ((d files) (w actor)) (res int) (ensures true) (do d create w "made" "x"))', True),
+    ('test', '(Ok 0)', '(test writes ((d (fake files (empty (map seq seq))))) (match (do d create (fake actor "me") "made" "x") ((Ok n) (= n 1)) ((Err f) false)))', False)]
+
+
 def opening():
     """What stands in the way of a journal: names, links, folders, other writers, and what is left of a killed one."""
-    prog, files = compiled('notes2', NOTES), compiled('two', '''(fn main ((db store) (d files) (e files) (w actor)) (res int) (ensures true) (do db append w "t" "b"))''')
+    prog, files = compiled('notes2', NOTES), compiled('two', '''(fn main ((db store) (d files) (e files) (w actor)) (res int) (ensures true) (do db append w "t" "b"))
+(fn never ((d files) (w actor)) (res int) (ensures true) (do d create w "t" "b"))''')   # so that it must be given a log
 
     def go(name, make, want, db='@/../db', ops='a1|z', **more):
         def made(box):
@@ -655,6 +682,12 @@ def opening():
     for log in ([], ['--log='], ['--log', '']):
         both(f'no log {log}', files, ['db=@/../db', 'd=@', 'e=@/../two', 'w=x'], os.mkdir, (3, b'limit\nwhat: grant-missing\n'), log_args=log)
         both(f'no log and more {log}', files, ['db=@/../db', 'd=@'], os.mkdir, (3, b'limit\nwhat: grant-missing\n'), log_args=log)
+    # only a program that can create or replace must be given a log; without one it leaves none
+    for n, body, more, must in LOGGED:
+        prog = compiled('logged_' + n, f'(fn main ((d files) (w actor)) (res int) (ensures true) {body})\n{more}')
+        for log in ([], ['--log='], ['--log', '@/../log'], ['--log', '@/log'], ['--log', '@/../x.lock']):
+            want = (3, BAD) if log[1:] and log[1] != '@/../log' else (3, b'limit\nwhat: grant-missing\n') if must and not log[1:] else (0, b'')
+            both(f'log of {n} {log}', prog, ['d=@', 'w=x'], tree, want, log_args=log)
     def later(box):
         os.mkdir(box)
         os.mkdir(box + '/../two', 0)
@@ -928,6 +961,43 @@ def net_limits():
     check(got == (2, b'', b'0000000001.') and os.listdir(home) == ['.curlrc'], 'no settings and no proxy', got, os.listdir(home))
 
 
+def net_ended():
+    """A signal that ends main while it waits for fetch ends the process that it started too."""
+    f = far.Far()
+    root = f'http://127.0.0.1:{f.port}/'
+    src, exe = compiled('net_ended', COUNT + NET.replace('PLACE', 'n'))
+
+    def waits(ms, act, **more):
+        """Start a fetch that is answered after ms, do act(program, its child), and give how it ended, what it said, the seconds and whether the child is left."""
+        n = len(f.seen)
+        p = subprocess.Popen([exe, *(x for g in (f'n={root}', 'who=me', f'dest=x{root}wait/{ms}', 'd=xbody', 'w=x20000') for x in ('--grant', g))], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **more)
+        try:
+            check(far.until(lambda: len(f.seen) > n and len(far.children(p.pid)) == 1, 30), 'the fetch is under way')
+            kid = far.children(p.pid)[0][0]
+            began = time.time()
+            act(p, kid)
+            err = p.communicate(timeout=60)[1]
+            took = time.time() - began
+            return p.returncode, err, took, subprocess.run(['ps', '-p', str(kid)], capture_output=True).returncode == 0
+        finally:
+            p.poll() is None and p.kill()
+
+    def plain(*ignored, blocked=()):
+        def set_up():
+            for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+                signal.signal(s, signal.SIG_IGN if s in ignored else signal.SIG_DFL)
+            signal.pthread_sigmask(signal.SIG_SETMASK, blocked)
+        return set_up
+    for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        rc, err, took, left = waits(8000, lambda p, kid: p.send_signal(s), preexec_fn=plain())
+        check((rc, err, left) == (-s, b'', False) and took < 5, f'{s.name} ends both', rc, err, took, left)
+        for name, how in (('ignored', plain(s)), ('blocked', plain(blocked=[s]))):   # as nohup does; and by whoever started it
+            rc, err, took, left = waits(1500, lambda p, kid: p.send_signal(s), preexec_fn=how)
+            check((rc, err, left) == (2, b'late.', False), f'{s.name} that is {name} changes nothing', rc, err, took, left)
+    rc, err, took, left = waits(8000, lambda p, kid: os.kill(kid, signal.SIGTERM), preexec_fn=plain())   # it does not keep the signals back
+    check((rc, err, left) == (2, b'E6 cut off', False) and took < 5, 'the process itself can be ended', rc, err, took, left)
+
+
 LINES = '''(fn main ((me term) (disk files) (db store) (w actor)) (res int) (ensures true)
   (loop i 1 9 ((sum 0))
     (let text (match (do me line w) ((Ok r) (check s r true s "?")) ((Err f) (push "E" (+ 48 (get f code))))))
@@ -1010,7 +1080,7 @@ def closed():
             both(f'closed {shut}, exit {want}', prog, ['db=@/../db', 'w=x'], make, shut=shut, want=(want, b''))
 
 
-for part in (paths, grants, ends, order, values, loops, journal, opening, damage, killed, many, net, net_limits, term, closed):
+for part in (paths, grants, ends, order, values, steps, loops, journal, opening, damage, killed, many, net, net_limits, net_ended, term, closed):
     if not PARTS or part.__name__ in PARTS:
         began, had = time.time(), count
         part()

@@ -1,0 +1,6 @@
+(fn main ((in raw)) seq
+  (ensures true)
+  (par k 0 2
+    (loop i 0 9 ((n 0))
+      (check s in (> (len s) (+ i k)) n)
+      (next (+ n 1)))))

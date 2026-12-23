@@ -11,7 +11,7 @@ sys.path.insert(0, HOME + '/core')
 sys.path.insert(0, HOME + '/tests')
 import form, manual, ref
 
-form.DONES = False   # the formatter leaves the choice between if and done to the writer
+form.DONES = form.CHECKS = False   # the formatter leaves the choice between if and done, and between the two forms of check, to the writer
 
 sys.setrecursionlimit(20000)
 TOOL = HOME + '/tools/format.mlt'

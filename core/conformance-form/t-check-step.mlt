@@ -1,0 +1,7 @@
+(test long ()
+  (let r (fake raw "ab"))
+  (check s r (= (len s) 2) false)
+  (= (at s 0) 97))
+(fn main () int
+  (ensures true)
+  1)

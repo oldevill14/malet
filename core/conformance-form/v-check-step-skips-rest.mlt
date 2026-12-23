@@ -1,0 +1,5 @@
+(fn main ((in raw)) seq
+  (ensures true)
+  (check s in (> (len s) 0) "none")
+  (let d (/ 1 0))
+  (push s d))

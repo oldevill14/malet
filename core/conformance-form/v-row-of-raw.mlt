@@ -1,0 +1,5 @@
+(fn main ((in raw)) seq
+  (ensures true)
+  (let all (seq raw in in))
+  (check s (at all 1) true "")
+  (push s (len all)))

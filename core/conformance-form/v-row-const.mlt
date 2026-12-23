@@ -1,0 +1,8 @@
+(const DAYS (seq int 31 28 0x1f))
+(const NAMES (seq (seq seq) (seq seq "jan" "feb") (seq seq)))
+(const NONE_YET (seq bool))
+(fn main () int
+  (ensures true)
+  (let a (push DAYS 1))
+  (let b (push DAYS 2))
+  (+ (+ (at a 3) (* 10 (at b 3))) (+ (* 100 (len DAYS)) (+ (* 1000 (len (at NAMES 0))) (len NONE_YET)))))

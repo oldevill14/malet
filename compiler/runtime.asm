@@ -1060,7 +1060,9 @@ recover_told:
 again:
   cbz x2, again_done
   ldr w0, [x1], 4
-  str x0, [x20, x21, lsl 3]
+  ldr x3, [x28, x21, lsl 3]   ; its upper half was put in place at the start, see front in the compiler, and never changes
+  bfxil x3, x0, 0, 32         ; the holders are counted anew
+  str x3, [x20, x21, lsl 3]
   add x21, x21, 1
   sub x2, x2, 1
   b again

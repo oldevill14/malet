@@ -1,5 +1,7 @@
 # Malet manual for AI writers
 
+No room for this file? `06-one-page.md` is the one-page version.
+
 Malet is a small statically checked language. Source files end in `.mlt`. Everything is one parenthesised prefix expression; there is one way to write each thing. The rules are in `03-core-spec.md`; this file is enough to write programs.
 
 Commands, from the repository root (`core/ref.py` is the reference runner):
@@ -33,6 +35,7 @@ A file is a sequence of top-level forms: `fn`, `data`, `const`, `test`, `note` (
 | `(let NAME e)` | name a value for the rest of the block |
 | `(done c e)` | when c is true the block ends with e; nothing below is computed |
 | `(try NAME e)` | e is a `res`: on Err the block ends with that Err; else NAME is the Ok value |
+| `(check NAME e c else)` | e is `raw`: NAME is its bytes as `seq` in c and for the rest of the block; when c is false the block ends with else, which does not see NAME |
 
 Blocks stand at: the body of `fn` and of `test`, each `match` arm, the `e` of `par`, and the FINAL of a loop. A loop takes steps too (section 5). Every other place, including both branches of `if` and `check` and every argument, takes exactly one expression. Where a branch or an argument needs a name of its own, `let` and `try` also take the rest inside their brackets, `(let NAME e BLOCK)`: `(check s in c (let n (len s) (push s n)) "")`.
 ```mlt
@@ -58,13 +61,12 @@ value 107
 | `(fn main ((in raw)) seq ...)` | all input bytes in, the result bytes out, nothing added; also the way to print text without needing input (give it empty input) |
 | `(fn main ((disk files) (by actor)) (res int) ...)` | touches the outside; every parameter is a capability or `actor` |
 
-Input is `raw`: unreadable until `check` turns it into `seq`. `(refuse msg)` rejects the input (the message goes to stderr exactly as given, no newline added; always exit 2); it may stand only as the last expression of `main` (also through `if`, `check`, `match` and `let` there), or as `(done c (refuse msg))` in a block there; not after a `try` step, not in a loop, not in any other function.
+Input is `raw`: unreadable until `check` turns it into `seq`. `(refuse msg)` rejects the input (the message goes to stderr exactly as given, no newline added; always exit 2); it may stand only as the last expression of `main` (also through `if`, `check`, `match` and `let` there), or as the last part of a `done` or `check` step in a block there; not after a `try` step, not in a loop, not in any other function.
 ```mlt
 (fn main ((in raw)) seq
   (ensures true)
-  (check s in (> (len s) 0)
-    (push s 10)
-    (refuse "empty input")))
+  (check s in (> (len s) 0) (refuse "empty input"))
+  (push s 10))
 ```
 ```in
 hello
@@ -72,6 +74,7 @@ hello
 ```out
 hello
 ```
+Four parts are a step. With five, `(check NAME e c a b)`, `check` is one expression with both its values inside: a when c, else b. Use it where a block cannot stand.
 ```mlt
 (fn main ((in raw)) seq
   (ensures true)
@@ -91,7 +94,7 @@ A run ends one of five ways: `value`/output (exit 0), `stop` (run-time failure; 
 | `bool` | | `true` `false` |
 | `seq` | row of int; also all text, as UTF-8 bytes | `"abc"`, empty is `""` |
 | `raw` | unchecked bytes from outside | only received |
-| `(seq T)` | row of T; `(seq int)` is rejected, write `seq` | `(empty (seq T))` |
+| `(seq T)` | row of T; `(seq int)` is rejected, write `seq` | `(seq T a b)`, `(empty (seq T))` |
 | `(map K V)` | sorted table, unique keys, no `raw` in K | `(empty (map K V))` |
 | `(opt T)` | `(Some T)` or `(None)` | `(Some x)`, `(None T)` |
 | `(res T)` | `(Ok T)` or `(Err Fault)` | `(Ok x)`, `(Err T f)` |
@@ -120,8 +123,10 @@ Strings: printable ASCII and any non-ASCII such as Thai, directly. Escapes are o
 | `(let NAME e)` | step | NAME for the rest of the block |
 | `(done c e)` | step; c bool, e of the block's type | ends the block with e when c |
 | `(try NAME e)` | step; e `(res A)`, the block is `(res B)` | NAME = the Ok value, or ends the block with e's Err |
+| `(check NAME e c b)` | step; e raw; c bool, b of the block's type | NAME for c and the rest of the block, or ends the block with b |
 | `(len s)` | row or map | int |
 | `(at s i)` | row, or map (value of i-th key) | element; bad i stops |
+| `(seq T a b ...)` | a type, then any number of T, also none | the row of these values; `(seq int 1 2)` is a `seq` |
 | `(push s v)` | row of T, T | new row, v appended |
 | `(set s i v)` | row, int in range, T | new row |
 | `(empty TYPE)` | `(seq T)` or `(map K V)` | empty one (`""` for plain seq) |
@@ -136,7 +141,7 @@ Strings: printable ASCII and any non-ASCII such as Thai, directly. Escapes are o
 | `(match e ((CASE b ...) STEP ... a) ...)` | every case once, any order; `_` skips a field | same type from every arm |
 | `(Some e)` `(None T)` | | `(opt T)` |
 | `(Ok e)` `(Err T f)` | f is a Fault | `(res T)`; T is the Ok type |
-| `(check NAME e c a b)` | e raw; c bool | NAME is the bytes as `seq`, visible in c and a, NOT in b |
+| `(check NAME e c a b)` | e raw; c bool; a, b same type | one expression; NAME is the bytes as `seq`, visible in c and a, NOT in b |
 | `(refuse e)` | seq; tail of `main` | ends the program |
 | `(FN arg ...)` `(file.FN arg ...)` | declared types | result |
 | `(loop VAR lo hi ((ACC init) ...) STEP ... (next e ...) [FINAL])` | section 5 | first ACC, or FINAL |
@@ -152,7 +157,7 @@ Fields of a case and of `with` are computed in the order you write them; the `re
 `data` and `const`:
 ```shape
 (data NAME CASE ...)         ; CASE = (CNAME (FIELD TYPE) ... (requires BOOL) ...)
-(const NAME LITERAL)         ; a number, true, false or one string; no expressions
+(const NAME LITERAL)         ; a number, true, false, one string, or (seq T LITERAL ...); no other expressions
 ```
 A type with one case usually shares its name: `(data Point (Point (x int) (y int)))`. Types, cases, functions, constants and tests share one namespace; declare before use; no type can contain itself.
 
@@ -186,11 +191,12 @@ exit 0
 
 - VAR runs lo, lo+1, ... hi. **hi is included.** For a row: `0 (- (len s) 1)`. `hi < lo` means no rounds.
 - At least one accumulator. Each round runs the steps in order and ends at `(next e1 e2 ...)`, one per accumulator; all are computed from the old values, then replaced together.
-- The steps are `(let NAME e)`, `(done c e)` and `(try NAME e)`. `next` stands directly in the loop, never inside `if` or `match`: put the `if` inside `next`.
+- The steps are `(let NAME e)`, `(done c e)`, `(try NAME e)` and `(check NAME e c else)`. `next` stands directly in the loop, never inside `if` or `match`: put the `if` inside `next`.
 - Value of the loop: the first accumulator, or `FINAL` if given (a block after `next`; it sees the accumulators and the names outside the loop, not VAR and not the names made by the steps).
 - `(done c e)`: if c, the loop ends now with e (FINAL is skipped). e has the type of the loop's value.
 - `(try NAME e)`: on Err the loop ends with that Err (FINAL is skipped), so the loop's value must be a `res`.
-- `done` and `try` steps leave only their own loop: what stands around the loop is computed as usual, so a loop inside a `let` value may use both.
+- `(check NAME e c else)`: if c is false, the loop ends now with else (FINAL is skipped).
+- `done`, `try` and `check` steps leave only their own loop: what stands around the loop is computed as usual, so a loop inside a `let` value may use them.
 - Running out of rounds is silent: make the value say "not found / not finished".
 
 Search with `done` (index of the first x, or None):
@@ -229,7 +235,7 @@ Two accumulators and FINAL (mean):
     (next (+ sum (at s i)) (+ n 1))
     (/ sum n)))
 (fn main () int (ensures true)
-  (mean (push (push (push "" 10) 20) 60)))
+  (mean (seq int 10 20 60)))
 ```
 ```out
 value 30
@@ -318,7 +324,7 @@ To leave a function early, use the steps `(done c e)` and `(try NAME e)`. In a l
 ```out
 value 407
 ```
-`done` and `try` steps are allowed only where ending the block ends the function, the test or the loop: the body itself, FINAL, a loop step, a `match` arm that is last in such a place, and inside `(let NAME e BLOCK)` or `(try NAME e BLOCK)` in a last `if`/`check` branch. In the value of a `let`, the `e` of `par`, a condition or an argument they are rejected, because they would read as "return" and not return. There write `(if c e REST)` or `(try NAME e BLOCK)`, which are expressions, or move the steps into a function.
+`done`, `try` and `check` steps are allowed only where ending the block ends the function, the test or the loop: the body itself, FINAL, a loop step, a `match` arm that is last in such a place, and inside `(let NAME e BLOCK)` or `(try NAME e BLOCK)` in a last `if`/`check` branch. In the value of a `let`, the `e` of `par`, a condition or an argument they are rejected, because they would read as "return" and not return. There write `(if c e REST)`, `(try NAME e BLOCK)` or `(check NAME e c REST else)`, which are expressions, or move the steps into a function.
 ```mlt
 (fn main () int (ensures true)
   (let x (match (Some 5) ((Some n) (done (> n 3) 1) n) ((None) 0)))
@@ -342,9 +348,8 @@ Text is a `seq` of bytes. `(at "A" 0)` is 65; space 32, newline 10, `0` 48, comm
     (next (push out (at b i)))))
 (fn main ((in raw)) seq
   (ensures true)
-  (check name in (< (len name) 100)
-    (append (append "hi " name) "\0a")
-    (refuse "name too long")))
+  (check name in (< (len name) 100) (refuse "name too long"))
+  (append (append "hi " name) "\0a"))
 ```
 ```in
 mali
@@ -353,11 +358,36 @@ mali
 hi mali
 
 ```
+A row with known values is written directly, `(seq T a b ...)`, type first, also as a constant and inside another row:
+```mlt
+(const DAYS (seq int 31 28 31))
+(const GROUPS (seq (seq seq) (seq seq "ann" "bo") (seq seq)))
+(data Line (Line (sku seq) (qty int)))
+(fn main () int
+  (ensures true)
+  (let lines (seq Line (Line (sku "tea") (qty 2)) (Line (sku "cup") (qty (at DAYS 1)))))
+  (+ (get (at lines 1) qty) (len (at GROUPS 0))))
+```
+```out
+value 30
+```
+Where a type stands, `(seq T)` is the type; where a value stands it is the empty row. Without the type it is rejected:
+```mlt
+(fn main () int (ensures true) (at (seq 5 6) 0))
+```
+```out
+reject
+what: bad-form
+where: 1:36 main body
+why: the first part of seq is 5, which is not a type
+want: (seq TYPE E ...): the type of one value, then the values
+fix: put the type of the values before 5 at 1:41, as in (seq int 1 2 3)
+```
 A map keeps its keys sorted by `compare`. Walk it with `(mkey m i)` and `(at m i)`.
 ```mlt
 (fn main () int
   (ensures true)
-  (let words (push (push (push (empty (seq seq)) "b") "a") "b"))
+  (let words (seq seq "b" "a" "b"))
   (let counts
     (loop i 0 (- (len words) 1) ((m (empty (map seq int))))
       (let w (at words i))
@@ -369,7 +399,7 @@ A map keeps its keys sorted by `compare`. Walk it with `(mkey m i)` and `(at m i
 ```out
 value 317
 ```
-Rows of data: `(empty (seq Line))`, `push`, `at`, `set`. To change one field of one element: `(set rows i (with (at rows i) (qty 2)))`. There is no sort or slice for rows: use a map for ordering, `std/text.slice` for bytes.
+Rows of data: `(seq Line ...)`, `push`, `at`, `set`. To change one field of one element: `(set rows i (with (at rows i) (qty 2)))`. There is no sort or slice for rows: use a map for ordering, `std/text.slice` for bytes.
 
 **Changing a big value in place.** `push` and `set` do not copy a row that nobody else holds, also when it stands in a field, in an element of a row or in both: `(with st (items (set (get st items) i x)))` and `(set rows i (push (at rows i) x))` cost the same for 10 and for 1,000,000 elements. A row that is the value of a map is the exception: `set` inside it, `(mput m k (set v i x))` with `v` from `(mget m k)`, copies the whole row each time. When such a row is long, keep the rows in a `(seq seq)` and only the index of the row in the map. A row that is still used later under its old name is copied once by the `set`.
 
@@ -394,7 +424,7 @@ To split a total so that the parts add up exactly, round the running total, not 
     (- (muldiv total upto all down)
        (muldiv total (- upto (at weights i)) all down))))
 (fn main () int (ensures true)
-  (let w (push (push (push "" 1) 1) 1))
+  (let w (seq int 1 1 1))
   (+ (* 10000 (share 100 w 0)) (+ (* 100 (share 100 w 1)) (share 100 w 2))))
 ```
 ```out
@@ -450,9 +480,9 @@ value 1070
 **Without Python: `tools/join.mlt`** is the same tool written in Malet: the same bytes out, and a refusal is one line `PATH:LINE:COLUMN WHAT: WHY`, exit 2, nothing on stdout. Build it from the copy that is already joined (`mc` is the compiler):
 ```sh
 mc < tools/join-joined.mlt > join && chmod +x join   # tools/join.mlt, already joined
-./join --grant root=. --grant out=term --grant start=app --log /tmp/join.log > joined.mlt
+./join --grant root=. --grant out=term --grant start=app > joined.mlt
 ```
-`root` is the project folder, `start` the PATH of the start file. `--log` is asked of every program with `files`, also one that only reads; this one writes no entry in it, so name any file that is not under `root`. Links are refused, also those that stay under the root (`ref.py --root` takes those).
+`root` is the project folder, `start` the PATH of the start file. It only reads, so it needs no `--log`. Links are refused, also those that stay under the root (`ref.py --root` takes those).
 
 **Code of others** is a folder under the root, such as `lib/shop/`, used like your own: `(use lib/shop/vat)`. To trust exactly the files you have read, put a file `pins` (no `.mlt`) at the root: lines `HASH PATH`, sorted by PATH, HASH being the SHA-256 of the file as `shasum -a 256` gives it.
 ```mlt file=lib/shop/vat
@@ -773,7 +803,7 @@ Nothing is given unless granted, one `--grant NAME=VALUE` per parameter name of 
 
 | Parameter type | VALUE |
 |---|---|
-| files | existing folder; also pass `--log FILE` outside it |
+| files | existing folder; also pass `--log FILE` outside it when `create` or `replace` stands anywhere in the joined program outside its tests, called or not |
 | store | journal file (created, with a `.lock` file beside it that stays; one program at a time) |
 | clock, random, gate, term | the word itself: `t=clock`, `me=term` |
 | actor | a non-empty name |
@@ -788,9 +818,8 @@ A POST or PUT without `Content-Length` (also a chunked one) gets 411 before the 
 (fn main ((disk files) (by actor)) (res int) (ensures true)
   (try n (do disk create by "note.txt" "hi"))
   (try got (do disk read "note.txt"))
-  (check s got (= (len s) n)
-    (Ok n)
-    (Err int (Fault (code 100) (what "short file")))))
+  (check s got (= (len s) n) (Err int (Fault (code 100) (what "short file"))))
+  (Ok n))
 ```
 ```out
 ```
@@ -976,7 +1005,7 @@ reject
 what: bad-form
 where: 1:52 main body
 why: (if (> i 1) (next (+ s i)) (next s))
-want: the steps of a loop: (let NAME E), (done C E) or (try NAME E), then (next E)
+want: the steps of a loop: (let NAME E), (done C E), (try NAME E) or (check NAME RAW COND ELSE), then (next E)
 fix: put the if inside (next E) as the value of one E, or leave the loop with (done C E) before next
 ```
 Right:
@@ -1087,7 +1116,7 @@ Right:
 ```out
 value 2
 ```
-**13. Reading `raw` directly** (and `s` exists only in the `c` and `a` parts of `check`, so the else part is `""` or `refuse`)
+**13. Reading `raw` directly** (and `s` does not exist in the else part of `check`, so that part is `""` or `refuse`)
 ```mlt
 (fn main ((in raw)) seq (ensures true)
   (push in 10))
@@ -1151,11 +1180,11 @@ value 1
 ## 17. Where programs run
 
 - **Reference runner** (`core/ref.py`): everything in this manual; `par` runs one element after another.
-- **Native compiler** (`compiler/compiler.mlt`, macOS ARM64): data types, rows, `map`, text and several files (join first), including all of `std`. Storage is given back while the program runs. It checks capabilities, `test` and services by all rules and leaves the tests out of the executable. A `main` that takes `files`, `store`, `clock`, `random`, `net`, `term` and actors compiles, and so does a service (`start` and `turn`). For `fetch` and `ask` the executable starts `/usr/bin/curl` of the system, one process for each call, so DEST can be seen in the list of processes: put a secret in BYTES, not in DEST. At most 64 `ask` are under way at once, the rest waits in line and its WAIT starts when it is sent. A `main` that takes `gate` gets `limit`, exit 2; run it with `core/ref.py`. `par` uses the cores of the machine when the work is big enough (section 18), also in a service. Build it once, then feed it a program; it writes the executable to stdout:
+- **Native compiler** (`compiler/compiler.mlt`, macOS ARM64): data types, rows, `map`, text and several files (join first), including all of `std`. Storage is given back while the program runs. It checks capabilities, `test` and services by all rules and leaves the tests out of the executable. A `main` that takes `files`, `store`, `clock`, `random`, `net`, `term` and actors compiles, and so does a service (`start` and `turn`). For `fetch` and `ask` the executable starts `/usr/bin/curl` of the system, one process for each call, so DEST can be seen in the list of processes: put a secret in BYTES, not in DEST. Ctrl-C, SIGTERM and SIGHUP end that process with the program; after SIGKILL it can go on until WAIT is over. At most 64 `ask` are under way at once, the rest waits in line and its WAIT starts when it is sent. A `main` that takes `gate` gets `limit`, exit 2; run it with `core/ref.py`. `par` uses the cores of the machine when the work is big enough (section 18), also in a service. Build it once, then feed it a program; it writes the executable to stdout:
 ```sh
-python3 core/ref.py --in compiler/compiler.mlt compiler/compiler.mlt > mc && chmod +x mc
+(cd seed && ./build.sh seed06) && seed/seed06 < compiler/boot.mlt && ./out < compiler/compiler.mlt > mc && chmod +x mc
 ./mc < joined.mlt > app && chmod +x app && ./app
-./app --grant disk=/tmp/box --grant by=mali --log /tmp/box.log   # when main has capabilities
+./app --grant disk=/tmp/box --grant by=mali --log /tmp/box.log   # when main has capabilities; --log only if it can create or replace files
 ./app --grant db=/tmp/notes --grant g=gate --grant out=8080      # when it is a service; prints: ready 127.0.0.1:8080
 ```
   Such an executable takes `--grant NAME=VALUE` and `--log FILE` as in section 13, with the same reports and exit codes; a service also `--tick`, `--wait` and `--most`. Its journals (`store` and `--log`) are those of `ref.py`: either can open what the other wrote. After a stop any executable prints `stop` (to stdout when `main` takes no `raw` and no capability, else to stderr), then to stderr the lines `what:` and `where:` of section 14. In a service that drops the round, as with `ref.py`: the request gets 500, the state and the journal stay, and the service goes on. It holds 64 connections at a time; more of them wait until one ends, at most `--wait` for a silent one.
@@ -1228,7 +1257,7 @@ Right: `(let n (do db size))` as a step, then `(par i 1 3 (+ i n))`.
 
 `python3 core/ref.py --in app.mlt tools/format.mlt > new.mlt` writes the program in its one form and layout (or build it with `mc`: 1 MB in well under a second). The program means the same. There are no options. Besides spaces and line ends it changes three things, which also converts programs written in the older, nested form:
 
-- Where a block may stand, a `let` or `try` that is the last part and has its rest inside it becomes a step, and its rest follows it: `(let a 1 (let b 2 (+ a b)))` becomes `(let a 1) (let b 2) (+ a b)`. `try` only where the step is allowed (section 6). The same for `let`, `done` and `try` among the steps of a loop. Elsewhere, in a branch of `if` or an argument, `let` and `try` keep their rest inside, and that rest is a block. An `if` never becomes a `done`: that choice is yours.
+- Where a block may stand, a `let` or `try` that is the last part and has its rest inside it becomes a step, and its rest follows it: `(let a 1 (let b 2 (+ a b)))` becomes `(let a 1) (let b 2) (+ a b)`. `try` only where the step is allowed (section 6). The same for `let`, `done` and `try` among the steps of a loop. Elsewhere, in a branch of `if` or an argument, `let` and `try` keep their rest inside, and that rest is a block. An `if` never becomes a `done`, and a `check` with five parts never one with four: that choice is yours.
 - `(and a (and b c))` becomes `(and a b c)`, and the same for `or`. An `and` that is not the last part of the other stays.
 - `)` left over after a complete declaration disappear.
 
@@ -1236,7 +1265,7 @@ The order of fields and arms stays as you wrote it. The layout:
 
 1. A form that ends within the first 100 characters of its line stands on one line. A Thai vowel or tone mark above or below is a character too. Closing brackets that follow the form count. A form with a step in it never does: each step, and what follows it, has a line of its own.
 2. A longer form is broken: its first parts stay on its line, each other part gets a line of its own, 2 spaces further in. What may stay:
-   `fn` name, parameters, result type; `let` `try` name and value; `loop` up to the accumulators; `par` `check` the 3 parts before the body; `test` name and fakes; `const` name and value; `match` the value; `data` the name (and a single case); `if` `done` the condition and the next part; a match arm only its pattern; any other form as many parts as fit. `requires` always starts a line.
+   `fn` name, parameters, result type; `let` `try` name and value; `loop` up to the accumulators; `par` `check` the 3 parts before the body; `test` name and fakes; `const` name and value; `match` the value; `data` the name (and a single case); `if` `done` the condition and the next part; a match arm only its pattern; a row `(seq T a b)` the type; any other form as many parts as fit. `requires` always starts a line.
 3. The first part that does not fit starts a line, and so do all after it. Only a part that is too long for a line of its own may start on the line of its parent and be broken there: any part named in rule 2 except the second of `if` `done`; for any other form just its first part (a word or text in such a place always stays). It starts there only after at most 50 characters. Its own parts then stand 2 further in than its parent's, or level with them when it is the last part.
 4. Chains do not move right: when the third part of a broken `let` `try` `if` `done` is its last and is one of these four again, it starts below its parent, in the same column. The same for `and` in `and` and `or` in `or`.
 5. No line is indented by more than 60 spaces, however deep the program is.
@@ -1265,4 +1294,19 @@ A text that never closes, holds a tab or line end, has a `\5c` without two hex d
     (next none)))
 
 (fn main () int (ensures true) (match (first_between "\05\0c") ((Some n) n) ((None) 0)))
+```
+A row that does not fit on its line has one value per line:
+```mlt format
+(const PRICES (seq (seq seq) (seq seq "a very long name of a thing for sale" "another long name") (seq seq "small")))
+(fn main ((in raw)) seq (ensures true) (check s in (> (len s) 0) "") (push s (len PRICES)))
+```
+```out
+(const PRICES (seq (seq seq)
+  (seq seq "a very long name of a thing for sale" "another long name")
+  (seq seq "small")))
+
+(fn main ((in raw)) seq
+  (ensures true)
+  (check s in (> (len s) 0) "")
+  (push s (len PRICES)))
 ```

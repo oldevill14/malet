@@ -151,9 +151,14 @@
 (const K_TOP 69)
 (const K_TYPE 70)
 (const K_WANT 71)
+(const K_GUARD 72)
+(const K_ROWED 73)
+
+(note "What the checker knows of a constant is one number: its value's place in the source, times this, and its type.")
+(const PLACED 1000000)
 
 (note "The forms of the words from len to par that need one, each after its word.")
-(const FORMS "len E|at E I|push E V|set E I V|get E FIELD|with E (FIELD V) ...|match E ((CASE BIND ...) E) ...|empty TYPE|Some E|None TYPE|Ok E|Err TYPE FAULT|try NAME E BODY|mget M K|mput M K V|mdel M K|mkey M I|compare A B|muldiv A B C ROUND|par NAME A B E|")
+(const FORMS "len E|at E I|push E V|set E I V|get E FIELD|with E (FIELD V) ...|match E ((CASE BIND ...) E) ...|empty TYPE|Some E|None TYPE|Ok E|Err TYPE FAULT|try NAME E BODY|mget M K|mput M K V|mdel M K|mkey M I|compare A B|muldiv A B C ROUND|par NAME A B E|seq TYPE E ...|")
 (const NAME_RULE "a name of letters, digits and _, not starting with a digit, not a reserved word")
 (const LOCAL_RULE "a name of letters, digits and _, not starting with a digit, and not true, false, result, requires or ensures")
 (const TYPE_FORM "int, bool, seq, raw, a data type declared earlier, (seq TYPE), (map TYPE TYPE), (opt TYPE) or (res TYPE)")
@@ -163,7 +168,7 @@
 (const TEST_FORM "(test NAME ((NAME (fake CAPABILITY E ...)) ...) E)")
 (const TEXT_RULE "\22 then characters 32..126 except \22 and \5c, visible characters above 127, or \5chh (two of 0-9 a-f) for any other byte, then \22 and a space, bracket or line end")
 (const ALL 1000000000)
-(const EXPRESSIONS "an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, par, do, a case, or a function call")
+(const EXPRESSIONS "an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, par, seq, do, a case, or a function call")
 
 (fn join ((a seq) (b seq)) seq
   (ensures (= (len result) (+ (len a) (len b))))
@@ -772,7 +777,10 @@
   (let end (close g x)
     (loop round x end ((i (+ x 1))) (let n (after g i) (done (>= n end) i (next n))))))
 
-(fn is_step ((h int)) bool (ensures true) (or (= h LET) (or (= h DONE) (= h TRY))))
+(fn is_step ((h int)) bool (ensures true) (or (or (= h LET) (= h CHECK)) (or (= h DONE) (= h TRY))))
+
+(note "The number of parts, the first word too, of the step h when its rest follows it.")
+(fn step_size ((h int)) int (ensures true) (if (= h CHECK) 5 3))
 
 (note "The steps of the loop x and then the form that ends them, also those inside a let, done or try; then the token after them, where FINAL starts, or -1; then a part that follows them inside a let, done or try, or -1.")
 (fn walk ((g Text) (x int)) seq
@@ -782,11 +790,13 @@
     (let q (after g p)
     (let h (head g p)
     (let n (if (is_step h) (parts g p) 0)
-    (done (and (!= n 3) (and (>= final 0) (!= (id g q) -2))) (push (push row final) q)
-    (let final_2 (if (and (!= n 3) (< final 0)) q final)
+    (let flat (= n (step_size h))
+    (done (and (not flat) (and (>= final 0) (!= (id g q) -2))) (push (push row final) q)
+    (let final_2 (if (and (not flat) (< final 0)) q final)
     (let on (push row p)
-    (done (and (!= n 3) (or (< n 4) (and (> n 4) (= h DONE)))) (push (push on final_2) -1)
-      (next on final_2 (if (= n 3) q (part g p 3)))))))))))
+    (done (and (not flat) (or (or (< n 4) (= h CHECK)) (and (> n 4) (= h DONE))))
+      (push (push on final_2) -1)
+      (next on final_2 (if flat q (part g p 3))))))))))))
     ""))
 
 (note "The first token of FINAL, -1 without one; row is the walk of the loop.")
@@ -805,7 +815,7 @@
       (loop k 0 (- (len row) 3) ((no false))
         (let p (at row k)
         (let h (head g p)
-        (done (and (or (= h LET) (= h TRY)) (and (> (parts g p) 1) (= (id g (+ p 2)) (id g x))))
+        (done (and (or (= h LET) (or (= h TRY) (= h CHECK))) (and (> (parts g p) 1) (= (id g (+ p 2)) (id g x))))
           true
           (next no)))))))))))
 
@@ -1187,7 +1197,7 @@
   (let k (key g w x)
   (if (= (len k) 0) (go (key_wrong g w x) "")
   (let t (look (get w consts) k)
-  (if (>= t 0) (gives w (% t 4))
+  (if (>= t 0) (gives w (% t PLACED))
   (let j (if (or (starts s 0 "-") (starts s 0 "+")) 1 0)
   (if (or (starts s j "0x") (starts s j "0X"))
     (go (deny g w x "bad-number" s
@@ -1225,11 +1235,14 @@
 
 (fn step_form ((h int)) seq
   (ensures true)
-  (if (= h LET) "(let NAME E)" (if (= h DONE) "(done C E)" "(try NAME E)")))
+  (if (= h LET) "(let NAME E)"
+  (if (= h DONE) "(done C E)" (if (= h TRY) "(try NAME E)" "(check NAME RAW COND ELSE)"))))
 
 (fn whole_form ((h int)) seq
   (ensures true)
-  (if (= h LET) "(let NAME E REST)" (if (= h DONE) "(if C E REST)" "(try NAME E REST)")))
+  (if (= h LET) "(let NAME E REST)"
+  (if (= h DONE) "(if C E REST)"
+  (if (= h TRY) "(try NAME E REST)" "(check NAME RAW COND REST ELSE)"))))
 
 (note "A step, or next, where it cannot stand. more: other parts of a block follow it.")
 (fn stray ((g Text) (w World) (x int) (more bool)) World
@@ -1241,10 +1254,21 @@
     (deny g w x "bad-form" "next is not directly among the steps of a loop"
       "next only as the end of the steps of its loop"
       "choose the values inside next, as (next (if C A B) ...), and write it directly in the loop")
-  (let two (say "2 parts after \01: \02, and then the rest of the block" s (step_form h) "")
+  (let two (say "\03 parts after \01: \02, and then the rest of the block" s (step_form h)
+      (number (- (step_size h) 1)))
+  (if (and (= h CHECK) (!= n 5))
+    (if (and more (= n 6))
+      (deny g w x "bad-form" "this check has both its values inside it, and more follows it" two
+        (say "write the check at \01 as \02, and its fourth part after it" (spot g x) (step_form h)
+          ""))
+      (deny g w x "wrong-count" (say "check has \01 parts after it" (number (- n 1)) "" "")
+        (if more two
+          (join "5 parts after check: (check NAME RAW COND A B); or, as a step of a block, 4: "
+            (step_form h)))
+        ""))
   (if (or (< n 3) (and (= h DONE) (> n 4)))
     (deny g w x "wrong-count" (say "\01 has \02 parts after it" s (number (- n 1)) "") two "")
-  (if (= n 3)
+  (if (= n (step_size h))
     (deny g w x "bad-form" (join (short g x) " is a step, and here one expression must be")
       (say "\01 only in a block; as one expression \02" (step_form h) (whole_form h) "")
       (write_at g (whole_form h) x))
@@ -1253,7 +1277,7 @@
       (say "close the \01 at \02 after its second part, and write the rest after it" s (spot g x)
         ""))
     (deny g w x "bad-form" "done has its rest inside it, and is not among the steps of a loop" two
-      (where_is g "write if in place of done at " x)))))))))))
+      (where_is g "write if in place of done at " x))))))))))))
 
 (note "The form x that ends the steps of the loop c.")
 (fn ck_ending ((g Text) (w World) (x int) (c int)) Out
@@ -1273,22 +1297,23 @@
           (done (= j n) out
             (next (join out (sub y 0 (seen_type w (id g (+ p 1))) K_N_ACC (+ p 1))) (after g y)
               (after g p))))))
-  (if (and (is_step h) (!= n 2)) (go (stray g w x false) "")
+  (let flat (and (is_step h) (= (+ n 1) (step_size h)))
+  (if (and (is_step h) (not (or flat (and (= h CHECK) (= n 5))))) (go (stray g w x false) "")
   (let s (if (< h 0) "" (word g (+ x 1)))
   (let form (push (loop j 1 size ((out "(next")) (next (join out " E"))) 41)
-  (let want (join "the steps of a loop: (let NAME E), (done C E) or (try NAME E), then " form)
-  (if (is_step h)
+  (let want (join "the steps of a loop: (let NAME E), (done C E), (try NAME E) or (check NAME RAW COND ELSE), then " form)
+  (if flat
     (go (deny g w x "bad-form" "the steps of this loop end without next" want
         (say "add \01 after the \02 at \03" form s (spot g x)))
       "")
     (go (deny g w x "bad-form" (short g x) want
         (if (or (= h IF) (or (= h MATCH) (= h CHECK)))
-          (say "put the \01 inside \02 as the value of one E, or leave the loop with (done C E) before next"
+          (say "put the \01 inside \02 as the value of one E, or leave the loop with \03 before next"
             s
             form
-            "")
+            (step_form (if (= h CHECK) CHECK DONE)))
           (say "write \01, or a step before it, at \02" form (spot g x) "")))
-      ""))))))))))))
+      "")))))))))))))
 
 (note "One part of a block, see block.")
 (fn ck_block ((g Text) (w World) (x int) (flags int) (t int) (c int)) Out
@@ -1297,26 +1322,30 @@
   (let n (if (is_step h) (parts g x) 0)
   (let y (+ x 2)
   (let looped (= (head g c) LOOP)
-  (let nested (and (> n 3) (if looped (or (!= h DONE) (= n 4)) (>= flags 8)))
+  (let flat (= n (step_size h))
+  (let nested
+    (and (and (> n 3) (!= h CHECK)) (if looped (or (!= h DONE) (= n 4)) (>= flags 8)))
   (let last (and (not nested) (= (id g (after g x)) -2))
-  (if (and looped (and (not nested) (or last (!= n 3)))) (ck_ending g w x c)
+  (if (and looped (and (not nested) (or last (not flat)))) (ck_ending g w x c)
   (if last
-    (if (!= n 3)
+    (if (not flat)
       (go w
         (join (ck x (band flags 3))
-          (if (or (>= flags 4) (= (head g c) DONE)) (does K_LAST x flags t c) "")))
+          (if (or (>= flags 4) (or (= (head g c) DONE) (= (head g c) CHECK))) (does K_LAST x flags t c) "")))
     (let v (if (= h DONE) w (fresh g w y 1))
       (go (if (not (fine v)) v
           (deny g w x "bad-form"
             (join (word g (+ x 1)) " is the last part of its block, so the block has no value")
             "steps, then one last expression that gives the value"
             (say (if (= h DONE) "add the value when \01 is false after the \02 at \03"
-                "add the expression that uses \01 after the \02 at \03")
+              (if (= h CHECK)
+                "add the expression that uses \01 after the \02 at \03, or, if its last part is the value when COND is true, add the value when COND is false as a fifth part"
+                "add the expression that uses \01 after the \02 at \03"))
               (short g y)
               (word g (+ x 1))
               (spot g x))))
         "")))
-  (if (and (!= n 3) (not nested))
+  (if (and (not flat) (not nested))
     (go (if (or (> n 0) (= h NEXT)) (stray g w x true)
         (if (or (= h REQUIRES) (= h ENSURES))
           (deny g w x "bad-form" (join (word g (+ x 1)) " after the body has begun")
@@ -1324,7 +1353,7 @@
             (say "move the \01 at \02 before the first step" (word g (+ x 1)) (spot g x) ""))
           (deny g w x "bad-form"
             (join (short g x) " is not the last part of its block, and nothing uses its value")
-            "steps (let NAME E), (done C E) or (try NAME E), then one last expression"
+            "steps (let NAME E), (done C E), (try NAME E) or (check NAME RAW COND ELSE), then one last expression"
             (say "write (let NAME E) with this as E at \01, or remove it" (spot g x) "" ""))))
       "")
   (if (and (!= h LET) (and (= (band flags 3) 0) (< flags 8)))
@@ -1337,32 +1366,49 @@
   (if (= h DONE)
     (go w (join (need y T_BOOL) (join (ck (after g y) (band flags 3)) (does K_DONED x flags t c))))
   (let v (fresh g w y 1)
-  (if (fine v) (go w (join (ck (after g y) 0) (does K_BOUND x flags t c))) (go v "")))))))))))))))
+  (if (not (fine v)) (go v "")
+  (if (= h CHECK) (go w (join (need (after g y) T_RAW) (does K_GUARD x flags t c)))
+    (go w (join (ck (after g y) 0) (does K_BOUND x flags t c)))))))))))))))))))
 
-(fn next_part ((g Text) (x int)) int (ensures true) (if (= (parts g x) 3) (after g x) (part g x 3)))
+(fn next_part ((g Text) (x int)) int (ensures true) (if (= (parts g x) (step_size (head g x))) (after g x) (part g x 3)))
 
 (note "Why the form c wants its type.")
 (fn type_from ((g Text) (c int)) seq
   (ensures true)
   (let h (head g c)
   (if (= h DONE) (where_is g "the type of the done at " c)
+  (if (= h CHECK) (where_is g "the type of the ELSE of the check at " c)
   (if (= h FN) (join "the declared result type of " (word g (+ c 2)))
   (if (= h TEST) "the last part of test"
   (if (>= (final_of g (walk g c)) 0) "the type of FINAL of this loop"
-    (join "the type of the first accumulator " (word g (+ (part g c 4) 2)))))))))
+    (join "the type of the first accumulator " (word g (+ (part g c 4) 2))))))))))
 
-(note "After the value of the done x, of the type ret.")
+(note "After the value of the done x, or of the ELSE of the check x, of the type ret.")
 (fn ck_doned ((g Text) (w World) (x int) (flags int) (t int) (c int) (ret int)) Out
   (ensures true)
-  (let y (after g (+ x 2))
+  (let guard (= (head g x) CHECK)
+  (let y (if guard (part g x 4) (after g (+ x 2)))
   (if (and (>= t 0) (!= ret t))
     (go (deny g w y "wrong-type" (said g w y ret)
-        (say "\01 for done, \02" (type_text g w t) (type_from g c) "")
+        (say "\01 for \03, \02" (type_text g w t) (type_from g c)
+          (if guard "the ELSE of check" "done"))
         "")
       "")
   (if (and (>= flags 4) (!= (fact w ret 0) RES))
-    (go (deny g w y "wrong-type" (said g w y ret) "(res T) for a done after a try" "") "")
-    (go w (if (< t 0) (block (next_part g x) flags ret x) (block (next_part g x) flags t c)))))))
+    (go (deny g w y "wrong-type" (said g w y ret)
+        (say "(res T) for \01 after a try" (if guard "the ELSE of a check" "a done") "" "")
+        "")
+      "")
+  (let rest (if (< t 0) (block (next_part g x) flags ret x) (block (next_part g x) flags t c))
+    (if guard (go (bind g w (+ x 2) T_SEQ) (join rest (does K_END (+ x 2) 0 0 0))) (go w rest))))))))
+
+(note "After the raw of the check x, a step: its condition, which sees the name, then its ELSE, which does not.")
+(fn ck_guard ((g Text) (w World) (x int) (flags int) (t int) (c int)) Out
+  (ensures true)
+  (go (bind g w (+ x 2) T_SEQ)
+    (join (sub (part g x 3) 0 T_BOOL K_N_CHECK 0)
+      (join (does K_END (+ x 2) 0 0 0)
+        (join (ck (part g x 4) (band flags 3)) (does K_DONED x flags t c))))))
 
 (note "After the value of the let or try x, of the type ret.")
 (fn ck_bound ((g Text) (w World) (x int) (flags int) (t int) (c int) (ret int)) Out
@@ -1392,7 +1438,7 @@
   (ensures true)
   (if (and (>= flags 4) (!= (fact w ret 0) RES))
     (go (deny g w x "wrong-type" (said g w x ret) "(res T) for the body of try" "") "")
-  (if (and (= (head g c) DONE) (!= ret t))
+  (if (and (or (= (head g c) DONE) (= (head g c) CHECK)) (!= ret t))
     (go (deny g w x "wrong-type" (said g w x ret)
         (say "\01, \02" (type_text g w t) (type_from g c) "")
         "")
@@ -1504,7 +1550,13 @@
         NARROW_FORM
         "")
       "")
-    (go w (join (ck b 0) (does K_NARROWED x t wanted 0))))))))
+  (let place (look (get w consts) (key g w b))
+  (if (and (>= place 0) (is_list g (/ place PLACED)))
+    (go (deny g w b "bad-form" (join (word g b) " is a constant written as a row, not as a text")
+        NARROW_FORM
+        "")
+      "")
+    (go w (join (ck b 0) (does K_NARROWED x t wanted 0))))))))))
 
 (note "The bytes of the text token x.")
 (fn text_bytes ((g Text) (x int)) seq
@@ -1585,7 +1637,7 @@
         "a text for narrow"
         "")
       "")
-  (let s (text_bytes g (if (= (id g b) -3) b (/ (look (get w consts) (key g w b)) 4)))
+  (let s (text_bytes g (if (= (id g b) -3) b (/ (look (get w consts) (key g w b)) PLACED)))
   (let more (is_list g a)
   (if (if (= t T_FILES) (is_folder s) (if more (net_part_ok s) (net_start_ok s)))
     (cap_is g w x t wanted)
@@ -1683,15 +1735,54 @@
       (join (does K_CAP a -1 0 0)
         (if (= h FAILED) (give T_BOOL) (join (give T_SEQ) (does K_MAKE SEQ 0 0 0)))))))))))))))))
 
+(note "Is the list x written as a type? (seq T a) is a row, a value.")
+(fn a_type ((g Text) (x int)) bool
+  (ensures true)
+  (let h (head g x)
+    (or (and (= h SEQ) (= (parts g x) 2)) (or (= h MAP) (or (= h OPT) (= h RES))))))
+
+(note "The first part of a row must be a type. A value there is a type that was forgotten.")
+(fn ck_row ((g Text) (w World) (x int)) Out
+  (ensures true)
+  (if (= (parts g x) 1)
+    (go (deny g w x "wrong-count" "seq has 0 parts after it" (form_of "seq") "") "")
+  (let a (+ x 2)
+  (let i (id g a)
+  (let c (if (is_list g a) 0 (at (word g a) 0))
+  (let value
+    (if (is_list g a) (not (a_type g a))
+      (or (or (or (= i TRUE) (= i FALSE)) (or (= c 34) (or (= c 43) (or (= c 45) (is_digit c)))))
+        (and (>= (seen_type w i) 0)
+          (not (or (or (= i ACTOR) (and (>= i INT) (<= i RAW))) (has (get w kinds) (key g w a)))))))
+  (if value
+    (go (deny g w x "bad-form"
+        (say "the first part of seq is \01, which is not a type" (short g a) "" "")
+        "(seq TYPE E ...): the type of one value, then the values"
+        (say "put the type of the values before \01 at \02, as in (seq int 1 2 3)" (short g a)
+          (spot g a)
+          ""))
+      "")
+    (go w (join (does K_TYPE a 0 0 0) (does K_ROWED a 0 0 0))))))))))
+
+(note "The rest of the row whose type stands at a, when the type is t.")
+(fn ck_rowed ((g Text) (w World) (a int) (t int)) Out
+  (ensures true)
+  (let o (if (= t T_INT) (gives w T_SEQ) (make w SEQ t))
+    (go (get o w)
+      (loop round a (count g) ((out "") (y (after g a)))
+        (done (= (id g y) -2) (join out (give (get o ret)))
+          (next (join out (need y t)) (after g y)))))))
+
 (fn ck_form ((g Text) (w World) (x int) (tail int)) Out
   (ensures true)
   (let h (id g (+ x 1))
   (if (< h 0) (go (deny g w x "bad-form" (short g x) "(WORD part ...)" "") "")
   (if (> h OTHER) (ck_user g w x)
   (let n (- (parts g x) 1)
-  (if (or (is_step h) (= h NEXT))
-    (if (or (< n 3) (or (= h DONE) (= h NEXT))) (go (stray g w x false) "")
+  (if (or (= h NEXT) (and (is_step h) (not (and (= h CHECK) (= n 5)))))
+    (if (or (< n 3) (or (= h CHECK) (or (= h DONE) (= h NEXT)))) (go (stray g w x false) "")
       (go w (block x (+ tail 8) -1 0)))
+  (if (= h SEQ) (ck_row g w x)
   (let k (arity h)
   (if (and (>= k 0) (if (= h PAR) (< n k) (!= n k))) (go (count_wrong g w x k) "")
   (let a (+ x 2)
@@ -1770,7 +1861,7 @@
   (if (= h MULDIV)
     (go w (join (need a T_INT) (join (need b T_INT) (join (need c T_INT) (does K_ROUND d 0 0 0)))))
     (go (deny g w x "bad-form" (join (word g (+ x 1)) " cannot start an expression") EXPRESSIONS "")
-      "")))))))))))))))))))))))))))))))
+      ""))))))))))))))))))))))))))))))))
 
 (note "Goes on when the row or map that h needs has the type t.")
 (fn ck_of ((g Text) (w World) (x int) (h int) (t int)) Out
@@ -2210,6 +2301,34 @@
       (join (ck (+ q 3) 0) (does K_FAKED (+ q 3) p x 0)))))))))))))))
 
 (note "A top form of a file, or the end of the file.")
+(note "What stands in the value e of a constant and may not: the first part that is no literal, or - the first type of a row that is not made of int, bool and seq; else 0. A row without a type is left to ck_row.")
+(fn not_literal ((g Text) (e int)) int
+  (ensures true)
+  (loop round e (close g e) ((none 0) (i e))
+    (done (> i (close g e)) 0
+    (let t (+ i 2)
+    (let row (= (head g i) SEQ)
+    (let named
+      (and (and row (!= (id g t) -2))
+        (if (is_list g t)
+          (a_type g t)
+          (and (is_name (word g t)) (not (or (= (id g t) TRUE) (= (id g t) FALSE))))))
+    (done
+      (and named
+        (loop k t (close g t) ((other false))
+          (let j (id g k)
+            (next (or other
+                (not (or (or (= j -1) (= j -2)) (or (= j INT) (or (= j BOOL) (= j SEQ))))))))))
+      (- 0 t)
+    (let s (if (is_list g i) "a" (word g i))
+    (let j (if (or (starts s 0 "-") (starts s 0 "+")) 1 0)
+    (done
+      (not (or (or row (or (= (id g i) -2) (= (id g i) -3)))
+        (or (or (= (id g i) TRUE) (= (id g i) FALSE)) (and (< j (len s)) (is_digit (at s j))))))
+      i
+      (next 0 (if (not row) (+ i 1) (if (= (id g t) -2) t (after g t))))))))))))
+    0))
+
 (fn ck_top ((g Text) (w0 World) (x int)) Out
   (ensures true)
   (let w (with w0 (fn_at -1) (part ""))
@@ -2254,12 +2373,15 @@
     (if (not (fine w2)) (go w2 "")
     (let w3 (with w (fn_at (+ x 2)))
     (let e (+ x 3)
-    (let s (if (is_list g e) "a" (word g e))
-    (let j (if (or (starts s 0 "-") (starts s 0 "+")) 1 0)
-    (if (not (or (or (= (id g e) -3) (or (= (id g e) TRUE) (= (id g e) FALSE)))
-        (and (< j (len s)) (is_digit (at s j)))))
-      (go (deny g w3 e "bad-form" (join (short g e) " is not a literal")
-          "a number, true, false or a text as the value of a constant"
+    (let bad (not_literal g e)
+    (if (< bad 0)
+      (go (deny g w3 (- 0 bad) "bad-form" (join (short g (- 0 bad)) " is not a type of literals")
+          "int, bool, seq, or (seq TYPE) of these, for a row in a constant"
+          "")
+        "")
+    (if (> bad 0)
+      (go (deny g w3 bad "bad-form" (join (short g bad) " is not a literal")
+          "a number, true, false, a text, or (seq TYPE V ...) of these, as the value of a constant"
           "")
         "")
       (go w3 (join (ck e 0) (join (does K_CONST (+ x 2) 0 0 0) more)))))))))))
@@ -2735,6 +2857,8 @@
   (if (= k K_BLOCK) (ck_block g w x a b c)
   (if (= k K_DONED) (ck_doned g w x a b c ret)
   (if (= k K_BOUND) (ck_bound g w x a b c ret)
+  (if (= k K_GUARD) (ck_guard g w x a b c)
+  (if (= k K_ROWED) (ck_rowed g w x ret)
   (if (= k K_LAST) (ck_last g w x a b c ret)
   (if (= k K_END) (gives (unbind g w x) ret)
   (if (= k K_OPEN) (ck_open g w x a b c ret)
@@ -2825,7 +2949,7 @@
     (go (with (bind g w (+ x 1) ret) (fields (mput (get w fields) a (push (case_row w a) ret))))
       (does K_FIELD (after g x) a b 0))
   (if (= k K_CONST)
-    (go (with w (consts (mput (get w consts) (key g w x) (+ (* (+ x 1) 4) ret)))) "")
+    (go (with w (consts (mput (get w consts) (key g w x) (+ (* (+ x 1) PLACED) ret)))) "")
   (if (= k K_START) (ck_start g w x)
   (if (= k K_FILE) (ck_file g w x)
   (if (= k K_FILE_END) (file_end g w x a b)
@@ -2833,7 +2957,7 @@
   (if (and (< x (count g)) (= (head g x) FILE)) (ck_file g w x)
     (go (with w (end (count g)) (last true))
       (join (does K_START x 0 0 0)
-        (does K_MAIN 0 0 0 0))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+        (does K_MAIN 0 0 0 0))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
 
 (note "Checks the whole program, whose first token is first; BUILT stands before it.")
 (fn judge ((g Text) (first int)) World

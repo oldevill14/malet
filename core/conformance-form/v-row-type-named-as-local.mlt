@@ -1,0 +1,4 @@
+(fn main () int
+  (ensures true)
+  (let int 5)
+  (at (seq int int 6) 0))

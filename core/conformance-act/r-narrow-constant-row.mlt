@@ -1,0 +1,5 @@
+(const FOLDER (seq int 97 47))
+(fn use_it ((f files)) (res int) (ensures true) (Ok 1))
+(fn main ((f files)) (res int)
+  (ensures true)
+  (use_it (narrow f FOLDER)))

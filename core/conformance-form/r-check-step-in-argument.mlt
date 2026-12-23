@@ -1,0 +1,3 @@
+(fn main ((in raw)) seq
+  (ensures true)
+  (push (check s in true "") 1))

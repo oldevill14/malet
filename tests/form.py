@@ -15,8 +15,8 @@ HOME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HOME + '/core')
 import ref
 
-DONES = True
-head, made = ref.head, {'let': 0, 'try': 0, 'done': 0, 'loop': 0}
+DONES = CHECKS = True   # a check with both its values inside becomes a step too, unless CHECKS is false
+head, made = ref.head, {'let': 0, 'try': 0, 'done': 0, 'loop': 0, 'check': 0}
 
 
 def block(xs, leave):
@@ -30,6 +30,11 @@ def block(xs, leave):
         if h == 'if' and leave and DONES:
             made['done'] += 1
             out.append(['done', one(x[1]), one(x[2], leave)])
+        elif h == 'check' and len(x) == 6 and leave and CHECKS:
+            made[h] += 1
+            out.append(step([*x[:4], x[5]], leave))
+            xs = x[4:5]
+            continue
         elif len(x) > 3 and (h == 'let' or h == 'try' and leave):
             made[h] += 1
             out.append([h, x[1], one(x[2])])
@@ -39,6 +44,8 @@ def block(xs, leave):
 
 
 def step(x, leave):
+    if x[0] == 'check':
+        return [x[0], x[1], one(x[2]), one(x[3]), one(x[4], leave)]
     return [x[0], one(x[1]), one(x[2], leave)] if x[0] == 'done' else [x[0], x[1], one(x[2])]
 
 
@@ -106,6 +113,10 @@ def compare():
 
 def long_blocks(exe=None, n=3000):
     """Blocks of n steps, in a body, in a loop, in a test, and with a res that is used only at the end."""
+    checks = ''.join(f'(check b{i} x (= (len b{i}) 0) "no")\n' for i in range(n))
+    row = '(seq int ' + ' '.join(str(i * 7 - n) for i in range(n)) + ')'
+    named = '(seq seq ' + ' '.join(f'"k{i}"' for i in range(n)) + ')'
+    sums = '(seq int ' + ' '.join(f'(+ a {i})' for i in range(n)) + ')'
     lets = ''.join(f'(let a{i} (+ a{i - 1} 1))\n' for i in range(1, n))
     tries = ''.join(f'(try b{i} (Ok (+ b{i - 1} 1)))\n(done (< b{i} 0) (Ok 0))\n' for i in range(1, n // 2))
     main = '(fn main () int (ensures true) '
@@ -114,6 +125,10 @@ def long_blocks(exe=None, n=3000):
             main + f'(let r (Ok 7)) (let a0 0)\n{lets}(match r ((Ok v) (+ v a{n - 1})) ((Err _) 0)))': ['value 3006'],
             f'(fn f () (res int) (ensures true) (let b0 0)\n{tries}(Ok b{n // 2 - 1}))\n{main}(match (f) ((Ok v) v) ((Err _) -1)))': ['value 1499'],
             f'(test t () (let a0 0)\n{lets}(= a{n - 1} 0))\n{main}1)': ['value 1', 'fail 1 of 1 tests, 0 faults']}
+    want |= {main + f'(let t {row}) (+ (at t {n - 1}) (at t 0)))': [f'value {5 * n - 7}'],
+             f'(const T {named})\n{main}(+ (len T) (at (at T {n - 1}) 4)))': [f'value {n + 57}'],
+             f'(fn f ((a int)) seq (ensures true) {sums})\n{main}(at (f 5) {n - 1}))': [f'value {n + 4}'],
+             f'(fn main ((x raw)) seq (ensures true)\n{checks}b{n - 1})': ['' if exe else 'output']}
     bad = 0
     for src, first in want.items():
         got = [x[0] for x in both(src, b'')] if not exe else [run(exe, src)]
@@ -142,6 +157,8 @@ def without_places(made):
 
 
 def compare_compiled(exe):
+    global CHECKS
+    CHECKS = False   # the compiler puts ELSE of a step first, so the code of the two forms stands in another order
     bad = n = granted = 0
     paths = [os.path.join(d, name) for d in sorted(glob.glob(HOME + '/core/conformance*')) for name, want in ref.cases(d) if want != 'reject']
     for path in paths + [HOME + '/compiler/compiler.mlt', HOME + '/tools/format.mlt', HOME + '/tools/explain.mlt']:

@@ -1,0 +1,4 @@
+(fn main ((in raw)) seq
+  (ensures true)
+  (check s in true "a")
+  (check t in (= (len t) (len s)) (push t 46) "b"))

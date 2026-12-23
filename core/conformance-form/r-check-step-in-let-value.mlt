@@ -1,0 +1,6 @@
+(fn main ((in raw)) seq
+  (ensures true)
+  (let a (let b 1
+    (check s in true "")
+    s))
+  a)

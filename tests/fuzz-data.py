@@ -3,7 +3,8 @@
 compiler makes of them must agree with ref.py. Every third program is damaged by one random edit.
 With --par every main has a par with values of a random type, compared with the loop that pushes the same values.
 With --form every program has its steps in a row, try as a step of loops, fields and arms in a random order, and and or with
-several parts, reserved words and names of functions as local names, and ) left over.
+several parts, reserved words and names of functions as local names, and ) left over; many have rows written directly, also as
+constants, and a main that takes raw, which check opens as a step of blocks and loops and as one expression.
 With --ways conditions are and, or, not and let in each other, whose boxes are made on some ways only.
 Usage: fuzz-data.py EXE [--seed N] [--count N] [--par] [--form] [--ways] [--core DIR]   Exit 1 when a program disagrees."""
 import argparse, os, random, re, subprocess, sys, tempfile, time
@@ -70,9 +71,10 @@ class Gen:
         r = self.r
         near = [n for n, y in env if y == t]
         if near and r.random() < .8: return r.choice(near)
-        if t in ('int', 'bool', 'seq'):
-            c = [self.far(n, f) for n, y, f in self.consts if y == t]
-            if c and r.random() < .3: return r.choice(c)
+        if t == 'raw': return r.choice(near)   # only main makes one
+        if t in ('int', 'bool', 'seq') or A.form and t[0] == 'seq':
+            c = [(n, f) for n, y, f in self.consts if y == t]
+            if c and r.random() < .3: return self.far(*r.choice(c))
         if t == 'int': return hex(r.randrange(1 << r.randrange(1, 63))) if r.random() < .2 else str(r.choice(INTS) if r.random() < .1 else r.randrange(-9, 10))
         if t == 'bool': return r.choice(['true', 'false'])
         if t == 'seq': return r.choice(['""', '"a"', '"ab"', '"ก"', '"\\ff\\00"', '"abc"'])
@@ -80,6 +82,7 @@ class Gen:
             d = self.types[t[1]]
             c, fs = r.choice(d[1])
             return '(' + ' '.join([self.far(c, d[2])] + [f'({f} {self.leaf(y, env)})' for f, y in fs]) + ')'
+        if A.form and t[0] == 'seq' and r.random() < .4: return self.row(t, lambda y: self.leaf(y, env))
         if t[0] == 'seq': return f'(empty {self.show(t)})' if r.random() < .4 else f'(push (empty {self.show(t)}) {self.leaf(t[1], env)})'
         if t[0] == 'map':
             out = f'(empty {self.show(t)})'
@@ -87,6 +90,18 @@ class Gen:
             return out
         if t[0] == 'opt': return f'(None {self.show(t[1])})' if r.random() < .3 else f'(Some {self.leaf(t[1], env)})'
         return f'(Err {self.show(t[1])} {self.leaf(("data", 0), env)})' if r.random() < .3 else f'(Ok {self.leaf(t[1], env)})'
+
+    def row(self, t, e):   # written directly
+        y = 'int' if t == 'seq' else t[1]
+        return '(' + ' '.join(['seq', self.show(y)] + [e(y) for _ in range(self.r.choice([0, 1, 1, 2, 3, 5]))]) + ')'
+
+    def literal(self, t):
+        return self.leaf(t, []) if isinstance(t, str) and (t != 'seq' or self.r.random() < .6) else self.row(t, self.literal)
+
+    def opened(self, env, d):   # a check without its two values, and what its condition and the good value see
+        inner = list(env); x = self.leaf('raw', env); n = self.bind('seq', inner)
+        c = self.expr('bool', inner, d) if self.r.random() < .4 else f'({self.r.choice(["<", ">", "!="])} (len {n}) {self.r.randrange(5)})'
+        return f'(check {n} {x} {c}', inner
 
     def bind(self, t, env, x='v'):
         n = self.name(x)
@@ -173,7 +188,11 @@ class Gen:
 
     def expr(self, t, env, d):
         r = self.r
-        if d <= 0: return self.leaf(t, env)
+        if d <= 0 or t == 'raw': return self.leaf(t, env)
+        if A.form and any(y == 'raw' for _, y in env) and r.random() < .15:
+            head, inner = self.opened(env, d - 2)
+            return f'{head} {self.expr(t, inner, d - 1)} {self.expr(t, env, d - 1)})'
+        if A.form and (t == 'seq' or t[0] == 'seq') and r.random() < .15: return self.row(t, lambda y: self.expr(y, env, d - 2))
         if (t == 'seq' or t[0] in ('seq', 'map', 'opt', 'data')) and r.random() < .25: return self.changed(t, env, d)
         if A.par and (t == 'seq' or t[0] == 'seq') and r.random() < .3: return self.par('int' if t == 'seq' else t[1], env, d - 1)[0]
         e = lambda y, k=1: self.expr(y, env, d - k)
@@ -198,7 +217,7 @@ class Gen:
                 out += f' (({" ".join([c] + names)}) {self.use(new, inner, t, d - 1)})'
             return out + ')'
         if k in (4, 5):
-            fs = [f for f in self.fns if f[2] == t]
+            fs = [f for f in self.fns if f[2] == t and ('raw' not in f[1] or any(y == 'raw' for _, y in env))]
             if fs:
                 f = r.choice(fs)
                 return '(' + ' '.join([self.far(f[0], f[3])] + [e(y, 2) for y in f[1]]) + ')'
@@ -224,7 +243,11 @@ class Gen:
             acc = [(a, t), (b, y)]
             head = f'(loop {v} 0 {r.randrange(4)} (({a} {e(t)}) ({b} {e(y)})) '
             inner += acc + [(v, 'int')]
-            lead = ''
+            lead = opens = ''
+            if A.form and any(y == 'raw' for _, y in env) and r.random() < .5:
+                opens, now = self.opened(inner, d - 3)
+                opens += f' {self.expr(t, inner, d - 2)}) '
+                inner = now
             if A.form and t[0] == 'res' and r.random() < .7:   # Err leaves the loop, with whatever is in hand
                 z = self.type(0)
                 lead = self.expr(('res', z), inner, d - 2)
@@ -238,6 +261,7 @@ class Gen:
             for n, z in acc:
                 if z[0] == 'res' and not re.search(rf'\b{n}\b', step):
                     step = f'(let {self.name("u")} (compare {n} {n}) {step})'
+            step = opens + step
             end = f' {self.expr(t, env + acc, d - 2)}' if NEW and r.random() < .4 else ''
             return head + step + ('' if end.strip() == a else end) + ')'
         if t == 'int':
@@ -346,14 +370,15 @@ class Gen:
             out.append(text + ')')
             self.types.append((name, cases, self.file)); names.append(name)
         for _ in range(r.randrange(3)):
-            y = r.choice(['int', 'bool', 'seq'])
+            y = r.choice(['int', 'bool', 'seq'] + [('seq', 'bool'), ('seq', 'seq'), ('seq', ('seq', 'seq'))] * A.form)
             held, self.consts = self.consts, []
-            v = self.leaf(y, [])
+            v = self.literal(y) if A.form else self.leaf(y, [])
             self.consts = held + [(self.name('K'), y, self.file)]
             names.append(self.consts[-1][0]); out.append(f'(const {names[-1]} {v})')
         for _ in range(r.randrange(1, 4)):
             env, y = [], self.type()
             for _ in range(r.randrange(4) if r.random() < .9 else 11): self.bind(self.type(), env, 'p')
+            if A.form and r.random() < .3: self.bind('raw', env, 'p')
             one = [(n, z) for n, z in env if z[0] == 'data']
             part = r.choice(one) if one and r.random() < .5 else None   # changes parts of a parameter, not on every way
             if part: y = part[1]
@@ -365,7 +390,11 @@ class Gen:
             body = self.use(env, env, y, 3, body)
             self.fns.append((self.name('g'), [z for _, z in env], y, self.file)); names.append(self.fns[-1][0])
             out.append(head.format(names[-1]) + body + ')')
-        if last: out.append(f'(fn main () int (ensures true)\n  {self.main()})')
+        if last and A.form and r.random() < .5:
+            x, a = self.name('p'), self.name()
+            steps = ''.join(self.opened([(x, 'raw')], 1)[0] + r.choice([' (refuse "no"))\n  ', ' "else")\n  ']) for _ in range(r.randrange(3)))
+            out.append(f'(fn main (({x} raw)) seq (ensures true)\n  {steps}(let {a} {self.expr("int", [(x, "raw")], 5)})\n  (push "" (band {a} 255)))')
+        elif last: out.append(f'(fn main () int (ensures true)\n  {self.main()})')
         return out, names
 
     def program(self):
@@ -403,6 +432,12 @@ def reformed(src, r):
     return out
 
 
+def new_forms(x):   # how many check steps, and rows written directly, a program has
+    if isinstance(x, str): return Counter()
+    n = Counter({'check steps': ref.head(x) == 'check' and len(x) == 5, 'rows': ref.head(x) == 'seq' and len(x) > 2, 'constant rows': ref.head(x) == 'const' and ref.head(x[2]) == 'seq' if len(x) > 2 else 0})
+    return sum(map(new_forms, x), n)
+
+
 def leaves(x):
     return [x] if isinstance(x, str) else [z for y in x for z in leaves(y)]
 
@@ -421,8 +456,9 @@ def one(seed):
     if A.form: src = reformed(src, g.r)
     if seed % 3 == 0: src = damaged(src, g.r)
     ref.LATE[:] = [time.monotonic() + 20]
-    want = ref.outcome(src)
-    want = want[0] + ('\n' + ref.told(want).strip() if want[0] == 'stop' else '')
+    data = g.r.randbytes(g.r.randrange(6))
+    want = ref.outcome(src, lambda: data)
+    want = f'{want[0]} {want[1]}' if want[0] in ('output', 'refuse') else want[0] + ('\n' + ref.told(want).strip() if want[0] == 'stop' else '')
     made = subprocess.run([A.exe], input=src.encode(), capture_output=True, timeout=60)
     if made.returncode: got = made.stderr.decode()
     else:
@@ -430,8 +466,8 @@ def one(seed):
             exe = tmp + '/p'
             with open(exe, 'wb') as f: f.write(made.stdout)
             os.chmod(exe, 0o755)
-            run = subprocess.run([exe], stdin=subprocess.DEVNULL, capture_output=True, timeout=60)
-            got = (run.stdout + run.stderr).decode().strip() + ('' if run.returncode in (0, 1) else f' exit {run.returncode}')
+            run = subprocess.run([exe], input=data, capture_output=True, timeout=60)
+            got = f'output {run.stdout}' if want[:6] == 'output' and not run.returncode else f'refuse {run.stderr}' if want[:6] == 'refuse' and run.returncode == 2 else (run.stdout + run.stderr).decode('utf-8', 'replace').strip() + ('' if run.returncode in (0, 1) else f' exit {run.returncode}')
     if not NEW and got == 'reject' and seed % 3 == 0 and '(res ' in src:   # an edit may have left a res unused
         want = got
     if want.startswith('limit') and time.monotonic() > ref.LATE[0]:   # ref.py needs too long: no answer to compare with
@@ -442,13 +478,14 @@ def one(seed):
 
 
 if __name__ == '__main__':
-    total, bad = Counter(), []
+    total, bad, new = Counter(), [], Counter()
     with ProcessPoolExecutor(3) as pool:
         for r in pool.map(one, range(A.seed * 1000000, A.seed * 1000000 + A.count), chunksize=20):
             total[r[0]] += 1
+            if A.form and r[0] in ('value', 'output', 'refuse', 'stop'): new += new_forms(ref.read(r[4]))
             if r[0] == 'mismatch': bad.append(r)
             if r[0] == 'slow': print(f"slow {r[1]}: ref.py needs more than 20 s, compiled={r[3]!r}")
-    print(f'fuzz-data seed={A.seed} count={A.count}: {dict(sorted(total.items()))}')
+    print(f'fuzz-data seed={A.seed} count={A.count}: {dict(sorted(total.items()))}' + (f' new forms in those that run: {dict(new)}' if new else ''))
     for _, seed, want, got, src in sorted(bad, key=lambda x: len(x[4]))[:5]:
         print(f'mismatch {seed}: ref={want!r} compiled={got!r}\n{src}')
     sys.exit(bool(bad) or (total['limit'] + total['slow']) * 50 > A.count)

@@ -1,0 +1,7 @@
+(fn main ((in raw)) seq
+  (ensures true)
+  (let n (loop i 0 1 ((a 0))
+    (next a)
+    (check s in true 0)
+    s))
+  "")

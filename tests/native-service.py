@@ -121,19 +121,20 @@ FULL = '''(data State (State (all (seq seq))))
 (fn start () State (ensures true) (State (all (empty (seq seq)))))
 (fn turn ((st State) (ev Event) (out post)) State (ensures true)
   (match ev
-    ((Request id body) (check s body true
+    ((Request id body) (check s body true st)
       (let n (if (has s "/big") 1000000 (if (has s "/mid") 30000 (if (has s "/small") 1000 0)))
       (let sent (do out reply id (cat "200 text\\0a" (digits (len (get st all)))))
-        (if (= n 0) st (with st (all (push (get st all) (row n))))))) st))
+        (if (= n 0) st (with st (all (push (get st all) (row n))))))))
     ((Answer _ _) st) ((Tick _) st)))
 '''
 HALFWAY = '''(data Item (Item (tag seq) (cells (seq seq)) (n int)))
 (data State (State (item Item) (rows (seq seq)) (items (seq Item)) (index (map int seq)) (log seq) (n int) (requires (>= n 0))))
 (fn row ((n int)) seq (ensures true) (loop i 1 6 ((x "")) (next (push x (+ (* n 10) i)))))
 (fn some ((n int)) (seq seq) (ensures true) (loop i 1 4 ((x (empty (seq seq)))) (next (push x (row (+ n i))))))
-(fn start () State (ensures true)
-  (State (item (Item (tag "ab") (cells (some 1)) (n 0))) (rows (some 5)) (items (push (push (push (push (empty (seq Item)) (Item (tag "a") (cells (some 9)) (n 0))) (Item (tag "b") (cells (some 9)) (n 0))) (Item (tag "c") (cells (some 9)) (n 0))) (Item (tag "d") (cells (some 9)) (n 0))))
+(fn fresh () State (ensures true)
+  (State (item (Item (tag "ab") (cells (seq seq "abcdef" "ghijkl" "mnopqr" "stuvwx")) (n 0))) (rows (seq seq "ABCDEF" "GHIJKL" "MNOPQR" "STUVWX")) (items (push (push (push (push (empty (seq Item)) (Item (tag "a") (cells (some 9)) (n 0))) (Item (tag "b") (cells (some 9)) (n 0))) (Item (tag "c") (cells (some 9)) (n 0))) (Item (tag "d") (cells (some 9)) (n 0))))
     (index (mput (mput (empty (map int seq)) 1 (row 1)) 2 (row 2))) (log (row 3)) (n 0)))
+(fn start () State (ensures true) (fresh))
 (note "The number of the step at which the round stops is bad.")
 (fn d ((bad int) (step int)) int (ensures true) (+ step (bxor (/ 8 (- bad step)) (/ 8 (- bad step)))))
 (fn step3 ((it Item) (i int) (x int)) Item (ensures (>= (get result n) (get it n)))
@@ -162,8 +163,44 @@ HALFWAY = '''(data Item (Item (tag seq) (cells (seq seq)) (n int)))
     ((Request id body) (check s body true
       (let slash (loop i 0 (- (len s) 1) ((none 0)) (done (= (at s i) 47) i (next none)))
         (let i (number s (+ slash 1))
-          (let new (if (> i 3) st (change st i (number s (+ slash 3)) (number s (+ slash 5))))
+          (let new (if (> i 3) (if (= i 44) (fresh) st) (change st i (number s (+ slash 3)) (number s (+ slash 5))))
             (let sent (do out reply id (loop j 0 6 ((o "200 text\\0a")) (next (push o (at (digits (all new)) j))))) new)))) st))
+    ((Answer _ _) st) ((Tick _) st)))
+'''
+LITERALS = '''(data Item (Item (tag seq) (cells (seq seq)) (n int)))
+(const NAMES (seq seq "a" "bb" "ccc"))
+(const DEEP (seq (seq seq) (seq seq "d" "ee") (seq seq "fff") (seq seq "" "g")))
+(const FAR (seq int -5 1099511627776 -4294967296 7))
+(data State (State (rows (seq seq)) (fixed (seq seq)) (deep (seq (seq seq))) (far seq) (items (seq Item)) (n int)))
+(fn fresh ((n int)) State (ensures true)
+  (State (rows (seq seq "a" "bb")) (fixed NAMES) (deep (seq (seq seq) (seq seq "x" "yy") NAMES)) (far FAR)
+    (items (seq Item (Item (tag "t") (cells (seq seq "p" "qq")) (n -1)) (Item (tag "u") (cells NAMES) (n 1099511627776)))) (n n)))
+(fn start () State (ensures true) (fresh 0))
+(fn mix ((h int) (r seq)) int (ensures true) (loop i 0 (- (len r) 1) ((a (+ (* h 31) (+ 7 (len r))))) (next (band (+ (* a 31) (at r i)) 1048575))))
+(fn mixes ((h int) (r (seq seq))) int (ensures true) (loop i 0 (- (len r) 1) ((a (+ (* h 3) (len r)))) (next (mix a (at r i)))))
+(fn deeps ((h int) (r (seq (seq seq)))) int (ensures true) (loop i 0 (- (len r) 1) ((a h)) (next (mixes a (at r i)))))
+(fn all ((st State)) int (ensures true)
+  (let a (deeps (deeps (mixes (mixes (get st n) (get st rows)) (get st fixed)) (get st deep)) DEEP)
+  (let b (mixes (mix (mix a (get st far)) FAR) NAMES)
+    (loop i 0 (- (len (get st items)) 1) ((h b)) (next (let it (at (get st items) i) (mixes (mix (band (+ h (get it n)) 1048575) (get it tag)) (get it cells))))))))
+(fn change ((st State) (x int)) State (ensures true)
+  (let i (% x 2)
+  (let a (with st (rows (set (get st rows) i (push (at (get st rows) i) x))) (fixed (push (get st fixed) (at NAMES i))))
+  (let b (with a (deep (set (get a deep) i (set (at (get a deep) i) 1 (at (get a rows) i)))) (far (set (get a far) i (- 0 x))))
+    (with b (items (set (get b items) i (with (at (get b items) i) (cells (set (get (at (get b items) i) cells) 0 (at (at DEEP 0) i)))))) (n (+ (get b n) 1)))))))
+(fn part ((q int) (st State) (bad int)) (seq seq) (ensures true) (if (= q bad) (seq seq "z" (push "" (/ 1 (- q bad)))) (push (at (get st deep) (% q 2)) (at NAMES (% q 3)))))
+(fn digits ((n int)) seq (ensures true) (loop k 1 7 ((o "") (p 1000000)) (next (push o (+ 48 (% (/ n p) 10))) (if (> p 1) (/ p 10) 1))))
+(note "/OXX: 0 only tells, 1 changes, 2 changes and stops, 3 starts afresh, 4 changes with par, 5 stops in par.")
+(fn turn ((st State) (ev Event) (out post)) State (ensures true)
+  (match ev
+    ((Request id body) (check s body true
+      (let slash (loop i 0 (- (len s) 1) ((none 0)) (done (= (at s i) 47) i (next none)))
+      (let how (- (at s (+ slash 1)) 48)
+      (let x (+ (* 10 (- (at s (+ slash 2)) 48)) (- (at s (+ slash 3)) 48))
+      (let new (if (or (= how 0) (= how 3)) (if (= how 3) (fresh x) st) (change st x))
+      (let r (if (< how 4) DEEP (par q 0 40 (part q new (if (= how 5) x -1))))
+      (let h (/ (deeps (all new) r) (if (= how 2) (- how 2) 1))
+      (let sent (do out reply id (loop j 0 6 ((o "200 text\\0a")) (next (push o (at (digits h) j))))) new))))))) st))
     ((Answer _ _) st) ((Tick _) st)))
 '''
 bad = 0
@@ -541,6 +578,7 @@ def with_par(command, d):
         assert n == 1
     COMPILER = command(d + '/eager.mlt', text)[1][0]   # workers for every par
     r, o = command(d + '/par.mlt', PAR)
+    literals(command, d, 'literals-eager')
     COMPILER = plain
     g = lambda name, port=0: [f'db={d}/{name}/j', 'g=gate', f'out={port}']
     sides = []
@@ -636,7 +674,8 @@ def halfway(command, d):
     dice, wrong, stops, n = random.Random(5), [], 0, 1500 if LONG else 250
     try:
         for k in range(n):
-            path = b'/%02d%02d%02d' % (dice.randrange(4), dice.randrange(64), dice.choice([*range(1, 12), 21, 22, 23, 50, 50, 50]))
+            path = b'/440000' if k % 10 == 0 else b'/%02d%02d%02d' % (   # now and then afresh, with the rows that lie in the executable
+                dice.randrange(4), dice.randrange(64), dice.choice([*range(1, 12), 21, 22, 23, 50, 50, 50]))
             a, b = ([s.raw([request(p)]) for p in (path, b'/990000')] for s in (ref, own))
             stops += b' 500 ' in a[0]
             a != b and wrong.append((k, path, a, b))
@@ -645,6 +684,28 @@ def halfway(command, d):
     finally:
         for s in (ref, own):
             s.p.poll() is None and s.p.kill()
+
+
+def literals(command, d, name='literals'):
+    """The state holds rows of rows that lie in the executable: rounds that stop, one behind the other too, leave them whole."""
+    r, o = command(f'{d}/{name}.mlt', LITERALS)
+    dice = random.Random(6)
+    chance = [b'/%d%02d' % (dice.choice([0, 1, 2, 2, 2, 3, 4, 5, 5]), dice.randrange(41)) for _ in range(1500 if LONG else 150)]
+    for k, paths in enumerate(([b'/000', b'/200', b'/000'], [b'/000', b'/500', b'/200', b'/201', b'/540', b'/000', b'/101', b'/202', b'/000', b'/400', b'/507', b'/000', b'/300', b'/200', b'/000'], chance)):
+        ref, own = Side(r, f'{d}/{name}r{k}', grants=['out=0']), Side(o, f'{d}/{name}o{k}', grants=['out=0'])
+        try:
+            try:
+                a, b = ([s.raw([request(p)]) for p in paths] for s in (ref, own))
+            except OSError as e:   # it ended
+                check(f'{name}: {len(paths)} rounds', False, e)
+                continue
+            stops = sum(b' 500 ' in x for x in a)
+            wrong = [x for x in zip(paths, a, b) if x[1] != x[2]]
+            check(f'{name}: {len(paths)} rounds, {stops} stop: every state as in ref.py', not wrong and stops == sum(p[1:2] in b'25' for p in paths), wrong[:1] or stops)
+            check('  SIGTERM', (ref.end(), own.end()) == (0, 0))
+        finally:
+            for s in (ref, own):
+                s.p.poll() is None and s.p.kill()
 
 
 def full(command, d):
@@ -855,6 +916,7 @@ def main():
             folders(command, d)
             with_par(command, d)
             halfway(command, d)
+            literals(command, d)
             full(command, d)
             with_asks(command, d)
             limits = ('--most', '2000', '--wait', '500')

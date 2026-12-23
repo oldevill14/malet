@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Runs every program in docs/05-manual.md and compares with the result written under it.
+"""Runs every program in docs/05-manual.md and docs/06-one-page.md and compares with the result written under it.
 
 Blocks: ```mlt [test] [format] [file=PATH] [grant=NAME=VALUE,...]  then optional ```in (stdin), then ```out.
 Consecutive file= blocks are one program; the last file is the start file. A ```pins block after them is the file pins
@@ -97,19 +97,21 @@ def expected(want):
     return want, {'stop': 1, 'reject': 2, 'limit': 3, 'fail': 1}.get(first, 0)
 
 def main():
-    path = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'docs', '05-manual.md')
+    paths = sys.argv[1:2] or [os.path.join(ROOT, 'docs', n) for n in ('05-manual.md', '06-one-page.md')]
     ran = bad = 0
-    for at, words, files, data, want in programs(path):
-        ran += 1
-        if want is None:
-            print(f'FAIL line {at}: no ```out block under the program')
-            bad += 1
-            continue
-        with tempfile.TemporaryDirectory() as tmp:
-            got = run(words, files, data, os.path.realpath(tmp))
-        if got != expected(want):
-            bad += 1
-            print(f'FAIL line {at}: want {expected(want)!r}\n  got {got!r}')
+    for path in paths:
+        for at, words, files, data, want in programs(path):
+            ran += 1
+            where = f'{os.path.basename(path)} line {at}'
+            if want is None:
+                print(f'FAIL {where}: no ```out block under the program')
+                bad += 1
+                continue
+            with tempfile.TemporaryDirectory() as tmp:
+                got = run(words, files, data, os.path.realpath(tmp))
+            if got != expected(want):
+                bad += 1
+                print(f'FAIL {where}: want {expected(want)!r}\n  got {got!r}')
     print(f'{ran - bad}/{ran} programs agree')
     sys.exit(1 if bad or not ran else 0)
 

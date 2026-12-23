@@ -717,7 +717,7 @@ def read_grants(opts, asked, where):
             raise NoStart('grant-unknown', where, f'the program asks for no {name}', 'grants for ' + (', '.join(asked) or 'nothing: it takes no capability'), 'the command line')
         grants.setdefault(name, []).append(value)
     missing = [f'--grant {n}={FORM[t]}' for n, t in asked.items() if n not in grants]
-    missing += ['--log FILE'] if 'files' in asked.values() and not opts.log else []
+    missing += ['--log FILE'] if 'files' in asked.values() and ref.CTX['logged'] and not opts.log else []
     if missing:
         raise NoStart('grant-missing', where, 'the program asks for ' + ', '.join(f'{n} ({t})' for n, t in asked.items()) + '; not granted: ' + ', '.join(missing),
                       ' '.join(missing), 'the command line')
@@ -803,7 +803,7 @@ def launch(argv):
                     server = Server(int(grants[n][0][0]), opts, events)
                 except OSError as e:
                     raise NoStart('grant-bad', where, f'port {grants[n][0][0]} of 127.0.0.1 cannot be used: {e.strerror}', 'a free port, or 0 for any', 'the command line')
-        book = open_store(opts.log, where) if 'files' in asked.values() else None
+        book = open_store(opts.log, where) if 'files' in asked.values() and opts.log else None
         for n, t in asked.items():
             g = grants[n]
             if t == 'files':

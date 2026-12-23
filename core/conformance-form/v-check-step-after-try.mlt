@@ -1,0 +1,15 @@
+(fn size ((r raw) (limit (res int))) (res int)
+  (ensures true)
+  (try most limit)
+  (check s r (<= (len s) most) (Err int (Fault (code 5) (what "long"))))
+  (Ok (len s)))
+(fn show ((r (res int))) seq
+  (ensures true)
+  (match r
+    ((Ok k) (push "ok" (+ k 48)))
+    ((Err f) (get f what))))
+(fn main ((in raw)) seq
+  (ensures true)
+  (let a (show (size in (Ok 3))))
+  (let b (show (size in (Ok 1))))
+  (push (push a (at b 0)) (at b 1)))

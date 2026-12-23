@@ -251,3 +251,62 @@ r-or-none.mlt reject
 r-and-third-int.mlt reject
 r-plus-three.mlt reject
 v-extra-paren.mlt value 1
+v-check-step.mlt output
+f-check-step.mlt refuse
+v-check-step-twice.mlt output
+v-check-step-name-again-in-else.mlt output
+v-check-step-skips-rest.mlt output
+v-check-step-else-not-computed.mlt output
+v-check-step-then-five.mlt output
+v-check-step-in-branch.mlt output
+v-check-step-after-try.mlt output
+v-check-step-in-loop.mlt output
+v-check-step-ends-loop.mlt output
+v-check-step-in-loop-in-par.mlt output
+v-check-step-name-reserved.mlt output
+t-check-step.mlt pass 1 tests, 0 faults
+r-check-step-name-in-else.mlt reject
+r-check-step-name-in-use.mlt reject
+r-check-step-not-raw.mlt reject
+r-check-step-condition.mlt reject
+r-check-step-else-type.mlt reject
+r-check-step-rest-type.mlt reject
+r-check-step-loop-type.mlt reject
+r-check-step-last.mlt reject
+r-check-step-in-argument.mlt reject
+r-check-step-in-let-value.mlt reject
+r-check-step-in-par.mlt reject
+r-check-five-then-more.mlt reject
+r-check-step-without-else.mlt reject
+r-check-three-parts-last.mlt reject
+r-check-step-refuse-in-loop.mlt reject
+r-check-step-refuse-in-cond.mlt reject
+r-check-step-final-sees-name.mlt reject
+r-check-five-before-next.mlt reject
+r-check-step-loop-without-next.mlt reject
+v-row-int.mlt value 0
+v-row-of-none.mlt value 0
+v-row-of-rows.mlt value 331
+v-row-of-data.mlt value 42
+v-row-of-raw.mlt output
+v-row-as-local.mlt value 8
+v-row-type-named-as-local.mlt value 5
+v-row-const.mlt value 2321
+s-row-first-value-first.mlt stop
+s-row-second-value.mlt stop
+r-row-without-type.mlt reject
+r-row-without-type-name.mlt reject
+r-row-without-type-form.mlt reject
+r-row-no-parts.mlt reject
+r-row-value-type.mlt reject
+r-row-unknown-type.mlt reject
+r-row-of-seq-int.mlt reject
+r-row-of-actor.mlt reject
+v-row-is-a-function.mlt value 10
+r-row-const-of-const.mlt reject
+r-row-const-of-push.mlt reject
+r-row-const-type.mlt reject
+r-row-const-value-type.mlt reject
+v-seq-in-every-place.mlt value 25
+r-row-first-part-is-row.mlt reject
+r-row-const-first-part-is-row.mlt reject

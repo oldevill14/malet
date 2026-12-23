@@ -535,7 +535,7 @@ r-forged-owner-made.mlt
 what: bad-form
 where: 44:49 handle body
 why: actor cannot start an expression
-want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, par, do, a case, or a function call
+want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, par, seq, do, a case, or a function call
 fix: the text at 44:49
 
 r-forged-owner-without-gate.mlt
@@ -1206,3 +1206,10 @@ where: 2:14 bad test
 why: 1 is int
 want: bool for the last part of test
 fix: the text at 2:14
+
+r-narrow-constant-row.mlt
+what: bad-form
+where: 5:21 main body
+why: FOLDER is a constant written as a row, not as a text
+want: (narrow CAP TEXT) with a text or a constant
+fix: the text at 5:21

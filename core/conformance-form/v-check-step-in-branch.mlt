@@ -1,0 +1,7 @@
+(fn main ((in raw)) seq
+  (ensures true)
+  (if true
+    (let a 65
+      (check s in (> (len s) 0) "none")
+      (push s a))
+    ""))

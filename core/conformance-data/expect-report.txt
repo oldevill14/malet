@@ -142,14 +142,14 @@ r-const-expression.mlt
 what: bad-form
 where: 1:10 A
 why: (+ 1 2) is not a literal
-want: a number, true, false or a text as the value of a constant
+want: a number, true, false, a text, or (seq TYPE V ...) of these, as the value of a constant
 fix: the text at 1:10
 
 r-const-inside-function.mlt
 what: bad-form
 where: 1:32 main body
 why: const cannot start an expression
-want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, par, do, a case, or a function call
+want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, par, seq, do, a case, or a function call
 fix: the text at 1:32
 
 r-const-name-reserved.mlt
@@ -184,7 +184,7 @@ r-const-of-const.mlt
 what: bad-form
 where: 2:10 B
 why: A is not a literal
-want: a number, true, false or a text as the value of a constant
+want: a number, true, false, a text, or (seq TYPE V ...) of these, as the value of a constant
 fix: the text at 2:10
 
 r-const-only.mlt
@@ -737,7 +737,7 @@ r-match-as-step.mlt
 what: bad-form
 where: 2:23 main body
 why: (match (Some 1) ((Some n) (next n)) ((No
-want: the steps of a loop: (let NAME E), (done C E) or (try NAME E), then (next E)
+want: the steps of a loop: (let NAME E), (done C E), (try NAME E) or (check NAME RAW COND ELSE), then (next E)
 fix: put the match inside (next E) as the value of one E, or leave the loop with (done C E) before next
 
 r-match-bind-in-other-case.mlt
@@ -1794,7 +1794,7 @@ r-final-seventh-part.mlt
 what: bad-form
 where: 2:38 main body
 why: (* 2 n) is not the last part of its block, and nothing uses its value
-want: steps (let NAME E), (done C E) or (try NAME E), then one last expression
+want: steps (let NAME E), (done C E), (try NAME E) or (check NAME RAW COND ELSE), then one last expression
 fix: write (let NAME E) with this as E at 2:38, or remove it
 
 r-final-checked-before-step.mlt

@@ -1,0 +1,9 @@
+(data Table (Table (row seq)))
+(fn second ((row seq)) int
+  (requires (> (len row) 1))
+  (ensures true)
+  (at row 1))
+(fn main () int
+  (ensures true)
+  (let row (get (Table (row (seq int 7 8))) row))
+  (second row))

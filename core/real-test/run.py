@@ -221,6 +221,35 @@ def t_grants(d):
         refused('grant-bad', 'http://HOST/', '--grant', 'web=' + bad, '--grant', 'by=x', web)
 
 
+def t_log_asked(d):
+    """grants: --log only for a program that can create or replace, and no file of it without"""
+    os.mkdir(d + '/box')
+    save(d + '/box/a.txt', b'hello')
+    late = '(fn save ((disk files) (by actor)) (res int) (ensures true) (do disk {} by "a.txt" "x"))\n'
+    test = '(test writes ((disk (fake files (empty (map seq seq))))) (match (do disk create (fake actor "me") "b" "x") ((Ok n) (= n 1)) ((Err f) false)))\n'
+    grants = ('--grant', f'disk={d}/box', '--grant', 'by=x')
+    for name, more, must in (('read', '', False), ('test', test, False), ('create', late.format('create'), True), ('replace', late.format('replace'), True)):
+        p = save(f'{d}/{name}.mlt', files_main('(try a (do disk read "a.txt") (Ok 0))') + more)
+        before = sorted(os.listdir(d))
+        code, out, err = run(*grants, p)
+        expect((name, code, out, err.split('\n')[:2]), (name, 3, '', ['limit', 'what: grant-missing']) if must else (name, 0, '', ['']))
+        assert not must or 'not granted: --log FILE\nwant: --log FILE\n' in err, err
+        expect(sorted(os.listdir(d)), before)
+        expect(run(*grants, '--log', f'{d}/{name}.log', p), (0, '', ''))
+        expect(real.entries_of(load(f'{d}/{name}.log'))[0], [])
+    turn = '(fn turn ((n int) (ev Event) (out post)) int (ensures true) (match ev ((Request id body) (let r (do out reply id "200 text\\0ahi") n)) ((Answer tag got) (match got ((Ok b) n) ((Err f) n))) ((Tick _) n)))\n'
+    for name, more, must in (('s-read', '', False), ('s-create', late.format('create'), True)):   # files of start
+        p = save(f'{d}/{name}.mlt', '(fn start ((disk files)) (res int) (ensures true) (try a (do disk read "a.txt") (Ok 0)))\n' + more + turn)
+        before = sorted(os.listdir(d))
+        if must:
+            expect(run(*grants[:2], '--grant', 'out=0', p)[2].split('\n')[1], 'what: grant-missing')
+        else:
+            s = Service(p, grants=(f'disk={d}/box', 'out=0'))
+            expect(s.ask(b''), (200, b'hi'))
+            expect(s.end(), 0)
+        expect(sorted(os.listdir(d)), before)
+
+
 def t_main_ends(d):
     """main: Ok, Err, stop, and a round that is dropped"""
     head = '(fn main ((db store) (n random) (c clock) (by actor)) (res int) (ensures true) '

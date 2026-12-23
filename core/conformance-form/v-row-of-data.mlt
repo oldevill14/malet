@@ -1,0 +1,7 @@
+(data Item (Item (name seq) (price int)))
+(fn total ((items (seq Item))) int
+  (ensures true)
+  (loop i 0 (- (len items) 1) ((sum 0)) (next (+ sum (get (at items i) price)))))
+(fn main () int
+  (ensures true)
+  (total (seq Item (Item (name "tea") (price 40)) (Item (price 2) (name "cup")))))

@@ -1,0 +1,7 @@
+(fn both ((a raw) (b raw)) seq
+  (ensures true)
+  (check x a (> (len x) 0) "a")
+  (let n (len x))
+  (check y b (= (len y) n) "b")
+  (push y n))
+(fn main ((in raw)) seq (ensures true) (both in in))

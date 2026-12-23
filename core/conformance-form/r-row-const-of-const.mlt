@@ -1,0 +1,3 @@
+(const A 1)
+(const B (seq int 2 A))
+(fn main () int (ensures true) 1)

@@ -1,0 +1,9 @@
+(fn add ((a raw) (rounds int)) int
+  (ensures true)
+  (loop i 0 rounds ((n 0))
+    (check s a (> (len s) i) (- 0 n))
+    (next (+ n (at s i)))
+    (+ n 1000)))
+(fn main ((in raw)) seq
+  (ensures true)
+  (if (= (add in 5) -195) "yes" "no"))

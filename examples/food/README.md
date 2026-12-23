@@ -20,12 +20,12 @@ seed/seed06 < compiler/boot.mlt && mv out boot     # เมล็ดแปลต
 แล้วรวมไฟล์ แปล และใช้ ไม่ต้องมีไพธอน:
 
 ```sh
-./join --grant root=. --grant out=term --grant start=examples/food/app --log /tmp/join.log > app.mlt
+./join --grant root=. --grant out=term --grant start=examples/food/app > app.mlt
 ./mc < app.mlt > app && chmod +x app
 mkdir data
 ./app --grant me=term --grant db=data/journal --grant t=clock --grant dice=random --grant by=me
 
-./join --grant root=. --grant out=term --grant start=examples/food/web --log /tmp/join.log > web.mlt
+./join --grant root=. --grant out=term --grant start=examples/food/web > web.mlt
 ./mc < web.mlt > web && chmod +x web
 ./web --grant db=data/web --grant dice=random --grant g=gate --grant out=8080
 ```

@@ -231,3 +231,4 @@ v-event-in-pure-function.mlt value 42
 v-start-is-ordinary-with-main.mlt value 5
 v-test-not-run.mlt value 7
 v-verbs-are-names.mlt value 5
+r-narrow-constant-row.mlt reject

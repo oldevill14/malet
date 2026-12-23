@@ -79,7 +79,7 @@ r-value-not-used.mlt
 what: bad-form
 where: 4:3 main body
 why: (+ x 1) is not the last part of its block, and nothing uses its value
-want: steps (let NAME E), (done C E) or (try NAME E), then one last expression
+want: steps (let NAME E), (done C E), (try NAME E) or (check NAME RAW COND ELSE), then one last expression
 fix: write (let NAME E) with this as E at 4:3, or remove it
 
 r-ensures-after-step.mlt
@@ -374,21 +374,21 @@ r-loop-no-next.mlt
 what: bad-form
 where: 3:23 main body
 why: the steps of this loop end without next
-want: the steps of a loop: (let NAME E), (done C E) or (try NAME E), then (next E)
+want: the steps of a loop: (let NAME E), (done C E), (try NAME E) or (check NAME RAW COND ELSE), then (next E)
 fix: add (next E) after the let at 3:23
 
 r-loop-value-for-next.mlt
 what: bad-form
 where: 3:33 main body
 why: (+ s d)
-want: the steps of a loop: (let NAME E), (done C E) or (try NAME E), then (next E)
+want: the steps of a loop: (let NAME E), (done C E), (try NAME E) or (check NAME RAW COND ELSE), then (next E)
 fix: write (next E), or a step before it, at 3:33
 
 r-loop-if-for-next.mlt
 what: bad-form
 where: 3:33 main body
 why: (if (= d 2) (done true 1) (next d))
-want: the steps of a loop: (let NAME E), (done C E) or (try NAME E), then (next E)
+want: the steps of a loop: (let NAME E), (done C E), (try NAME E) or (check NAME RAW COND ELSE), then (next E)
 fix: put the if inside (next E) as the value of one E, or leave the loop with (done C E) before next
 
 r-loop-final-sees-step.mlt
@@ -696,7 +696,7 @@ r-loop-value-before-next.mlt
 what: bad-form
 where: 3:33 main body
 why: (if (= d 2) 1 2)
-want: the steps of a loop: (let NAME E), (done C E) or (try NAME E), then (next E)
+want: the steps of a loop: (let NAME E), (done C E), (try NAME E) or (check NAME RAW COND ELSE), then (next E)
 fix: put the if inside (next E) as the value of one E, or leave the loop with (done C E) before next
 
 r-done-in-if-branch-not-last.mlt
@@ -859,3 +859,248 @@ where: 3:3 main body
 why: + has 3 parts after it
 want: 2 parts after +
 fix: the text at 3:3
+
+r-check-step-name-in-else.mlt
+what: unknown-name
+where: 3:29 main body
+why: s is not visible here
+want: a parameter of this function, a constant declared earlier, or a name made before this place by let, try, check, match, loop or par, inside its block
+fix: the text at 3:29
+
+r-check-step-name-in-use.mlt
+what: name-in-use
+where: 4:10 main body
+why: s is already visible here
+want: a name that no visible value and no earlier constant has
+fix: rename s at 4:10 and every use of it
+
+r-check-step-not-raw.mlt
+what: wrong-type
+where: 3:12 main body
+why: "abc" is seq
+want: raw for check
+fix: the text at 3:12
+
+r-check-step-condition.mlt
+what: wrong-type
+where: 3:15 main body
+why: (len s) is int
+want: bool for the condition of check
+fix: the text at 3:15
+
+r-check-step-else-type.mlt
+what: wrong-type
+where: 3:20 main body
+why: 0 is int
+want: seq for the ELSE of check, the declared result type of main
+fix: the text at 3:20
+
+r-check-step-rest-type.mlt
+what: wrong-type
+where: 6:5 main body
+why: s is seq
+want: int, the type of the ELSE of the check at 5:5
+fix: the text at 6:5
+
+r-check-step-loop-type.mlt
+what: wrong-type
+where: 4:22 main body
+why: i is int
+want: seq for the ELSE of check, the type of the first accumulator a
+fix: the text at 4:22
+
+r-check-step-last.mlt
+what: bad-form
+where: 3:3 main body
+why: check is the last part of its block, so the block has no value
+want: steps, then one last expression that gives the value
+fix: add the expression that uses s after the check at 3:3, or, if its last part is the value when COND is true, add the value when COND is false as a fifth part
+
+r-check-step-in-argument.mlt
+what: bad-form
+where: 3:9 main body
+why: (check s in true "") is a step, and here one expression must be
+want: (check NAME RAW COND ELSE) only in a block; as one expression (check NAME RAW COND REST ELSE)
+fix: write (check NAME RAW COND REST ELSE) at 3:9
+
+r-check-step-in-let-value.mlt
+what: bad-form
+where: 4:5 main body
+why: check ends a function, a test or a loop, and this block gives its value to the form around it
+want: here (check NAME RAW COND REST ELSE)
+fix: write (check NAME RAW COND REST ELSE) at 4:5, where REST is what follows it in this block
+
+r-check-step-in-par.mlt
+what: bad-form
+where: 4:5 main body
+why: check ends a function, a test or a loop, and this block gives its value to the form around it
+want: here (check NAME RAW COND REST ELSE)
+fix: write (check NAME RAW COND REST ELSE) at 4:5, where REST is what follows it in this block
+
+r-check-five-then-more.mlt
+what: bad-form
+where: 3:3 main body
+why: this check has both its values inside it, and more follows it
+want: 4 parts after check: (check NAME RAW COND ELSE), and then the rest of the block
+fix: write the check at 3:3 as (check NAME RAW COND ELSE), and its fourth part after it
+
+r-check-step-without-else.mlt
+what: wrong-count
+where: 3:3 main body
+why: check has 3 parts after it
+want: 4 parts after check: (check NAME RAW COND ELSE), and then the rest of the block
+fix: the text at 3:3
+
+r-check-three-parts-last.mlt
+what: wrong-count
+where: 3:3 main body
+why: check has 3 parts after it
+want: 5 parts after check: (check NAME RAW COND A B); or, as a step of a block, 4: (check NAME RAW COND ELSE)
+fix: the text at 3:3
+
+r-check-step-refuse-in-loop.mlt
+what: bad-form
+where: 4:22 main body
+why: refuse is not in the last place of the body of a main that takes raw
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, done, check or match
+fix: the text at 4:22
+
+r-check-step-refuse-in-cond.mlt
+what: bad-form
+where: 3:15 main body
+why: refuse is not in the last place of the body of a main that takes raw
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, done, check or match
+fix: the text at 3:15
+
+r-check-step-final-sees-name.mlt
+what: unknown-name
+where: 6:5 main body
+why: s belongs to one round of the loop, and FINAL runs after the last round
+want: a parameter of this function, a constant declared earlier, or a name made before this place by let, try, check, match, loop or par, inside its block
+fix: the text at 6:5
+
+r-check-five-before-next.mlt
+what: bad-form
+where: 4:5 main body
+why: (check s in true s "")
+want: the steps of a loop: (let NAME E), (done C E), (try NAME E) or (check NAME RAW COND ELSE), then (next E)
+fix: put the check inside (next E) as the value of one E, or leave the loop with (check NAME RAW COND ELSE) before next
+
+r-check-step-loop-without-next.mlt
+what: bad-form
+where: 4:5 main body
+why: the steps of this loop end without next
+want: the steps of a loop: (let NAME E), (done C E), (try NAME E) or (check NAME RAW COND ELSE), then (next E)
+fix: add (next E) after the check at 4:5
+
+s-row-first-value-first.mlt
+what: divide-by-zero
+where: 3:17 main body
+why: (/ 1 0)
+want: a divisor that is not 0
+fix: the expression at 3:17
+
+s-row-second-value.mlt
+what: divide-by-zero
+where: 3:18 main body
+why: (/ 1 0)
+want: a divisor that is not 0
+fix: the expression at 3:18
+
+r-row-without-type.mlt
+what: bad-form
+where: 3:8 main body
+why: the first part of seq is 1, which is not a type
+want: (seq TYPE E ...): the type of one value, then the values
+fix: put the type of the values before 1 at 3:13, as in (seq int 1 2 3)
+
+r-row-without-type-name.mlt
+what: bad-form
+where: 4:8 main body
+why: the first part of seq is a, which is not a type
+want: (seq TYPE E ...): the type of one value, then the values
+fix: put the type of the values before a at 4:13, as in (seq int 1 2 3)
+
+r-row-without-type-form.mlt
+what: bad-form
+where: 3:8 main body
+why: the first part of seq is (+ 1 2), which is not a type
+want: (seq TYPE E ...): the type of one value, then the values
+fix: put the type of the values before (+ 1 2) at 3:13, as in (seq int 1 2 3)
+
+r-row-no-parts.mlt
+what: wrong-count
+where: 3:8 main body
+why: seq has 0 parts after it
+want: (seq TYPE E ...)
+fix: the text at 3:8
+
+r-row-value-type.mlt
+what: wrong-type
+where: 3:19 main body
+why: "a" is seq
+want: int for seq
+fix: the text at 3:19
+
+r-row-unknown-type.mlt
+what: unknown-type
+where: 3:13 main body
+why: Item is not a type declared before this place
+want: int, bool, seq, raw, a data type declared earlier, (seq TYPE), (map TYPE TYPE), (opt TYPE) or (res TYPE)
+fix: the text at 3:13
+
+r-row-of-seq-int.mlt
+what: bad-form
+where: 3:13 main body
+why: (seq int)
+want: seq, the one way to write a row of int; the empty one is ""
+fix: write seq at 3:13
+
+r-row-of-actor.mlt
+what: capability-escape
+where: 3:13 main body
+why: actor is written where a value could be kept
+want: actor only as a parameter, a result, or inside opt and res
+fix: the text at 3:13
+
+r-row-const-of-const.mlt
+what: bad-form
+where: 2:21 B
+why: A is not a literal
+want: a number, true, false, a text, or (seq TYPE V ...) of these, as the value of a constant
+fix: the text at 2:21
+
+r-row-const-of-push.mlt
+what: bad-form
+where: 1:19 A
+why: (push "" 1) is not a literal
+want: a number, true, false, a text, or (seq TYPE V ...) of these, as the value of a constant
+fix: the text at 1:19
+
+r-row-const-type.mlt
+what: bad-form
+where: 1:15 A
+why: (opt int) is not a type of literals
+want: int, bool, seq, or (seq TYPE) of these, for a row in a constant
+fix: the text at 1:15
+
+r-row-const-value-type.mlt
+what: wrong-type
+where: 1:19 A
+why: true is bool
+want: int for seq
+fix: the text at 1:19
+
+r-row-first-part-is-row.mlt
+what: bad-form
+where: 3:8 main body
+why: the first part of seq is (seq int 1), which is not a type
+want: (seq TYPE E ...): the type of one value, then the values
+fix: put the type of the values before (seq int 1) at 3:13, as in (seq int 1 2 3)
+
+r-row-const-first-part-is-row.mlt
+what: bad-form
+where: 1:10 A
+why: the first part of seq is (seq int 1), which is not a type
+want: (seq TYPE E ...): the type of one value, then the values
+fix: put the type of the values before (seq int 1) at 1:15, as in (seq int 1 2 3)

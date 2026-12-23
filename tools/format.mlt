@@ -200,14 +200,14 @@
 (note "A form while its parts are read. open is the index of its (, part how many parts are read, the first word too. Part number special and those after it stand at gives. then is what comes after the form that ends the steps. undone: a step whose rest was taken out of it, which must have ended well.")
 (data Form (Form (open int) (special int) (gives int) (then int) (undone bool) (part int)))
 
-(note "The number of parts after the first word, at most 4.")
+(note "The number of parts after the first word, at most 5.")
 (fn parts_of ((t seq) (i int)) int
   (requires (>= i 0))
-  (ensures (and (>= result 0) (<= result 4)))
-  (loop k 0 4 ((n 0) (next_part (+ i 1)))
+  (ensures (and (>= result 0) (<= result 5)))
+  (loop k 0 5 ((n 0) (next_part (+ i 1)))
     (done (>= next_part (word t i CLOSE)) (if (= n 0) 0 (- n 1))
       (next (+ n 1) (+ (word t next_part CLOSE) 1)))
-    4))
+    5))
 
 (note "The last word of the second part after the first word.")
 (fn second_end ((t seq) (i int)) int
@@ -281,9 +281,10 @@
     (let n (if (= c 40) (parts_of t i) 0)
     (let last (and (> depth 0) (= (+ close 1) (word t (get f open) CLOSE)))
     (let apart (and (= c 40) (comes_apart s t i n place last))
-    (let step (and (and (= c 40) (= n 2))
-        (and (or (= place BLOCK) (or (= place BODY) (= place STEP)))
-          (or (is s t (+ i 1) "let") (or (is s t (+ i 1) "done") (is s t (+ i 1) "try")))))
+    (let step (and (and (= c 40) (or (= place BLOCK) (or (= place BODY) (= place STEP))))
+        (or (and (= n 4) (is s t (+ i 1) "check"))
+          (and (= n 2)
+            (or (is s t (+ i 1) "let") (or (is s t (+ i 1) "done") (is s t (+ i 1) "try"))))))
     (let joins (and (and last (and (>= n 2) (>= (get f part) 2)))
         (or (and (is s t (+ i 1) "and") (is s t (+ (get f open) 1) "and"))
           (and (is s t (+ i 1) "or") (is s t (+ (get f open) 1) "or"))))
@@ -343,12 +344,13 @@
   (if (is s t h "loop") (Shape (room 4) (firm 4) (chain 0))
   (if (or (is s t h "fn") (or (is s t h "par") (is s t h "check")))
     (Shape (room 3) (firm 3) (chain 0))
+  (if (is s t h "seq") (Shape (room 1) (firm 1) (chain 0))
   (if (or (is s t h "const") (is s t h "test")) (Shape (room 2) (firm 2) (chain 0))
   (if (is s t h "data")
     (let end (word t i CLOSE)
     (let one (and (< (+ i 3) end) (= (+ (word t (+ i 3) CLOSE) 1) end))
       (Shape (room (if one 2 1)) (firm (if one 2 1)) (chain 0))))
-    (Shape (room MANY) (firm 1) (chain 0)))))))))))))
+    (Shape (room MANY) (firm 1) (chain 0))))))))))))))
 
 (note "A form that takes several lines, while its parts are written. below is the column of a part on a line of its own, linked that of a chained part, tail the number of ) that follow the form directly, part how many parts are written, open whether the next one may stand on the same line.")
 (data Frame

@@ -24,15 +24,15 @@ def run(args):
     return p.returncode, p.stdout, p.stderr.decode('utf-8', 'replace')
 
 
-def by_tool(root, start, log):
-    args = ['--grant', f'root={root}', '--grant', 'out=term', '--grant', f'start={start}', '--log', os.path.join(tmp, log)]
+def by_tool(root, start):
+    args = ['--grant', f'root={root}', '--grant', 'out=term', '--grant', f'start={start}']
     return run(tool + args + ([] if opts.exe else [os.path.join(tmp, 'join.mlt')]))
 
 
-def one(name, root, start, log='log', want=None):
+def one(name, root, start, want=None):
     """Compare on one folder. want: the outcome that both must have, 0 or 2. Returns (name, fault or None, exit code)."""
     code, out, err = run(REF + ['--root', root, start])
-    got, bytes_, line = by_tool(root, start, log)
+    got, bytes_, line = by_tool(root, start)
     lines = err.split('\n')
     fault = None
     if code not in (0, 2) or want not in (None, code):
@@ -142,13 +142,13 @@ def main():
     for name, files, start, want in made():
         count(one(name, folder(files), start, want=want))
     # pins:PATH gives what shasum gives
-    lines = by_tool(ROOT, 'pins:examples/food/web', 'log')[1].decode().splitlines()
+    lines = by_tool(ROOT, 'pins:examples/food/web')[1].decode().splitlines()
     sums = run(['shasum', '-a', '256'] + [os.path.join(ROOT, x.split()[1] + '.mlt') for x in lines])[1].decode().splitlines()
     count(('shasum', None if lines and [x.split()[0] for x in lines] == [x.split()[0] for x in sums] else 'other sums', 0))
     # links and rights: ref.py takes a link that stays under the root, the tool takes none (section 5)
     box = folder({'lib/a.mlt': b'(export K)\n(const K 1)\n', 'app.mlt': b'(use b)\n', 'c.mlt': b'(use d)\n', 'd.mlt': b''})
     os.symlink('lib/a.mlt', os.path.join(box, 'b.mlt'))
-    got = by_tool(box, 'app', 'log')
+    got = by_tool(box, 'app')
     count(('a link inside', None if got[0] == 2 and not got[1] and got[2].startswith('app:1:6 unknown-file: ') else str(got), 2))
     os.chmod(os.path.join(box, 'd.mlt'), 0)
     count(one('a file without rights', box, 'c', want=2))
@@ -160,7 +160,7 @@ def main():
 
         def fuzz(k):
             root = folder({'app.mlt': texts[k], 'lib/a.mlt': b'(export K)\n(const K 1)'}, f'fuzz{k}')
-            return one(f'random {k}, {texts[k]!r}', root, 'app', f'log{k}')
+            return one(f'random {k}, {texts[k]!r}', root, 'app')
         for result in pool.map(fuzz, range(opts.count)):
             count(result)
     if opts.big:

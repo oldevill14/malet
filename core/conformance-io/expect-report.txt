@@ -48,11 +48,11 @@ want: bool for the condition of check
 fix: the text at 1:58
 
 r-check-count.mlt
-what: wrong-count
+what: bad-form
 where: 1:43 main body
-why: check has 4 parts after it
-want: 5 parts after check
-fix: the text at 1:43
+why: check is the last part of its block, so the block has no value
+want: steps, then one last expression that gives the value
+fix: add the expression that uses s after the check at 1:43, or, if its last part is the value when COND is true, add the value when COND is false as a fifth part
 
 r-check-name-bad.mlt
 what: bad-name
@@ -114,7 +114,7 @@ r-done-inside-if.mlt
 what: bad-form
 where: 1:52 main body
 why: (if true (done true 1 (next n)) (next n)
-want: the steps of a loop: (let NAME E), (done C E) or (try NAME E), then (next E)
+want: the steps of a loop: (let NAME E), (done C E), (try NAME E) or (check NAME RAW COND ELSE), then (next E)
 fix: put the if inside (next E) as the value of one E, or leave the loop with (done C E) before next
 
 r-done-outside-loop.mlt
@@ -128,7 +128,7 @@ r-done-step-not-next.mlt
 what: bad-form
 where: 1:65 main body
 why: n
-want: the steps of a loop: (let NAME E), (done C E) or (try NAME E), then (next E)
+want: the steps of a loop: (let NAME E), (done C E), (try NAME E) or (check NAME RAW COND ELSE), then (next E)
 fix: write (next E), or a step before it, at 1:65
 
 r-done-value-type.mlt
@@ -142,7 +142,7 @@ r-done-without-step.mlt
 what: bad-form
 where: 1:52 main body
 why: the steps of this loop end without next
-want: the steps of a loop: (let NAME E), (done C E) or (try NAME E), then (next E)
+want: the steps of a loop: (let NAME E), (done C E), (try NAME E) or (check NAME RAW COND ELSE), then (next E)
 fix: add (next E) after the done at 1:52
 
 r-equal-raw.mlt

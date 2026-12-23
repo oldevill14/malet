@@ -1,0 +1,4 @@
+(fn main () int
+  (ensures true)
+  (let a 1)
+  (len (seq a a)))
