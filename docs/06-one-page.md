@@ -7,7 +7,7 @@
 ```sh
 python3 core/ref.py app.mlt   # tests: ref.py --test app.mlt
 python3 core/ref.py --root . app > all.mlt   # if `use`; then all.mlt
-(cd seed && ./build.sh seed06) && seed/seed06 < compiler/boot.mlt && ./out < compiler/compiler.mlt > mc && chmod +x mc
+(cd seed && ./build.sh seed06) && seed/seed06 < compiler/boot.mlt && ./out < compiler/compiler.mlt > mc1 && chmod +x mc1 && ./mc1 < compiler/compiler.mlt > mc && chmod +x mc
 ./mc < all.mlt > app && chmod +x app && ./app
 ```
 Grant each capability/actor parameter as `--grant PARAM=VALUE`: `me=term by=ann g=gate db=FILE disk=DIR out=PORT`; if the program creates or replaces files, also `--log FILE` outside DIR. Same for the compiled one. `mc` says only `reject`: run `ref.py` for the reason.
