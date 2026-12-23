@@ -1,0 +1,3 @@
+(fn row_of ((g seq) (n int)) seq (ensures true) (push g n))
+(fn main ((input raw)) seq (ensures true)
+  (check b input (and (> (len b) 2) (let row (row_of b 7) (and (= (at b 0) 97) (= (at row 3) 7)))) "yes" "no"))

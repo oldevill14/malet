@@ -1,0 +1,4 @@
+(data T (T (t seq)))
+(fn row_of ((g T) (n int)) seq (ensures true) "")
+(fn seek ((g T) (x int)) bool (ensures true) (loop i 0 0 ((none false)) (done (and false (let row (row_of g i) (and false (loop k 0 0 ((no false)) (let p (at row k) (next no)))))) true (next none))))
+(fn main ((input raw)) seq (ensures true) (check b input true (let g (T (t b)) (let y (seek g 0) "")) ""))

@@ -1,0 +1,5 @@
+(fn row_of ((g seq) (n int)) seq (ensures true) (push g n))
+(fn seek ((x int) (y int)) int (ensures true)
+  (if (and (or (= x 9) (let row (row_of "" x) (and (= y 1) (= (at row 0) 7)))) (not (or (= y 5) (let row (row_of "a" y) (or (= x 3) (= (at row 1) 2)))))) 1 0))
+(fn main () int (ensures true)
+  (+ (* 16 (seek 9 5)) (+ (* 8 (seek 9 2)) (+ (* 4 (seek 9 1)) (+ (* 2 (seek 7 1)) (seek 3 1))))))

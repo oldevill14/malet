@@ -33,6 +33,7 @@ python3 core/real-test/run.py --kills 20 --native "$tmp/G2" </dev/null
 
 # Checking: the programs of this compiler never use a box again that was given back, fill it with 0x77 instead,
 # end with exit 10 when one is used, and with exit 9 when anything but the answer is still held at the end.
+# This compiler itself stops when it would give back a box at a place that some way reaches without making it.
 sed "s/^(fn checking .*/(fn checking () bool (ensures true) true)/" "$src" >"$tmp/checking.mlt"
 ! cmp -s "$src" "$tmp/checking.mlt"
 "$tmp/G2" <"$tmp/checking.mlt" >"$tmp/check"
@@ -45,6 +46,7 @@ python3 tests/std/run.py --with "$tmp/check"
 python3 tests/native-act.py "$tmp/check" checking </dev/null
 python3 tests/native-service.py "$tmp/check" checking </dev/null
 python3 tests/fuzz-data.py "$tmp/check" --seed 3 --count 1500 </dev/null
+python3 tests/fuzz-data.py "$tmp/check" --ways --seed 5 --count 1000 </dev/null
 
 # par starts workers only for work that is big enough; these two compilers, one of them checking, start them always.
 for from in "$src" "$tmp/checking.mlt"; do
@@ -128,3 +130,4 @@ python3 core/fuzz.py --compiler "$tmp/as-seed" --workers 3 --count "${1:-1000}"
 python3 core/fuzz.py --compiler "$tmp/as-seed" --workers 3 --wide --count "${1:-1000}"
 python3 core/fuzz.py --compiler "$tmp/as-seed" --workers 3 --shapes --count "${1:-1000}"
 python3 tests/fuzz-data.py "$tmp/G2" --count 1500 </dev/null
+python3 tests/fuzz-data.py "$tmp/G2" --ways --count 1000 </dev/null

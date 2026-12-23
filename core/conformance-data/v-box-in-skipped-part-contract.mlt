@@ -1,0 +1,7 @@
+(data P (P (a int) (b seq)))
+(fn made ((x int)) P (ensures true) (P (a x) (b (push "" x))))
+(fn seek ((x int)) int
+  (requires (or (= x 9) (let p (made x) (or (= x 8) (= (len (get p b)) 1)))))
+  (ensures (or (= result 9) (let p (made result) (or (= x 7) (= (get p a) 6)))))
+  x)
+(fn main () int (ensures true) (+ (seek 9) (+ (seek 7) (seek 6))))

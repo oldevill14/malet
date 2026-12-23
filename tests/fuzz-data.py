@@ -2,7 +2,8 @@
 """Random programs with data, opt, res, map, rows, compare, muldiv, const, try, match and several files: what a compiled
 compiler makes of them must agree with ref.py. Every third program is damaged by one random edit.
 With --par every main has a par with values of a random type, compared with the loop that pushes the same values.
-Usage: fuzz-data.py EXE [--seed N] [--count N] [--par] [--core DIR]   Exit 1 when a program disagrees."""
+With --ways conditions are and, or, not and let in each other, whose boxes are made on some ways only.
+Usage: fuzz-data.py EXE [--seed N] [--count N] [--par] [--ways] [--core DIR]   Exit 1 when a program disagrees."""
 import argparse, os, random, re, subprocess, sys, tempfile
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
@@ -11,6 +12,7 @@ HOME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 p = argparse.ArgumentParser()
 p.add_argument('exe'); p.add_argument('--seed', type=int, default=1); p.add_argument('--count', type=int, default=1500)
 p.add_argument('--core', default=HOME + '/core'); p.add_argument('--par', action='store_true')
+p.add_argument('--ways', action='store_true')
 A = p.parse_args()
 sys.path.insert(0, A.core)
 import ref
@@ -100,6 +102,8 @@ class Gen:
         if d <= 0: return self.leaf(t, env)
         if A.par and (t == 'seq' or t[0] == 'seq') and r.random() < .3: return self.par('int' if t == 'seq' else t[1], env, d - 1)[0]
         e = lambda y, k=1: self.expr(y, env, d - k)
+        if A.ways and t == 'bool' and r.random() < .7: return self.cond(env, r.randint(1, min(d, 4)))
+        if A.ways and r.random() < .25: return f'(if {self.cond(env, r.randint(1, min(d, 4)))} {e(t)} {e(t)})'
         k = r.randrange(16)
         if k == 0: return f'(if {e("bool")} {e(t)} {e(t)})'
         if k == 1:
@@ -202,6 +206,26 @@ class Gen:
             return f'(Some {e(t[1])})'
         return f'(Ok {e(t[1])})'
 
+    def cond(self, env, d, near=()):   # and, or, not and let in each other; what a let holds is often asked behind another part only
+        r = self.r
+        if d <= 0 or r.random() < .1:
+            if near and r.random() < .8:
+                n, y = r.choice(near)
+                if y[0] in ('seq', 'map') or y == 'seq': return f'({r.choice([">", "=", "<"])} (len {n}) {r.randrange(3)})'
+                return f'({r.choice(["=", "!=", "<"])} (compare {n} {self.leaf(y, env)}) 0)'
+            return self.leaf('bool', env) if r.random() < .3 else f'({r.choice(["<", "=", "!=", ">="])} {self.leaf("int", env)} {self.leaf("int", env)})'
+        k = r.randrange(10)
+        if k < 4: return f'({r.choice(["and", "or"])} {self.cond(env, d - 1, near)} {self.cond(env, d - 1, near)})'
+        if k < 5: return f'(not {self.cond(env, d - 1, near)})'
+        if k < 6: return self.expr('bool', env, min(d - 1, 2))
+        y = self.type()
+        while y in ('int', 'bool'): y = self.type()
+        inner = list(env); v = self.expr(y, env, min(d - 1, 2)); n = self.bind(y, inner)
+        first, last = self.cond(inner, d - 2, near), self.cond(inner, d - 1, [*near, (n, y)])
+        body = f'({r.choice(["and", "or"])} {first} {last})' if r.random() < .7 else last
+        if y[0] == 'res' and not re.search(rf'\b{n}\b', body): body = f'(if (= (compare {n} {n}) 0) {body} true)'
+        return f'(let {n} {v} {body})'
+
     def par(self, t, env, d):   # its text, and the text of the loop that means the same
         r = self.r
         lo = r.choice([2**63 - 6, -2**63]) if r.random() < .05 else r.randrange(-9, 10)
@@ -222,6 +246,7 @@ class Gen:
 
     def requires(self, env):
         r = self.r
+        if A.ways and r.random() < .3: return f' (requires (or {self.cond(env, 3)} {r.choice(["true", "true", self.leaf("bool", env)])}))'
         return f' (requires {self.expr("bool", env, 1) if r.random() < .1 else "(!= " + self.leaf("int", env) + " 77)"})' if r.random() < .3 else ''
 
     def module(self, last):
@@ -246,7 +271,7 @@ class Gen:
         for _ in range(r.randrange(1, 4)):
             env, y = [], self.type()
             for _ in range(r.randrange(4) if r.random() < .9 else 11): self.bind(self.type(), env, 'p')
-            head = f'(fn {{}} ({" ".join(f"({n} {self.show(z)})" for n, z in env)}) {self.show(y)}{self.requires(env)} (ensures true)\n  '
+            head = f'(fn {{}} ({" ".join(f"({n} {self.show(z)})" for n, z in env)}) {self.show(y)}{self.requires(env)} (ensures {f"(or {self.cond(env, 3)} true)" if A.ways and r.random() < .3 else "true"})\n  '
             body = self.use(env, env, y, 3)
             self.fns.append((self.name('g'), [z for _, z in env], y, self.file)); names.append(self.fns[-1][0])
             out.append(head.format(names[-1]) + body + ')')

@@ -256,6 +256,12 @@ s-with-breaks-requires.mlt stop
 s-with-checks-first-broken.mlt stop
 s-with-checks-shared-condition.mlt stop
 s-with-value-first.mlt stop
+v-box-in-skipped-part-check.mlt output
+v-box-in-skipped-part-contract.mlt value 22
+v-box-in-skipped-part-loop.mlt value false
+v-box-in-skipped-part-or.mlt value 6
+v-box-in-skipped-part-raw.mlt output
+v-box-in-skipped-part.mlt value false
 v-brackets-inside-in-column-one.mlt value 3
 v-compare-bool.mlt value -1
 v-compare-case-order.mlt value -1

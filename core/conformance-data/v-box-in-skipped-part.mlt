@@ -1,0 +1,3 @@
+(fn row_of ((g seq) (n int)) seq (ensures true) (push g n))
+(fn seek ((g seq) (x int)) bool (ensures true) (if (and (= x 9) (let row (row_of g x) (and (= x 1) (= (at row 0) 7)))) true false))
+(fn main () bool (ensures true) (seek "" 0))

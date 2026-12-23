@@ -1496,6 +1496,17 @@
     (if (= k 2) (if tests (like ways p) (arm ways ways u marks p))
       (let other (if tests (if (= h (AND)) (no ways p) (yes ways p)) (place marks (- (end u p) 1)))
         (if (= h (AND)) (led ways 2 after other) (led ways 3 other after))))))
+(note "Is p a let of a box in the second part of an and or an or that is asked by jumps? Then the first part may jump to where the let jumps, past the making of the box, and nobody there could give the box back. So such a let has its answer as a value, and its box is given back before the question.")
+(fn is_skipped_let ((ways seq) (u seq) (p int)) bool (ensures true)
+  (if (or (!= (kind u (+ p 1)) (LET)) (= (kind_at u (end u (+ p 3))) 0)) false
+    (if (< (mode ways p) 2) false
+      (loop k 0 p ((none false) (x p))
+        (let q (up u x)
+          (done (= q -1) false
+            (let h (kind u (+ q 1))
+              (done (and (is_short h) (= (nth u x) 2)) true
+                (done (not (or (or (is_short h) (= h (NOT))) (and (= h (LET)) (= (nth u x) 3)))) false
+                  (next none q))))))))))
 (fn way ((ways seq) (u seq) (marks seq) (i int)) seq (ensures (= (len result) (+ (len ways) 3)))
   (let p (up u i)
     (let k (nth u i)
@@ -1508,7 +1519,7 @@
               (if (= r (CLAUSE)) (led ways 2 after -1)
               (if (and (= r (ARM)) (= k 1)) (like ways p)
               (if (or (not (or (= r (EXPR)) (= r (STEP)))) (= k 0)) (led ways 0 0 0)
-              (if (= h (LET)) (if (= k 3) (like ways p) (led ways 0 0 0))
+              (if (= h (LET)) (if (= k 3) (if (is_skipped_let ways u p) (arm ways ways u marks p) (like ways p)) (led ways 0 0 0))
               (if (or (or (and (= h (IF)) (= k 1)) (and (= h (DONE)) (= k 1))) (and (= h (CHECK)) (= k 3)))
                 (led ways 2 after (place marks (end u (+ (end u i) 1))))
               (if (or (or (= h (IF)) (and (= h (CHECK)) (> k 3))) (or (or (and (= h (MATCH)) (> k 1)) (and (= h (LOOP)) (= k 6))) (and (= h (TRY)) (= k 3)))) (arm ways ways u marks p)
@@ -1527,7 +1538,7 @@
       (if (!= (kind u i) (OPEN)) rows
         (let h (kind u (+ i 1))
           (if (or (and (or (or (= h (LOOP)) (= h (PAR))) (has_arms h)) (!= (mode ways i) 1))
-                  (and (is_short h) (= (mode ways i) 0)))
+                  (or (and (is_short h) (= (mode ways i) 0)) (is_skipped_let ways u i)))
             (row rows (HOME) 0 0 (join_of u marks i)) rows)))))))))))
 (fn call_rows ((rows seq) (u seq) (marks seq) (vals seq) (p int)) seq (ensures true)
   (let n (- (arity u p) 1)
@@ -1601,7 +1612,8 @@
 (fn form_rows ((rows seq) (u seq) (marks seq) (ways seq) (vals seq) (x int) (i int)) seq (ensures true)
   (let h (kind u (+ x 1))
     (let last (at vals (- i 1))
-      (if (or (= h (LET)) (= h (RAW_OF))) rows
+      (if (= h (LET)) (if (is_skipped_let ways u x) (joined rows u marks ways x) rows)
+      (if (= h (RAW_OF)) rows
       (if (or (is_inline h) (is_system h)) (row (loop k 1 (- (arity u x) 1) ((o rows) (a (+ x 2))) (next (row o (ARG) (at vals (end u a)) (- k 1) 0) (+ (end u a) 1))) (if (is_inline h) (INLINE) h) h (- (arity u x) 1) 0)
       (if (= h (NAME)) (call_rows rows u marks vals x)
       (if (= h (PAR)) (let to (arm "" ways u marks x) (joined (row rows (LEAVE) (- (at vals (end u (+ (end u (+ x 3)) 1))) 8) (at to 1) (at to 2)) u marks ways x))
@@ -1623,7 +1635,7 @@
             (if (= h (LOOP)) (row rows (LEAVE) (at vals (end u (+ (child u x 4) 1))) (at to 1) (at to 2))
               (row (row rows (CONST) (if (= h (OR)) 1 0) 0 0) (GIVE) (height rows) (at to 1) (at to 2)))
             u marks ways x))
-        (two_rows rows ways i h (at vals (end u (+ x 2))) last)))))))))))))))))))))
+        (two_rows rows ways i h (at vals (end u (+ x 2))) last))))))))))))))))))))))
 (fn is_name ((k int)) bool (ensures true) (or (= k (NAME)) (= k (RESULT))))
 (fn is_idle ((k int) (m int)) bool (ensures true) (or (and (= k (TRUE)) (= m 2)) (and (= k (FALSE)) (= m 3))))
 (fn own ((rows seq) (u seq) (marks seq) (ways seq) (vals seq) (home int) (i int)) seq (ensures true)
@@ -1642,18 +1654,19 @@
         (if (= r (FUNC)) (row rows (RETURN) home 0 0)
         (if (= r (CASE)) (case_rows rows u vals x)
           rows)))))))))))))
-(fn tells ((u seq) (i int) (m int)) bool (ensures true)
+(fn tells ((ways seq) (u seq) (i int) (m int)) bool (ensures true)
   (let k (kind u i)
     (if (or (= m 0) (or (= k (OPEN)) (!= (role_of u i) (EXPR)))) false
     (if (!= k (CLOSE)) (not (is_idle k m))
       (let h (kind u (+ (up u i) 1))
-        (if (or (or (= h (LET)) (= h (REFUSE))) (is_short h)) false
+        (if (= h (LET)) (is_skipped_let ways u (up u i))
+        (if (or (= h (REFUSE)) (is_short h)) false
         (if (or (has_arms h) (or (= h (LOOP)) (= h (PAR)))) (>= m 2)
         (if (or (= h (NOT)) (compares h)) (= m 1)
-          true))))))))
+          true)))))))))
 (fn finish ((rows seq) (u seq) (ways seq) (v int) (i int)) seq (ensures true)
   (let m (mode ways i)
-    (if (not (tells u i m)) rows
+    (if (not (tells ways u i m)) rows
     (if (= m 1) (row rows (GIVE) v (yes ways i) (no ways i))
       (row (row rows (CONST) 0 0 0) (+ (JUMP) (if (= m 2) 27 28)) v (height rows) (if (= m 2) (no ways i) (yes ways i)))))))
 (fn ends_body ((u seq) (i int)) bool (ensures true)
@@ -2006,7 +2019,19 @@
             (if (or (reads_b o) (or (or (= o (GIVE)) (= o (LEAVE))) (or (= o (SET)) (= o (HOLD))))) (at places (+ (* 2 (- b base)) 1)) b)
             (if (or (or (= o (TOP)) (= o (BACK))) (or (= o (HOME)) (= o (ENTER)))) (at places (+ (* 2 (- c base)) 1))
               (if (and (>= c 0) (or (>= o (JUMP)) (or (= o (GIVE)) (= o (LEAVE))))) (at places (* 2 (- c base))) c))))))))
-(fn counted ((rows seq) (events seq) (places seq)) seq (ensures (= (len result) (+ (len rows) (* 4 (len events)))))
+(fn way_out ((rows seq) (r int)) int (ensures true) (if (= (op rows r) (TOP)) (+ (c_of rows r) 1) (target rows r)))
+(note "Is there a way from row f to row r that goes past row v?")
+(fn goes_past ((rows seq) (f int) (v int) (r int)) bool (ensures true)
+  (loop q f (- v 1) ((past false)) (done (and (> (way_out rows q) v) (<= (way_out rows q) r)) true (next past))))
+(note "Does every DUP and DROP stand only where its value has been made? Asked when checking, at the time of compiling, so the way that goes wrong need not be run.")
+(fn made_first ((rows seq)) bool (ensures true)
+  (loop r 0 (- (height rows) 1) ((ok true) (f 0))
+    (let o (op rows r)
+      (done (if (or (= o (DUP)) (= o (DROP))) (goes_past rows f (a_of rows r) r) false) false
+        (next ok (if (= o (ENTER)) r f))))))
+(fn counted ((rows seq) (events seq) (places seq)) seq
+  (ensures (= (len result) (+ (len rows) (* 4 (len events)))))
+  (ensures (if (checking) (made_first result) true))
   (loop k 0 (+ (len events) (height rows)) ((out "") (e 0) (r 0))
     (let key (if (< e (len events)) (shr (at events e) (AT)) (* 4 (height rows)))
       (done (and (= r (height rows)) (= e (len events))) out
@@ -2135,7 +2160,6 @@
 (fn opened ((open seq) (ways_open int) (c int)) seq (ensures true)
   (loop k 0 ways_open ((o (stored open ways_open c)) (i ways_open))
     (done (if (= i 0) true (>= (at o (- i 1)) c)) o (next (set (set o i (at o (- i 1))) (- i 1) c) (- i 1)))))
-(fn way_out ((rows seq) (r int)) int (ensures true) (if (= (op rows r) (TOP)) (+ (c_of rows r) 1) (target rows r)))
 (note "One round over the function from row f to l: the verdicts, then the guesses for the next round. A jump tells something about the two values that it compares, on both of its ways, until a row is reached that somebody from before can jump to: undo keeps that row, the value, and its range before.")
 (fn round_of ((rows seq) (f int) (l int) (guess seq)) seq (ensures true)
   (loop r f (+ l 1) ((out "") (span "") (undo "") (undos 0) (open "") (ways_open 0) (came (loop k f (+ l 1) ((z "")) (next (push z 0)))) (then guess))
