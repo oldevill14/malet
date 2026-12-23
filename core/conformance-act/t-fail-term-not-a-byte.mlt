@@ -1,0 +1,2 @@
+(fn main () int (ensures true) 0)
+(test big ((me (fake term (push "a" 256)))) (= (len (acted me)) 0))

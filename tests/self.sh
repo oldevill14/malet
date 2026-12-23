@@ -102,19 +102,19 @@ echo "storage used up: limit, exit 3"
 want=3limit
 for p in '(fn main () int (ensures true) 5)' '(fn main () bool (ensures true) (= 1 1))' \
   '(fn main ((x raw)) seq (ensures true) "hi")' '(fn main () int (ensures true) (/ 1 0))'; do
-  case $p in *'/ 1 0'*) want=1 ;; esac
+  case $p in *'/ 1 0'*) want=$(printf '1what: divide-by-zero\nwhere: 1:32 main body') ;; esac
   echo "$p" | "$tmp/G2" >"$tmp/lost"
   chmod +x "$tmp/lost"
   rc=0
   python3 -c 'import os,sys,subprocess as s
 r, w = os.pipe(); os.close(r)
 sys.exit(abs(s.run(sys.argv[1], stdin=s.DEVNULL, stdout=w).returncode))' "$tmp/lost" 2>"$tmp/err" || rc=$?
-  [ "$rc$(cat "$tmp/err")" = $want ]
+  [ "$rc$(cat "$tmp/err")" = "$want" ]
   rc=0
   "$tmp/lost" </dev/null >&- 2>"$tmp/err" || rc=$?
-  [ "$rc$(cat "$tmp/err")" = $want ]
+  [ "$rc$(cat "$tmp/err")" = "$want" ]
 done
-echo "nobody reads the answer: limit, exit 3; a stop stays exit 1"
+echo "nobody reads the answer: limit, exit 3; a stop stays exit 1 and says its place"
 
 # fuzz.py wants a compiler that writes ./out, prints reject with exit 2, and exits 3 for a limit
 cat >"$tmp/as-seed" <<END

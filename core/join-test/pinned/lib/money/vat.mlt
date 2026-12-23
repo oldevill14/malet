@@ -1,0 +1,5 @@
+(use lib/money/round)
+(export vat)
+(fn vat ((n int)) int
+  (ensures true)
+  (muldiv n round.RATE 100 half_up))

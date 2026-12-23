@@ -52,7 +52,7 @@ def run(path, **more):
 
 def processes(path):
     """pid -> parent of what runs path; the dead that nobody waited for have lost their path and are found by parent."""
-    rows = [x.split(None, 3) for x in subprocess.run(['ps', '-axo', 'pid,ppid,stat,command'], capture_output=True, text=True).stdout.splitlines()[1:]]
+    rows = [x.split(None, 3) for x in subprocess.run(['ps', '-axo', 'pid,ppid,stat,command'], capture_output=True, text=True, errors='replace').stdout.splitlines()[1:]]
     here = {int(a): int(b) for a, b, _, c in rows if c.startswith(path)}
     return here | {int(a): int(b) for a, b, c, _ in rows if int(b) in here and int(a) not in here}
 
@@ -88,16 +88,21 @@ def ended(p):
     return p.returncode, (out + err).decode().strip()
 
 
+def stop_at(text, place, what, owner):
+    return 1, f'stop\nwhat: {what}\nwhere: 1:{text.index(place) + 1} {owner} body'
+
+
 for kind, compiler in (('', EAGER), (' checked', CHECKED)):
     for name, want, text in [
         ('10000 elements', (0, 'value 50005000'), main('(let r (par i 1 10000 i) (loop k 0 (- (len r) 1) ((s 0)) (next (+ s (at r k)))))')),
         ('nested', (0, 'value 8000'), main('(let r (par i 1 20 (par j 1 20 (par k 1 20 (* i (+ j k))))) (loop k 0 19 ((s 0)) (next (+ s (loop m 0 19 ((t 0)) (next (+ t (len (at (at r k) m)))))))))')),
-        ('the smallest stop, others without end', (1, 'stop'), f'(fn f ((i int)) int (ensures true) (loop k 0 {MAX} ((a 0)) (done (and (= i 3) (= k 100000)) (/ 1 0) (next (bxor a k)))))' + main('(len (par i 3 60 (f i)))')),
-        ('a stop below a limit', (1, 'stop'), '(fn f ((i int)) int (ensures true) (if (= i 9) (/ i 0) (if (= i 40) (len (loop k 0 %d ((s "")) (next (push s k)))) i)))' % MAX + main('(len (par i 1 40 (f i)))')),
-        ('huge range that stops', (1, 'stop'), main(f'(len (par i 0 {MAX} (/ 7 (- 5 i))))')),
+        ('the smallest stop, others without end', (1, 'stop', '(/ 1 0)', 'divide-by-zero', 'f'), f'(fn f ((i int)) int (ensures true) (loop k 0 {MAX} ((a 0)) (done (and (= i 3) (= k 100000)) (/ 1 0) (next (bxor a k)))))' + main('(len (par i 3 60 (f i)))')),
+        ('a stop below a limit', (1, 'stop', '(/ i 0)', 'divide-by-zero', 'f'), '(fn f ((i int)) int (ensures true) (if (= i 9) (/ i 0) (if (= i 40) (len (loop k 0 %d ((s "")) (next (push s k)))) i)))' % MAX + main('(len (par i 1 40 (f i)))')),
+        ('huge range that stops', (1, 'stop', '(/ 7', 'divide-by-zero', 'main'), main(f'(len (par i 0 {MAX} (/ 7 (- 5 i))))')),
         ('last names of int', (0, f'value {MAX}'), main(f'(let r (par i {MAX - 30} {MAX} i) (at r 30))')),
     ]:
         got = run(made(compiler, text, 'p'))
+        if want[1] == 'stop': want = stop_at(text, *want[2:])
         check(name + kind, got == want, got)
 
 # the second worker cannot be started, though a later one could: no more are started, and what counts them stays right

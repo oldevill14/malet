@@ -1,0 +1,3 @@
+(fn f ((rs (seq seq)) (c bool) (z int)) (seq seq) (ensures true)
+  (set rs 5 (if c (push (at rs 5) 1) (push "" (/ 1 z)))))
+(fn main () int (ensures true) (len (f (push (empty (seq seq)) "ab") false (len ""))))

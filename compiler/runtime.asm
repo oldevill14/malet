@@ -49,27 +49,30 @@ const ROUND 1024             ; the head of row boxes of one word, which nobody m
 const PAR_STATE 1055         ; the head of row boxes of 2^31 words, which nobody makes: here the address of the state of par, or 0
 const ROW_LISTS_63 1087       ; ROW_LISTS + 63
 
-place PUSH_CODE push 121
-place STOP_CODE stop 78
-place LIMIT_CODE limit 83
-place REFUSE_CODE refuse 75
--place OWN_ROW_CODE own_row 227
-+place OWN_ROW_CODE own_row 238
--place REFILL_CODE refill 260
-+place REFILL_CODE refill 273
--place ROW_FREE_CODE free_row 266
-+place ROW_FREE_CODE free_row 282
--place BOX_FREE_CODE free_box 268
-+place BOX_FREE_CODE free_box 284
--place OWN_CODE own 387
-+place OWN_CODE own 417
-+place DEAD_CODE dead 483
--place SYS_CODE sys 479
-+place SYS_CODE sys 530
--place BYTE_CODE put_byte 486
-+place BYTE_CODE put_byte 537
--place GUARD_CODE guard 511
-+place GUARD_CODE guard 562
+place PUSH_CODE push 131
+place RESULT_CODE result_at 46
+place STOP_CODE stop 80
+-place STOP_INSIDE_CODE stop_inside 472
++place STOP_INSIDE_CODE stop_inside 523
+place LIMIT_CODE limit 93
+place REFUSE_CODE refuse 77
+-place OWN_ROW_CODE own_row 237
++place OWN_ROW_CODE own_row 248
+-place REFILL_CODE refill 270
++place REFILL_CODE refill 283
+-place ROW_FREE_CODE free_row 276
++place ROW_FREE_CODE free_row 292
+-place BOX_FREE_CODE free_box 278
++place BOX_FREE_CODE free_box 294
+-place OWN_CODE own 397
++place OWN_CODE own 427
++place DEAD_CODE dead 493
+-place SYS_CODE sys 615
++place SYS_CODE sys 666
+-place BYTE_CODE put_byte 622
++place BYTE_CODE put_byte 673
+-place GUARD_CODE guard 647
++place GUARD_CODE guard 698
 
 ; start: the first instruction of the program. Takes 4 GB of address space, copies the constants into it.
 ; out: x28 base, x27 next free word. uses x0-x5 x16
@@ -156,10 +159,12 @@ widened:
   str x0, [sp, -16]!
 - bl ?entry
 + bl ?far main_check
+result_at:
+  nop                         ; the compiler puts adr x23 here: the stub of the place that the answer comes from
   mov x21, 1                  ; the answer goes to file 1, exit 0
   mov x22, 0
 
-; write_row: x0 = row of bytes, x21 = file, x22 = exit code; does not come back. A value over 255 is a stop.
+; write_row: x0 = row of bytes, x21 = file, x22 = exit code; does not come back. A value over 255 is a stop: x23 = its stub.
 write_row:
   lsr x19, x0, 32
   add x19, x28, x19, lsl 3
@@ -170,10 +175,12 @@ narrow:                       ; words to bytes in place
   b.eq write
   ldr x0, [x19, x2, lsl 3]
   cmp x0, 255
-  b.hi stop
+  b.hi not_a_byte
   strb w0, [x19, x2]
   add x2, x2, 1
   b narrow
+not_a_byte:
+  br x23
 ; write: x19 = address, x20 = bytes, x21 = file, x22 = exit code; writes and ends the program
 write:
   cbz x20, exit
@@ -194,13 +201,17 @@ exit:
 leave:                        ; x0 = exit code
   mov x16, EXIT
   svc 0x80
-; refuse: x0 = row of the message; to file 2, exit 2
+; refuse: x0 = row of the message, x23 = the stub for a value over 255; to file 2, exit 2
 refuse:
   mov x21, 2
   mov x22, 2
   b write_row
-; stop: jumped to from anywhere; "stop" to file 1, or 2 when main takes the input or has capabilities, exit 1
+; stop: called by the stub of the place that stops, x30 = its record (see told_where in compiler.mlt).
+; "stop" to file 1, or 2 when main takes the input or has capabilities, then what and where to file 2, exit 1
 stop:
+  mov x25, 0
+stop_known:                   ; x30 = record, or 0 for none; x25 = what, or 0 when the record says it
+  mov x24, x30
   when serves
     b serves_stop
   otherwise
@@ -213,8 +224,14 @@ stop_told:
   otherwise
     mov x21, ?takes 2 1
   end
+  mov x0, x21
+  mov x1, x19
+  mov x2, x20
+  mov x16, WRITE
+  svc 0x80
+  bl tell
   mov x22, 1
-  b write
+  b exit
 ; limit: jumped to from anywhere; "limit" to file 2, exit 3
 limit:
   when serves
@@ -755,10 +772,130 @@ tail:
     b begin
   end
 
+; stop_inside: called by a stub in a function that the compiler added, whose own return address is in x17 or in its frame.
+; Goes back from call to call, by the list of calls, to the first place in the program. x30 = the stub from word 2 on.
+stop_inside:
+  ldr w9, [x30]
+  ldur w10, [x30, 4]
+  add x11, x30, x10           ; the list of calls
+  ands x25, x9, 15
+hop:
+  lsr x12, x9, 20
+  mov x13, sp
+  cmp x12, 4095
+  b.eq hop_ready
+  ldr x17, [x13, x12, lsl 3]
+hop_ready:
+  lsr x12, x9, 4
+  ands x12, x12, 0xffff
+  add x13, x13, x12, lsl 3
+  mov sp, x13
+  mov x14, x11
+  ldr w15, [x14], 4
+  ldr w16, [x14], 4
+seek:
+  cbz x15, not_listed
+  ldr w12, [x14], 4
+  ldr w9, [x14], 4
+  sub x15, x15, 1
+  ands x10, x12, 1
+  sub x12, x12, x10
+  sub x13, x11, x12
+  cmp x13, x17
+  b.ne seek
+  cbnz x10, hop
+  lsl x9, x9, 2
+  sub x30, x11, x9
+  b stop_known
+not_listed:                   ; the system called: the text of an Err that main or start gives, or nothing that is known
+  mov x30, 0
+  cmp x25, 8
+  b.ne stop_known
+  cbz x16, stop_known
+  lsl x16, x16, 2
+  sub x30, x11, x16
+  b stop_known
+
+; tell: x24 = record or 0, x25 = what or 0; writes the lines what and where to file 2. A line that cannot be written is lost.
+; uses x0-x5 x16 x19 x25 x26
+tell:
+  cbz x24, told
+  mov x26, x30
+  cbnz x25, tell_what
+  ldr w25, [x24]
+  ands x25, x25, 15
+tell_what:
+  adr x19, text_what
+  bl say_text
+  adr x19, text_whats
+  add x19, x19, x25, lsl 4
+  bl say_text
+  adr x19, text_where
+  bl say_text
+  ldr w1, [x24]
+  lsr x1, x1, 4
+  add x19, x24, x1, lsl 2     ; the text of the owner: the path, then behind its 0 the name and the part
+  bl say_text
+  ldur w0, [x24, 4]
+  mov x5, 58                  ; a colon behind the line
+  bl say_number
+  ldur w0, [x24, 8]
+  mov x5, 0
+  bl say_number
+  bl say_text
+  ret x26
+told:
+  ret
+; say_text: x19 = text ended by 0, written to file 2; out: x19 behind the 0. uses x0-x3 x16
+say_text:
+  mov x1, x19
+  mov x2, 0
+say_more:
+  ldrb w3, [x1, x2]
+  add x2, x2, 1
+  cbnz x3, say_more
+  add x19, x19, x2
+  sub x2, x2, 1
+say:
+  mov x0, 2
+  mov x16, WRITE
+  svc 0x80
+  ret
+; say_number: x0 = number, x5 = sign behind it or 0; uses x0-x4 x16
+say_number:
+  mov x1, sp                  ; below the stack, where nobody writes before the call of the system
+  cbz x5, say_digit
+  strb w5, [x1, -1]!
+say_digit:
+  mov x2, 10
+  udiv x3, x0, x2
+  msub x4, x3, x2, x0
+  add w4, w4, 48
+  strb w4, [x1, -1]!
+  mov x0, x3
+  cbnz x0, say_digit
+  mov x2, sp
+  sub x2, x2, x1
+  b say
+
 text_true:
   text "value true\0a"
 text_false:
   text "value false\0a"
+text_what:
+  text "what: \00"
+text_where:
+  text "\0awhere: \00"
+text_whats:                   ; 16 bytes each
+  text "\00\00\00\00\00\00\00\00\00\00\00\00\00\00\00\00"
+  text "index-outside\00"
+  text "overflow\00\00\00\00\00\00\00\00"
+  text "divide-by-zero\00"
+  text "shift-outside\00"
+  text "requires-false\00"
+  text "ensures-false\00"
+  text "data-invalid\00\00\00\00"
+  text "not-a-byte\00\00\00\00\00\00"
 text_stop:
   text "stop\0a"
 text_limit:
@@ -896,6 +1033,14 @@ recover:
   mov sp, x10
   ldr x0, [sp, 8]
   stur x9, [x0, 8]
+  cmp x9, 1
+  b.ne recover_told
+  adr x19, text_stop
+  mov x1, x19
+  mov x2, 5
+  bl say
+  bl tell
+recover_told:
   mov x0, 0
   movz x1, 1, lsl 32
   mov x2, 3

@@ -128,9 +128,10 @@
     "movk x ?table_high lsl n = 0xf2a00000 d6")
     "svc n = 0xd4000001 v"))
 (fn others ((f (seq Form))) (seq Form) (ensures true)
-  (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row f
+  (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row f
     "nop = 0xd503201f .")
     "b l = 0x14000000 t")
+    "bl l = 0x94000000 t")
     "b.eq l = 0x54000000 c")
     "b.ne l = 0x54000001 c")
     "b.hs l = 0x54000002 c")

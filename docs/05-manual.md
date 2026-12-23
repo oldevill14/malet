@@ -99,7 +99,7 @@ A run ends one of five ways: `value`/output (exit 0), `stop` (run-time failure; 
 
 `Fault` exists already: `(data Fault (Fault (code int) (what seq)))`. All values are immutable. Names are letters, digits, `_`, not starting with a digit.
 
-Reserved: a declaration (function, type, case, constant, test) may not have one of these names: `fn requires ensures let loop next if and or not true false result int bool seq raw len at push done check refuse band bor bxor shl shr data get with match empty Some None Ok Err map opt res set mget mput mdel mkey compare muldiv const try use export file actor files clock random net post store gate do narrow test fake acted stopped failed par`.
+Reserved: a declaration (function, type, case, constant, test) may not have one of these names: `fn requires ensures let loop next if and or not true false result int bool seq raw len at push done check refuse band bor bxor shl shr data get with match empty Some None Ok Err map opt res set mget mput mdel mkey compare muldiv const try use export file actor files clock random net post store gate term do narrow test fake acted stopped failed par`.
 
 A local name (parameter, a name from `let` `try` `check` `match` `loop` `par`, an accumulator, a test fake) and a field name may be any of these words except `true false result requires ensures`: `(let len (len s))` is legal.
 
@@ -447,6 +447,34 @@ value 1070
 ```out
 42
 ```
+**Without Python: `tools/join.mlt`** is the same tool written in Malet: the same bytes out, and a refusal is one line `PATH:LINE:COLUMN WHAT: WHY`, exit 2, nothing on stdout. Build it from the copy that is already joined (`mc` is the compiler):
+```sh
+mc < tools/join-joined.mlt > join && chmod +x join   # tools/join.mlt, already joined
+./join --grant root=. --grant out=term --grant start=app --log /tmp/join.log > joined.mlt
+```
+`root` is the project folder, `start` the PATH of the start file. `--log` is asked of every program with `files`, also one that only reads; this one writes no entry in it, so name any file that is not under `root`. Links are refused, also those that stay under the root (`ref.py --root` takes those).
+
+**Code of others** is a folder under the root, such as `lib/shop/`, used like your own: `(use lib/shop/vat)`. To trust exactly the files you have read, put a file `pins` (no `.mlt`) at the root: lines `HASH PATH`, sorted by PATH, HASH being the SHA-256 of the file as `shasum -a 256` gives it.
+```mlt file=lib/shop/vat
+(export with_vat)
+(fn with_vat ((satang int)) int
+  (requires (>= satang 0))
+  (ensures (>= result satang))
+  (+ satang (muldiv satang 7 100 half_up)))
+```
+```mlt file=app
+(use lib/shop/vat)
+(fn main () int (ensures true) (vat.with_vat 1000))
+```
+```pins
+9db2d01e617ec0f2f9441ac66acdba298cb07b19e2996893a1daf00055cb8d8f lib/shop/vat
+```
+```out
+value 1070
+```
+- When `pins` names one file of a first folder (here `lib`), every joined file under that folder needs a line with its hash. If not, both tools refuse: `pins:1:1 pin-differs: lib/shop/vat.mlt now has HASH`, or `app:1:6 pin-missing: ...`. Files outside those folders are yours and are not checked. Lines for files that this program does not use are fine.
+- To make the lines, ask for `pins:PATH` instead of `PATH`: `python3 core/ref.py --root . pins:app > new`, or `--grant start=pins:app`. It lists every used file that is in a folder, `std` too; delete the lines of folders that are your own, then `mv new pins`. Do not write straight to `pins` before you have read what changed: this command trusts whatever is there now.
+
 ## 10. The std library
 
 Each line is `name parameters` -> result; call it as `(text.append a b)`. Every `requires` is stated after the dash; breaking one stops the program. The data types have rules too: `Date` must be a real date, `Moment` needs second 0..86399 and offset -1439..1439, `Rand` state is not 0, `json.Number` must hold a fraction or exponent number, `json.Doc` needs nodes whose children come before their parent. Positions are byte offsets. Data types are built and matched like your own: cases take the file prefix too, `((json.Int n) ...)`, `(money.Money (units 5))`.
@@ -550,7 +578,7 @@ value 70
 ```
 ## 11. Outside actions
 
-A function touches the outside only through a **capability** parameter, so its header says everything it can do. Capability types: `files` `clock` `random` `net` `post` `store` `gate`. A capability can only be: written after `do`, passed on to a parameter of the same type, narrowed, or given to `acted` or `failed` in a test. It cannot be stored, returned or bound with `let`. `actor` is who is responsible; get one from `(do gate actor NAME)` (NAME not empty) and read its name with `(get who name)`. No `do` in `requires`/`ensures`.
+A function touches the outside only through a **capability** parameter, so its header says everything it can do. Capability types: `files` `clock` `random` `net` `post` `store` `gate` `term`. A capability can only be: written after `do`, passed on to a parameter of the same type, narrowed, or given to `acted` or `failed` in a test. It cannot be stored, returned or bound with `let`. `actor` is who is responsible; get one from `(do gate actor NAME)` (NAME not empty) and read its name with `(get who name)`. No `do` in `requires`/`ensures`.
 
 `(do CAP VERB args...)`:
 
@@ -571,10 +599,14 @@ A function touches the outside only through a **capability** parameter, so its h
 | store | `read FROM COUNT` (entries are numbered from 1) | `(res (seq Entry))`; fewer or none when there are not COUNT, so `(do db read 1 0)` on an empty store is `Ok` of an empty row | |
 | store | `size` / `saved` | int | |
 | gate | `actor NAME` | actor | |
+| term | `line ACTOR`: the next line of standard input, without its line feed | `(res raw)`; Err 1 at the end of input | 1 5 |
+| term | `say ACTOR BYTES`: writes exactly BYTES to standard output, at once; add `\0a` yourself | `(res int)` number of bytes | |
 
 Err codes: 1 not found, 2 already there, 3 not allowed, 4 timed out, 5 no room, 6 cut off. Every `res` verb can give 3, 5, 6.
 
 `(narrow CAP "dir/")` (files, net only) gives a smaller capability; the text is a literal or constant ending in `/`, for net a full `"https://host/"` prefix.
+
+`term` is for a `main` that talks with a person: at most one, never in `start` or `turn`. A line longer than 1048576 bytes is Err 5 and is passed over whole; a carriage return stays in the line; a last line without a line feed counts. What was said stays said, also when the program stops or ends with `Err` afterwards. The journal is written after `main` ends, so do not say "saved": only exit code 0 tells it.
 
 Predeclared, no prefix:
 ```shape
@@ -587,7 +619,7 @@ Predeclared, no prefix:
 ```
 Do actions in order with `let` steps. An action whose result you must inspect goes in `match` or `try`.
 
-A `main` with capabilities returns `(res int)`: `Ok` exits 0 and prints nothing; `Err` prints `what` and exits 2. Bytes read from outside are `raw`: `check` them.
+A `main` with capabilities returns `(res int)`: `Ok` exits 0 and prints nothing itself; `Err` prints `what` and exits 2. Bytes read from outside are `raw`: `check` them.
 ```mlt test
 (fn copy ((src files) (dst files) (by actor) (name seq)) (res int)
   (ensures true)
@@ -618,6 +650,7 @@ pass 2 tests, 3 faults
 | `(fake files M)` / `(fake net M)` | M is `(map seq seq)`: path or URL to bytes; missing is Err 1 |
 | `(fake clock T)` / `(fake random SEED)` | T, then T+1 ...; deterministic bytes |
 | `(fake store)` / `(fake post)` / `(fake gate)` | empty journal (time 0); every id waits; actors by name |
+| `(fake term BYTES)` | BYTES is all that will be typed, as `"60\0ano\0a"`; what was said is in `(acted x)`: `"say mali hello"`, `"line mali"` |
 | `(fake raw BYTES)` / `(fake actor NAME)` | build an input or an actor inside the test |
 
 `(acted x)` is `(seq seq)`: one line per successful acting verb and true `reply` done through that one fake (`(acted db)` has no replies; `(acted out)` has only post verbs), as `"reply 1 200 text\0asaved"` or `"append guest note milk"` (verb, then arguments, actor as name). `(stopped E)` is true when E stops.
@@ -742,7 +775,7 @@ Nothing is given unless granted, one `--grant NAME=VALUE` per parameter name of 
 |---|---|
 | files | existing folder; also pass `--log FILE` outside it |
 | store | journal file (created, with a `.lock` file beside it that stays; one program at a time) |
-| clock, random, gate | the word itself: `t=clock` |
+| clock, random, gate, term | the word itself: `t=clock`, `me=term` |
 | actor | a non-empty name |
 | net | `https://host/` or `http://host:port/` (repeatable) |
 | post | port on 127.0.0.1 (0 = any); extra URL grants allow `ask` |
@@ -760,6 +793,37 @@ A POST or PUT without `Content-Length` (also a chunked one) gets 411 before the 
     (Err int (Fault (code 100) (what "short file")))))
 ```
 ```out
+```
+A program that asks and answers until the input ends (here from a file; at a keyboard each question is seen before its answer is typed):
+```mlt grant=me=term,by=mali
+(use std/text)
+(fn reply ((s seq)) seq
+  (ensures true)
+  (match (text.to_int s)
+    ((Some n) (if (and (>= n 0) (<= n 1000000)) (text.append (text.from_int (* n 2)) "\0a") "too big\0a"))
+    ((None) "a number, please\0a")))
+(fn main ((me term) (by actor)) (res int) (ensures true)
+  (loop round 1 1000 ((said 0))
+    (try n (do me say by "number? "))
+    (let got (do me line by))
+    (done (match got ((Ok _) false) ((Err f) (= (get f code) 1))) (Ok said))
+    (try typed got)
+    (try m (do me say by (check s typed true (reply s) "")))
+    (next (+ said (+ n m)))
+    (Ok said)))
+(test doubles ((me (fake term "21\0a")))
+  (match (main me (fake actor "mali"))
+    ((Ok _) (= (compare (at (acted me) 2) "say mali 42\0a") 0))
+    ((Err _) (failed me))))
+```
+```in
+21
+สอง
+```
+```out
+number? 42
+number? a number, please
+number? 
 ```
 ```mlt
 (fn main ((by actor)) (res int) (ensures true)
@@ -779,7 +843,7 @@ why:   what was found; for stop, the values of the names in the failing expressi
 want:  what the rule needs
 fix:   where to edit, sometimes the exact shape: write (Line (qty E) (price E)) at 3:37
 ```
-`reject` = fix the text; only the first fault is reported, so run again. `stop` = the text is legal but a value broke a rule: fix logic or guard it. `part` is `parameters`, `result type`, `requires N`, `ensures N` or `body`.
+`reject` = fix the text; only the first fault is reported, so run again. `stop` = the text is legal but a value broke a rule: fix logic or guard it. `part` is `parameters`, `result type`, `requires N`, `ensures N` or `body`. An executable of the native compiler prints only `stop`, `what:` and `where:`, without `called from`; for the values and the callers run the same program with `core/ref.py`.
 
 ## 15. The mistakes that happen most
 
@@ -1087,19 +1151,19 @@ value 1
 ## 17. Where programs run
 
 - **Reference runner** (`core/ref.py`): everything in this manual; `par` runs one element after another.
-- **Native compiler** (`compiler/compiler.mlt`, macOS ARM64): data types, rows, `map`, text and several files (join first), including all of `std`. Storage is given back while the program runs. It checks capabilities, `test` and services by all rules and leaves the tests out of the executable. A `main` that takes `files`, `store`, `clock`, `random`, `net` and actors compiles, and so does a service (`start` and `turn`). For `fetch` and `ask` the executable starts `/usr/bin/curl` of the system, one process for each call, so DEST can be seen in the list of processes: put a secret in BYTES, not in DEST. At most 64 `ask` are under way at once, the rest waits in line and its WAIT starts when it is sent. A `main` that takes `gate` gets `limit`, exit 2; run it with `core/ref.py`. `par` uses the cores of the machine when the work is big enough (section 18), also in a service. Build it once, then feed it a program; it writes the executable to stdout:
+- **Native compiler** (`compiler/compiler.mlt`, macOS ARM64): data types, rows, `map`, text and several files (join first), including all of `std`. Storage is given back while the program runs. It checks capabilities, `test` and services by all rules and leaves the tests out of the executable. A `main` that takes `files`, `store`, `clock`, `random`, `net`, `term` and actors compiles, and so does a service (`start` and `turn`). For `fetch` and `ask` the executable starts `/usr/bin/curl` of the system, one process for each call, so DEST can be seen in the list of processes: put a secret in BYTES, not in DEST. At most 64 `ask` are under way at once, the rest waits in line and its WAIT starts when it is sent. A `main` that takes `gate` gets `limit`, exit 2; run it with `core/ref.py`. `par` uses the cores of the machine when the work is big enough (section 18), also in a service. Build it once, then feed it a program; it writes the executable to stdout:
 ```sh
 python3 core/ref.py --in compiler/compiler.mlt compiler/compiler.mlt > mc && chmod +x mc
 ./mc < joined.mlt > app && chmod +x app && ./app
 ./app --grant disk=/tmp/box --grant by=mali --log /tmp/box.log   # when main has capabilities
 ./app --grant db=/tmp/notes --grant g=gate --grant out=8080      # when it is a service; prints: ready 127.0.0.1:8080
 ```
-  Such an executable takes `--grant NAME=VALUE` and `--log FILE` as in section 13, with the same reports and exit codes; a service also `--tick`, `--wait` and `--most`. Its journals (`store` and `--log`) are those of `ref.py`: either can open what the other wrote. After a stop it prints only `stop`, to stderr. In a service that drops the round, as with `ref.py`: the request gets 500, the state and the journal stay, and the service goes on. It holds 64 connections at a time; more of them wait until one ends, at most `--wait` for a silent one.
+  Such an executable takes `--grant NAME=VALUE` and `--log FILE` as in section 13, with the same reports and exit codes; a service also `--tick`, `--wait` and `--most`. Its journals (`store` and `--log`) are those of `ref.py`: either can open what the other wrote. After a stop any executable prints `stop` (to stdout when `main` takes no `raw` and no capability, else to stderr), then to stderr the lines `what:` and `where:` of section 14. In a service that drops the round, as with `ref.py`: the request gets 500, the state and the journal stay, and the service goes on. It holds 64 connections at a time; more of them wait until one ends, at most `--wait` for a silent one.
 - **Seed** (`seed/`, the hand-written first compiler): only the core of numbers and, from seed06, text, rows and input/output; no `data`, `match`, `const`, several files or anything later.
 
 After a bare `reject` of the native compiler: `./explain < joined.mlt` (built from `tools/explain.mlt` with `mc`) prints the report of section 14 to stderr, exit 2, the same bytes as `ref.py`. A right program gives `accepted`, exit 0. It judges the whole language and runs nothing: a `stop` or a failing test is not its business. Fix the first fault, then run it again: it reports one fault at a time.
 
-Programs that must compile natively have a `main` without capabilities, or with only `files`, `store`, `clock`, `random`, `net` and actors; or they are services.
+Programs that must compile natively have a `main` without capabilities, or with only `files`, `store`, `clock`, `random`, `net`, `term` and actors; or they are services.
 
 ## 18. Parallel work: par
 

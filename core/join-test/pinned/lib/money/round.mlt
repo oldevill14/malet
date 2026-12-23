@@ -1,0 +1,2 @@
+(export RATE)
+(const RATE 7)

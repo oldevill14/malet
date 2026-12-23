@@ -289,6 +289,7 @@ def main():
         for at, words, group, given, _ in manual.programs(HOME + '/docs/05-manual.md'):
             if 'format' in words:
                 continue
+            group = [(name, x) for name, x in group if name != 'pins']   # a file in another layout has another hash
             got = []
             for each in (group, [(name, formatted(x) if refusal(x) is None else x) for name, x in group]):
                 with tempfile.TemporaryDirectory() as box:

@@ -2,6 +2,7 @@ a-example-orders.mlt limit
 a-main-actor-only.mlt limit
 a-main-everything.mlt limit
 a-main-files.mlt limit
+a-main-term.mlt limit
 a-service-int-state.mlt limit
 a-service-turn-before-start.mlt limit
 a-start-can-fail.mlt limit
@@ -22,6 +23,23 @@ r-built-in-case-declared.mlt reject
 r-built-in-type-declared.mlt reject
 r-capability-is-value.mlt reject
 r-capability-of-other-type.mlt reject
+r-fake-term-count.mlt reject
+r-fake-term-part.mlt reject
+r-main-two-terms.mlt reject
+r-narrow-term.mlt reject
+r-start-term.mlt reject
+r-term-declared.mlt reject
+r-term-in-data.mlt reject
+r-term-line-without-actor.mlt reject
+r-term-say-raw.mlt reject
+r-term-say-without-actor.mlt reject
+r-term-verb.mlt reject
+r-turn-term.mlt reject
+t-fail-term-not-a-byte.mlt fail 1 of 1 tests, 0 faults
+t-term-failed.mlt pass 1 tests, 4 faults
+t-term-lines.mlt pass 4 tests, 12 faults
+t-term-long-line.mlt pass 1 tests, 3 faults
+t-term-said-stays.mlt pass 2 tests, 6 faults
 v-capability-word-as-name.mlt value 0
 r-contract-calls-with-capability.mlt reject
 r-contract-data.mlt reject
@@ -121,6 +139,7 @@ r-test-in-first-file.mlt reject
 r-test-name-taken.mlt reject
 r-test-name-then-fn.mlt reject
 r-test-name-twice.mlt reject
+v-term-as-name.mlt value 2
 v-test-reserved-as-name.mlt value 0
 r-turn-actor.mlt reject
 r-turn-actor-state.mlt reject

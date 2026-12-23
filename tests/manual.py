@@ -2,7 +2,8 @@
 """Runs every program in docs/05-manual.md and compares with the result written under it.
 
 Blocks: ```mlt [test] [format] [file=PATH] [grant=NAME=VALUE,...]  then optional ```in (stdin), then ```out.
-Consecutive file= blocks are one program; the last file is the start file. ```shape is skipped.
+Consecutive file= blocks are one program; the last file is the start file. A ```pins block after them is the file pins
+at the root. ```shape is skipped.
 A format block is not run: it is the input of tools/format.mlt.
 The exit code follows from the first line (stop 1, reject 2, limit 3, fail 1, else 0)
 unless the last line of ```out is `exit N`. Usage: tests/manual.py [FILE.md]"""
@@ -35,7 +36,7 @@ def run(words, files, data, tmp):
     if files[-1][0] or '(use ' in files[-1][1]:
         shutil.copytree(os.path.join(ROOT, 'std'), os.path.join(tmp, 'std'))
         for name, text in files:
-            full = os.path.join(tmp, (name or 'app') + '.mlt')
+            full = os.path.join(tmp, 'pins' if name == 'pins' else (name or 'app') + '.mlt')
             os.makedirs(os.path.dirname(full), exist_ok=True)
             open(full, 'w', encoding='utf-8').write(text)
         joined, code = ref(['--root', tmp, files[-1][0] or 'app'])
@@ -76,6 +77,9 @@ def programs(path):
             if not (name and i < len(found) and any(w.startswith('file=') for w in found[i][1])):
                 break
             at, info, body = found[i]
+            i += 1
+        if i < len(found) and found[i][1] == ['pins']:
+            files.insert(0, ('pins', found[i][2]))
             i += 1
         data = want = None
         if i < len(found) and found[i][1] == ['in']:

@@ -1,6 +1,6 @@
 (note "Why a program is rejected: source in; the report of section 11 out when the program is wrong, else the word accepted. The parts of core/ref.py that check, in the same order, because the first wrong place is the one that is reported.")
 (note "The words that the language knows, then the operators, the types and cases declared before every program, and other words that rules name. The place of a word in this row is its number, see the constants below.")
-(const WORDS "fn requires ensures let loop next if and or not true false result int bool seq raw len at push done check refuse band bor bxor shl shr data get with match empty Some None Ok Err map opt res set mget mput mdel mkey compare muldiv const try use export file actor files clock random net post store gate do narrow test fake acted stopped failed par + - * / % < <= > >= = != note Fault Entry Added Saved Erased Event Request Answer Tick main start turn _ as")
+(const WORDS "fn requires ensures let loop next if and or not true false result int bool seq raw len at push done check refuse band bor bxor shl shr data get with match empty Some None Ok Err map opt res set mget mput mdel mkey compare muldiv const try use export file actor files clock random net post store gate term do narrow test fake acted stopped failed par + - * / % < <= > >= = != note Fault Entry Added Saved Erased Event Request Answer Tick main start turn _ as")
 (const BUILT "(data Fault (Fault (code int) (what seq))) (data Entry (Added (no int) (time int) (who seq) (from seq) (topic seq) (body raw)) (Saved (no int) (time int) (who seq) (body raw)) (Erased (no int) (time int) (who seq))) (data Event (Request (id int) (body raw)) (Answer (tag int) (body (res raw))) (Tick (now int)))\0a")
 (const FN 0)
 (const REQUIRES 1)
@@ -57,25 +57,26 @@
 (const RANDOM 55)
 (const NET 56)
 (const GATE 59)
-(const DO 60)
-(const NARROW 61)
-(const TEST 62)
-(const FAKE 63)
-(const STOPPED 65)
-(const FAILED 66)
-(const PAR 67)
-(const PLUS 68)
-(const LESS 73)
-(const SAME 77)
-(const OTHER 78)
-(const NOTE 79)
-(const BUILT_ENTRY 81)
-(const BUILT_EVENT 85)
-(const MAIN 89)
-(const START 90)
-(const TURN 91)
-(const SKIP 92)
-(const AS 93)
+(const TERM 60)
+(const DO 61)
+(const NARROW 62)
+(const TEST 63)
+(const FAKE 64)
+(const STOPPED 66)
+(const FAILED 67)
+(const PAR 68)
+(const PLUS 69)
+(const LESS 74)
+(const SAME 78)
+(const OTHER 79)
+(const NOTE 80)
+(const BUILT_ENTRY 82)
+(const BUILT_EVENT 86)
+(const MAIN 90)
+(const START 91)
+(const TURN 92)
+(const SKIP 93)
+(const AS 94)
 
 (note "The kinds of steps, see run.")
 (const K_ACC 0)
@@ -574,14 +575,14 @@
 (const T_SEQ 2)
 (const T_RAW 3)
 
-(note "actor, then the capabilities in the order of WORDS from files to gate.")
+(note "actor, then the capabilities in the order of WORDS from files to term.")
 (const T_ACTOR 4)
 (const T_FILES 5)
 (const T_NET 8)
 (const T_POST 9)
 (const T_STORE 10)
-(const T_GATE 11)
-(const T_FAULT 12)
+(const T_TERM 12)
+(const T_FAULT 13)
 (const NARROW_FORM "(narrow CAP TEXT) with a text or a constant")
 
 (note "The number of a file is the token of its PATH, 0 without (file PATH). A name is the row FILE WORD.")
@@ -662,7 +663,7 @@
     "only values with no actor and no capability inside the E of par; act before the par, or on the row it gives"
     ""))
 
-(fn is_cap ((t int)) bool (ensures true) (and (>= t T_FILES) (<= t T_GATE)))
+(fn is_cap ((t int)) bool (ensures true) (and (>= t T_FILES) (<= t T_TERM)))
 
 (note "The place where the capability x of type t is named: wrong in a condition and in a par.")
 (fn cap_named ((g Text) (w World) (x int) (t int)) World
@@ -746,7 +747,7 @@
           (if (= t T_BOOL) (join out "bool")
           (if (= t T_SEQ) (join out "seq")
           (if (= t T_RAW) (join out "raw")
-          (if (and (>= t T_ACTOR) (<= t T_GATE)) (join out (word g k))
+          (if (and (>= t T_ACTOR) (<= t T_TERM)) (join out (word g k))
           (if made_of (join out (shape_word k))
             (join out (named g w (fact w t 2) (+ (fact w t 1) 2)))))))))))
         (if (not made_of) stack
@@ -827,7 +828,7 @@
   (say "\01 is \02\03" (short g x) (type_text g w t) (from_loop g w x t)))
 
 (note "The actions of each capability: CAP.VERB, the parts after it, : and the result: r (res raw), l (res (seq seq)), e (res (seq Entry)), i (res int), n int, s seq, b bool, a actor.")
-(const VERBS "files.read PATH:r|files.list PATH:l|files.create ACTOR PATH BYTES:i|files.replace ACTOR PATH BYTES:i|clock.now:n|random.bytes COUNT:s|net.fetch ACTOR DEST BYTES WAIT:r|post.reply ID BYTES:b|post.ask ACTOR TAG DEST BYTES WAIT:n|store.append ACTOR TOPIC BYTES:i|store.save ACTOR BYTES:i|store.erase ACTOR NO:i|store.read FROM COUNT:e|store.size:n|store.saved:n|gate.actor NAME:a|")
+(const VERBS "files.read PATH:r|files.list PATH:l|files.create ACTOR PATH BYTES:i|files.replace ACTOR PATH BYTES:i|clock.now:n|random.bytes COUNT:s|net.fetch ACTOR DEST BYTES WAIT:r|post.reply ID BYTES:b|post.ask ACTOR TAG DEST BYTES WAIT:n|store.append ACTOR TOPIC BYTES:i|store.save ACTOR BYTES:i|store.erase ACTOR NO:i|store.read FROM COUNT:e|store.size:n|store.saved:n|gate.actor NAME:a|term.line ACTOR:r|term.say ACTOR BYTES:i|")
 
 (note "The byte of VERBS after CAP.VERB, -1 when there is no such action.")
 (fn verb_row ((cap seq) (verb seq)) int
@@ -1984,7 +1985,7 @@
           (next (bind g v (+ q 1) (look (get w held) (pair x (id g (+ q 1))))) (after g q))))
       (join (block f 1 -1 0) (does K_STEPS s x -1 0)))))))))))))))
 
-(fn action_word ((i int)) bool (ensures true) (and (>= i FILES) (<= i GATE)))
+(fn action_word ((i int)) bool (ensures true) (and (>= i FILES) (<= i TERM)))
 
 (note "A type. flags: 1, a capability may stand here; 2, an actor may.")
 (fn ck_type ((g Text) (w World) (x int) (flags int)) Out
@@ -2195,7 +2196,8 @@
   (let i (id g (+ q 2))
   (let name (word g (+ q 2))
   (let made_with
-    (if (or (= i FILES) (= i NET)) "(map seq seq)" (if (or (= i CLOCK) (= i RANDOM)) "int" ""))
+    (if (or (= i FILES) (= i NET)) "(map seq seq)"
+      (if (or (= i CLOCK) (= i RANDOM)) "int" (if (= i TERM) "seq" "")))
   (let n (- (parts g q) 2)
   (if (!= n (if (= (len made_with) 0) 0 1))
     (go (deny g w q "wrong-count" (say "fake \01 has \02 parts after it" name (number n) "")
@@ -2549,26 +2551,28 @@
     (go (with w (paths (mput (get w paths) (id g (+ x 2)) (+ x 2))))
       (if (= end (count g)) (does K_MAIN 0 0 0 0) (does K_FILE end 0 0 0)))))))))
 
-(const START_FORM "(fn start ((NAME CAPABILITY) ...) S (ensures E) BODY), or (res S) in place of S; no post and no actor")
-(const TURN_FORM "(fn turn ((NAME S) (NAME Event) (NAME CAPABILITY) ...) S (ensures E) BODY); no files, no net and no actor")
+(const START_FORM "(fn start ((NAME CAPABILITY) ...) S (ensures E) BODY), or (res S) in place of S; no post, no term and no actor")
+(const TURN_FORM "(fn turn ((NAME S) (NAME Event) (NAME CAPABILITY) ...) S (ensures E) BODY); no files, no net, no term and no actor")
 
-(note "Checks the capabilities that the system gives to the function of the row r, from its parameter first on; no_1 and no_2 are not among them.")
+(note "Checks the capabilities that the system gives to the function of the row r, from its parameter first on; no_1 and no_2 are not among them, and only main has a term.")
 (fn check_caps ((g Text) (w World) (r seq) (first int) (no_1 int) (no_2 int) (form seq)) World
   (ensures true)
   (let f (at r 0)
   (let name (word g (+ f 2))
   (let main_too (= (id g (+ f 2)) MAIN)
-    (loop j 2 (len r) ((v w) (p (+ f 4)) (stores 0) (posts 0))
+    (loop j 2 (len r) ((v w) (p (+ f 4)) (stores 0) (posts 0) (terms 0))
       (done (or (= j (len r)) (not (fine v)))
-        (if (or (not (fine v)) (and (< stores 2) (< posts 2))) v
-        (let twice (if (> stores 1) "store" "post")
+        (if (or (not (fine v)) (and (and (< stores 2) (< posts 2)) (< terms 2))) v
+        (let twice (if (> stores 1) "store" (if (> posts 1) "post" "term"))
           (deny g v f "no-main" (say "\01 has two parameters of type \02" name twice "")
-            (say "at most one \01, so that one round is one write" twice "" "")
+            (if (> terms 1) "at most one term, because a program has one input and one output"
+              (say "at most one \01, so that one round is one write" twice "" ""))
             "")))
       (let t (at r j)
       (let on (>= j (+ first 2))
         (next (if (or (not on)
-              (or (and (is_cap t) (and (!= t no_1) (!= t no_2))) (and main_too (= t T_ACTOR))))
+              (or (and (is_cap t) (and (and (!= t no_1) (!= t no_2)) (or main_too (!= t T_TERM))))
+                (and main_too (= t T_ACTOR))))
             v
             (deny g v f "no-main"
               (say "the parameter \01 of \02 is \03" (word g (+ p 1)) name (type_text g w t))
@@ -2576,7 +2580,8 @@
               ""))
           (after g p)
           (if (and on (= t T_STORE)) (+ stores 1) stores)
-          (if (and on (= t T_POST)) (+ posts 1) posts)))))
+          (if (and on (= t T_POST)) (+ posts 1) posts)
+          (if (and on (= t T_TERM)) (+ terms 1) terms)))))
       w)))))
 
 (note "The types of the parameters of the row r, one space between them.")
@@ -2691,7 +2696,8 @@
   (if (= k K_FAKE) (ck_fake g w x a)
   (if (= k K_FAKED)
     (let i (id g (- x 1))
-    (let o (if (or (= i FILES) (= i NET)) (typed w MAP T_SEQ T_SEQ 0) (gives w T_INT))
+    (let o (if (or (= i FILES) (= i NET)) (typed w MAP T_SEQ T_SEQ 0)
+        (gives w (if (= i TERM) T_SEQ T_INT)))
     (if (!= ret (get o ret))
       (go (deny g w x "wrong-type" (say "\01 is \02" (short g x) (type_text g w ret) "")
           (say "\01 for fake \02" (type_text g (get o w) (get o ret)) (word g (- x 1)) "")
@@ -2832,7 +2838,7 @@
 (note "Checks the whole program, whose first token is first; BUILT stands before it.")
 (fn judge ((g Text) (first int)) World
   (ensures true)
-  (let basic (loop t 0 T_GATE ((m (empty (map int seq))))
+  (let basic (loop t 0 T_TERM ((m (empty (map int seq))))
       (next (mput m t
         (push (push (pair (if (= t T_SEQ) SEQ
                 (if (= t T_ACTOR) ACTOR (if (>= t T_FILES) (+ FILES (- t T_FILES)) -1)))

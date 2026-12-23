@@ -1964,3 +1964,10 @@ where: 4:3 main body
 why: x is not visible here
 want: a parameter of this function, a constant declared earlier, or a name made before this place by let, try, check, match, loop or par, inside its block
 fix: the text at 4:3
+
+s-set-new-value-stops-first.mlt
+what: divide-by-zero
+where: 2:47 f body, called from 3:37 main
+why: (/ 1 0); z = 0
+want: a divisor that is not 0
+fix: the expression at 2:47, or a requires of f that keeps such values out

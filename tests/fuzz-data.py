@@ -421,7 +421,8 @@ def one(seed):
     if A.form: src = reformed(src, g.r)
     if seed % 3 == 0: src = damaged(src, g.r)
     ref.LATE[:] = [time.monotonic() + 20]
-    want = ref.outcome(src)[0]
+    want = ref.outcome(src)
+    want = want[0] + ('\n' + ref.told(want).strip() if want[0] == 'stop' else '')
     made = subprocess.run([A.exe], input=src.encode(), capture_output=True, timeout=60)
     if made.returncode: got = made.stderr.decode()
     else:

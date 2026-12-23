@@ -3,12 +3,12 @@
 
 Usage: form.py              flatten every valid case of ../core/conformance*: value, output or kind of stop must stay the same;
                             then blocks of 3,000 steps, and the programs of tests/std/ with std/ and themselves flattened
-       form.py --with EXE   compile the same programs nested and flat: the executables must be equal, except that one that is
+       form.py --with EXE   compile the same programs nested and flat: the executables must be equal but for the places of stops, except that one that is
                             granted something holds the line of its main; then blocks of 3,000 steps, compiled and run
        form.py --damage N   run N damaged programs through ref.py: any Python error is a failure
        form.py --flat FILE  print FILE flattened; used by hand to run ../compiler/compiler.mlt in both forms
 Exit 1 when something disagrees."""
-import glob, os, random, re, shutil, subprocess, sys, tempfile, time
+import struct, glob, os, random, re, shutil, subprocess, sys, tempfile, time
 
 sys.dont_write_bytecode = True
 HOME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -128,12 +128,25 @@ def compiled(exe, src):
     return p.stdout if not p.returncode else p.stderr.decode()
 
 
+def without_places(made):
+    """An executable up to its signature, with 0 for the line and the column of each stop: they are not the same in the two forms."""
+    if not isinstance(made, bytes):
+        return made
+    end = next(i for i in range(16384, len(made), 16384) if made[i:i + 4] == b'\xfa\xde\x0c\xc0')
+    w = list(struct.unpack(f'<{end // 4}I', made[:end]))
+    stop = int(re.search(r'\(fn STOP_CODE \(\) int \(ensures true\) (\d+)\)', ref.text(HOME + '/compiler/compiler.mlt'))[1])
+    for i in range(100, len(w) - 3):   # the header has 100 words
+        if w[i] == 37 << 26 | stop - (i - 100) & (1 << 26) - 1:   # bl stop, then its record
+            w[i + 2:i + 4] = 0, 0
+    return struct.pack(f'<{len(w)}I', *w)
+
+
 def compare_compiled(exe):
     bad = n = granted = 0
     paths = [os.path.join(d, name) for d in sorted(glob.glob(HOME + '/core/conformance*')) for name, want in ref.cases(d) if want != 'reject']
     for path in paths + [HOME + '/compiler/compiler.mlt', HOME + '/tools/format.mlt', HOME + '/tools/explain.mlt']:
         src = ref.text(path)
-        a, b = compiled(exe, src), compiled(exe, flatten(src))
+        a, b = without_places(compiled(exe, src)), without_places(compiled(exe, flatten(src)))
         if a == 'limit' == b:
             continue
         n += 1

@@ -1,0 +1,18 @@
+(fn joined ((a seq) (b seq)) seq (ensures true) (loop i 0 (- (len b) 1) ((out a)) (next (push out (at b i)))))
+(note "What one line gives: its bytes, or ! and the number of Err.")
+(fn one ((me term) (who actor)) seq
+  (ensures true)
+  (match (do me line who)
+    ((Ok got) (check s got true s "not reached"))
+    ((Err f) (push "!" (+ 48 (get f code))))))
+(fn all ((me term) (who actor) (n int)) seq
+  (ensures true)
+  (loop i 1 n ((out "")) (next (push (joined (push out 91) (one me who)) 93))))
+(fn main () int (ensures true) 0)
+(test ends ((me (fake term "one\0a\0atwo\0d\0alast")))
+  (= (compare (all me (fake actor "w") 6) "[one][][two\0d][last][!1][!1]") 0))
+(test nothing ((me (fake term ""))) (= (compare (all me (fake actor "w") 1) "[!1]") 0))
+(test empty_line ((me (fake term "\0a"))) (= (compare (all me (fake actor "w") 2) "[][!1]") 0))
+(test only_what_was_read ((me (fake term "a")))
+  (let got (all me (fake actor "w") 3))
+  (and (= (compare got "[a][!1][!1]") 0) (= (len (acted me)) 1) (= (compare (at (acted me) 0) "line w") 0)))

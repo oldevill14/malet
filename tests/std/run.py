@@ -72,7 +72,7 @@ def stops(module, cases):
         with open(name, 'wb') as f:
             f.write(whole[:start] + f'(file app)\n(use std/{module})\n(fn main () int (ensures true) {e})\n'.encode())
         p = ran(name, None)
-        if p.stdout.decode().split('\n')[:2] != ['stop', '' if EXE else 'what: ' + what]:
+        if (p.stdout + p.stderr).decode().split('\n')[:2] != ['stop', 'what: ' + what]:
             bad += 1
             print(f'FAIL {module} {e}\n{p.stdout.decode()}')
     return bad

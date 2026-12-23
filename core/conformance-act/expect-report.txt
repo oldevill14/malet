@@ -103,6 +103,98 @@ why: d is store
 want: files
 fix: the text at 2:41
 
+r-fake-term-count.mlt
+what: wrong-count
+where: 2:14 t test
+why: fake term has 0 parts after it
+want: (fake term E) with E seq
+fix: the text at 2:14
+
+r-fake-term-part.mlt
+what: wrong-type
+where: 2:25 t test
+why: 1 is int
+want: seq for fake term
+fix: the text at 2:25
+
+r-main-two-terms.mlt
+what: no-main
+where: 1:1
+why: main has two parameters of type term
+want: at most one term, because a program has one input and one output
+fix: the text at 1:1
+
+r-narrow-term.mlt
+what: wrong-type
+where: 1:68 f body
+why: me is term
+want: files or net for narrow
+fix: the text at 1:68
+
+r-start-term.mlt
+what: no-main
+where: 1:1
+why: the parameter me of start is term
+want: (fn start ((NAME CAPABILITY) ...) S (ensures E) BODY), or (res S) in place of S; no post, no term and no actor
+fix: the text at 1:1
+
+r-term-declared.mlt
+what: bad-name
+where: 1:5
+why: term is a reserved word
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename term at 1:5 and every use of it
+
+r-term-in-data.mlt
+what: capability-escape
+where: 1:16 D case D
+why: term is a capability, and this is not the type of a parameter
+want: a capability only as the whole type of a parameter of fn
+fix: the text at 1:16
+
+r-term-line-without-actor.mlt
+what: wrong-count
+where: 1:56 f body
+why: line has 0 parts after it
+want: (do CAP line ACTOR)
+fix: the text at 1:56
+
+r-term-say-raw.mlt
+what: wrong-type
+where: 1:79 f body
+why: x is raw
+want: seq for BYTES of say
+fix: the text at 1:79
+
+r-term-say-without-actor.mlt
+what: wrong-count
+where: 1:56 f body
+why: say has 1 parts after it
+want: (do CAP say ACTOR BYTES)
+fix: the text at 1:56
+
+r-term-verb.mlt
+what: unknown-verb
+where: 1:63 f body
+why: read is not an action of term
+want: an action of term: line, say
+fix: the text at 1:63
+
+r-turn-term.mlt
+what: no-main
+where: 2:1
+why: the parameter me of turn is term
+want: (fn turn ((NAME S) (NAME Event) (NAME CAPABILITY) ...) S (ensures E) BODY); no files, no net, no term and no actor
+fix: the text at 2:1
+
+t-fail-term-not-a-byte.mlt
+test big
+what: not-a-byte
+where: 2:27 big test
+why: element 1 of the fake term is 256
+want: every element from 0 to 255
+fix: the expression at 2:27
+
 r-contract-calls-with-capability.mlt
 what: action-in-contract
 where: 2:36 f requires 1
@@ -674,7 +766,7 @@ r-start-actor.mlt
 what: no-main
 where: 1:1
 why: the parameter w of start is actor
-want: (fn start ((NAME CAPABILITY) ...) S (ensures E) BODY), or (res S) in place of S; no post and no actor
+want: (fn start ((NAME CAPABILITY) ...) S (ensures E) BODY), or (res S) in place of S; no post, no term and no actor
 fix: the text at 1:1
 
 r-start-called-from-turn.mlt
@@ -688,14 +780,14 @@ r-start-other-state.mlt
 what: no-main
 where: 1:1
 why: start returns bool, and the state of turn is int
-want: (fn start ((NAME CAPABILITY) ...) S (ensures E) BODY), or (res S) in place of S; no post and no actor
+want: (fn start ((NAME CAPABILITY) ...) S (ensures E) BODY), or (res S) in place of S; no post, no term and no actor
 fix: the text at 1:1
 
 r-start-post.mlt
 what: no-main
 where: 1:1
 why: the parameter p of start is post
-want: (fn start ((NAME CAPABILITY) ...) S (ensures E) BODY), or (res S) in place of S; no post and no actor
+want: (fn start ((NAME CAPABILITY) ...) S (ensures E) BODY), or (res S) in place of S; no post, no term and no actor
 fix: the text at 1:1
 
 r-start-same-name-other-type.mlt
@@ -786,14 +878,14 @@ r-turn-actor.mlt
 what: no-main
 where: 2:1
 why: the parameter w of turn is actor
-want: (fn turn ((NAME S) (NAME Event) (NAME CAPABILITY) ...) S (ensures E) BODY); no files, no net and no actor
+want: (fn turn ((NAME S) (NAME Event) (NAME CAPABILITY) ...) S (ensures E) BODY); no files, no net, no term and no actor
 fix: the text at 2:1
 
 r-turn-actor-state.mlt
 what: no-main
 where: 2:1
 why: turn has parameters (opt actor) Event and returns (opt actor)
-want: (fn turn ((NAME S) (NAME Event) (NAME CAPABILITY) ...) S (ensures E) BODY); no files, no net and no actor; the state S holds no actor
+want: (fn turn ((NAME S) (NAME Event) (NAME CAPABILITY) ...) S (ensures E) BODY); no files, no net, no term and no actor; the state S holds no actor
 fix: the text at 2:1
 
 r-turn-called.mlt
@@ -807,21 +899,21 @@ r-turn-event-first.mlt
 what: no-main
 where: 2:1
 why: turn has parameters Event int and returns int
-want: (fn turn ((NAME S) (NAME Event) (NAME CAPABILITY) ...) S (ensures E) BODY); no files, no net and no actor; the state S holds no actor
+want: (fn turn ((NAME S) (NAME Event) (NAME CAPABILITY) ...) S (ensures E) BODY); no files, no net, no term and no actor; the state S holds no actor
 fix: the text at 2:1
 
 r-turn-extra-value.mlt
 what: no-main
 where: 2:1
 why: the parameter w of turn is int
-want: (fn turn ((NAME S) (NAME Event) (NAME CAPABILITY) ...) S (ensures E) BODY); no files, no net and no actor
+want: (fn turn ((NAME S) (NAME Event) (NAME CAPABILITY) ...) S (ensures E) BODY); no files, no net, no term and no actor
 fix: the text at 2:1
 
 r-turn-files.mlt
 what: no-main
 where: 2:1
 why: the parameter d of turn is files
-want: (fn turn ((NAME S) (NAME Event) (NAME CAPABILITY) ...) S (ensures E) BODY); no files, no net and no actor
+want: (fn turn ((NAME S) (NAME Event) (NAME CAPABILITY) ...) S (ensures E) BODY); no files, no net, no term and no actor
 fix: the text at 2:1
 
 r-turn-in-first-file.mlt
@@ -835,21 +927,21 @@ r-turn-net.mlt
 what: no-main
 where: 2:1
 why: the parameter d of turn is net
-want: (fn turn ((NAME S) (NAME Event) (NAME CAPABILITY) ...) S (ensures E) BODY); no files, no net and no actor
+want: (fn turn ((NAME S) (NAME Event) (NAME CAPABILITY) ...) S (ensures E) BODY); no files, no net, no term and no actor
 fix: the text at 2:1
 
 r-turn-no-event.mlt
 what: no-main
 where: 2:1
 why: turn has parameters int and returns int
-want: (fn turn ((NAME S) (NAME Event) (NAME CAPABILITY) ...) S (ensures E) BODY); no files, no net and no actor; the state S holds no actor
+want: (fn turn ((NAME S) (NAME Event) (NAME CAPABILITY) ...) S (ensures E) BODY); no files, no net, no term and no actor; the state S holds no actor
 fix: the text at 2:1
 
 r-turn-other-result.mlt
 what: no-main
 where: 2:1
 why: turn has parameters int Event and returns bool
-want: (fn turn ((NAME S) (NAME Event) (NAME CAPABILITY) ...) S (ensures E) BODY); no files, no net and no actor; the state S holds no actor
+want: (fn turn ((NAME S) (NAME Event) (NAME CAPABILITY) ...) S (ensures E) BODY); no files, no net, no term and no actor; the state S holds no actor
 fix: the text at 2:1
 
 r-turn-two-posts.mlt
@@ -863,7 +955,7 @@ r-turn-without-start.mlt
 what: no-main
 where: 1:1
 why: turn has no start before it or after it
-want: (fn start ((NAME CAPABILITY) ...) S (ensures E) BODY), or (res S) in place of S; no post and no actor
+want: (fn start ((NAME CAPABILITY) ...) S (ensures E) BODY), or (res S) in place of S; no post, no term and no actor
 fix: the text at 1:1
 
 r-unhandled-res.mlt

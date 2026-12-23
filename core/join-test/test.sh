@@ -33,5 +33,25 @@ rejected "$tmp/root" folder unknown-file folder:1:6 'd/b.mlt leads outside the r
 mkdir "$tmp/root/real"; cp "$tmp/root-outside/b.mlt" "$tmp/root/real/b.mlt"; ln -s real "$tmp/root/e"
 printf '(use e/b)\n(fn main () int (ensures true) b.K)\n' > "$tmp/root/within.mlt"
 n=$((n+1)); join "$tmp/root" within || fail "a link that stays under the root is refused"
+# pins: the folder pinned/ is right; each copy of it gets one fault
+n=$((n+1)); join pinned app && [ "$(python3 ../ref.py "$tmp/out")" = "value 140" ] || fail "pinned app does not give 140"
+n=$((n+1)); join pinned pins:app && cmp "$tmp/out" pinned/pins || fail "pinned pins:app: the lines are not those of pins"
+n=$((n+1)); (cd pinned && sed 's/ .*//' pins; sed 's/.* //; s/$/.mlt/' pins | xargs shasum -a 256 | sed 's/ .*//') | sort | uniq -c | grep -qv ' 2 ' && fail "the lines of pins are not those of shasum"
+pins() { rm -f "$tmp/p/pins"; mkdir -p "$tmp/p"; cp -R pinned/ "$tmp/p"; }
+round=$(sed -n '1s/ .*//p' pinned/pins); vat=$(sed -n '2s/ .*//p' pinned/pins); form='this line is not HASH PATH and a line feed'
+pins; sed 1d pinned/pins > "$tmp/p/pins"
+rejected "$tmp/p" app pin-missing lib/money/vat:1:6 "pins has no line for lib/money/round, and lib/money/round.mlt has $round"
+n=$((n+1)); join "$tmp/p" pins:app && cmp "$tmp/out" pinned/pins || fail "pins:app looks at the old pins"
+pins; sed "2s/^$vat/$round/" pinned/pins > "$tmp/p/pins"
+rejected "$tmp/p" app pin-differs pins:2:1 "lib/money/vat.mlt now has $vat"
+pins; echo "$vat lib/other" >> "$tmp/p/pins"; echo "$vat zoo/none" >> "$tmp/p/pins"
+n=$((n+1)); join "$tmp/p" app || fail "lines for files that are not joined are refused"
+pins; sed -n '2p;1p' pinned/pins | sort -r -k2 > "$tmp/p/pins"
+rejected "$tmp/p" app bad-pins pins:2:1 'lib/money/round is not after lib/money/vat'
+pins; echo "$vat own" >> "$tmp/p/pins"; rejected "$tmp/p" app bad-pins pins:3:1 "$form"
+pins; printf '%s zoo/a' "$vat" >> "$tmp/p/pins"; rejected "$tmp/p" app bad-pins pins:3:1 "$form"
+pins; tr a-f A-F < pinned/pins > "$tmp/p/pins"; rejected "$tmp/p" app bad-pins pins:1:1 "$form"
+pins; rm -f "$tmp/p/pins"; ln -s nowhere "$tmp/p/pins"; rejected "$tmp/p" app bad-pins pins:0:1 'pins is a link or cannot be read'
+n=$((n+1)); join ../.. tools/join && cmp "$tmp/out" ../../tools/join-joined.mlt || fail "tools/join-joined.mlt is not tools/join.mlt joined: python3 core/ref.py --root . tools/join > tools/join-joined.mlt"
 echo "$((n-bad))/$n joining tests pass"
 [ $bad = 0 ]

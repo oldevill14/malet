@@ -187,8 +187,14 @@ class Side:
         self.port = int(line.split(':')[1])
 
     def said(self):
+        """What it wrote to stderr, but for the lines behind stop; those are in reports."""
         self.err.seek(0)
-        return self.err.read().decode()
+        return re.sub('(?m)^(what|where|why|want|fix): .*\n', '', self.err.read().decode())
+
+    def reports(self):
+        """What stopped where in each round that stopped, without the calls that led there."""
+        self.err.seek(0)
+        return re.findall('(?m)^stop\nwhat: (.*)\nwhere: (.*?)(?:, called from .*)?$', self.err.read().decode())
 
     def connect(self):
         while True:
@@ -426,6 +432,60 @@ def starts(command, d):
         check(f'start: {body[:12]}', got[0] == got[1], got if got[0] != got[1] else got[0][0])
 
 
+PLACES = '''(note "what stops where")
+(data S (S (n int)))
+(fn half ((n int)) int (requires (> n 0)) (ensures true) (/ 10 n))
+
+(fn start ((db store)) S (ensures true) (S (n (do db size))))
+(fn turn ((st S) (ev Event) (out post)) S (ensures true)
+  (match ev
+    ((Request id body) (check s body true
+      (let c (at s (- (len s) 1))
+        (if (= c 97) (S (n (/ 1 (- c c))))
+        (if (= c 98) (S (n (half (- 0 c))))
+        (if (= c 99) (S (n (at s 100000)))
+        (if (= c 100) (S (n PAR))
+          (let y (do out reply id "200 text\\0aok") st)))))) st))
+    ((Answer _ _) st) ((Tick _) st)))
+'''
+
+
+def places(command, d):
+    """What stopped where in a round, as ref.py says it: with par and without, in one file and with a line (file PATH)."""
+    for k, (par, head) in enumerate(((p, h) for p in ('(len (par i 0 2 (/ 1 i)))', '(/ 1 (- c c))') for h in ('', '(file top)\n'))):
+        sides = [Side(c, f'{d}/{w}{k}', grants=[f'db={d}/{w}{k}/j', 'out=0']) for w, c in zip(('pr', 'po'), command(f'{d}/places{k}.mlt', head + PLACES.replace('PAR', par)))]
+        for last in b'azbczd':
+            a, b = (s.raw([request(b'/x', bytes([last]))]) for s in sides)
+            check(f'  stop {chr(last)}', a == b, (a, b))
+        ends = [s.end() for s in sides]
+        a, b = (s.reports() for s in sides)
+        check(f'places {par[:9]} {head[:5]}', ends == [0, 0] and a == b and len(a) == 4, (a, b))
+
+
+def shut(command, d):
+    """Started with 0 to 2 closed: the journal is not what a stop is written to."""
+    own = command(d + '/shut.mlt', PLACES.replace('PAR', '1'))[1][0]
+    for ends in ('0', '1', '2', '01', '02', '12', '012'):
+        with socket.socket() as s:
+            s.bind(('127.0.0.1', 0))
+            port = s.getsockname()[1]
+        j = f'{d}/shut{ends}'
+        p = subprocess.Popen(['sh', '-c', 'exec "$@" ' + ' '.join(f'{x}>&-' for x in ends), 'sh', own, '--grant', f'db={j}', '--grant', f'out={port}'], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        got = []
+        for body in (b'z', b'a', b'z'):
+            for _ in range(100):
+                try:
+                    with socket.create_connection(('127.0.0.1', port), timeout=10) as c:
+                        c.sendall(request(b'/x', body).replace(b'PORT', b'%d' % port))
+                        got.append(c.recv(100)[9:12])
+                    break
+                except ConnectionRefusedError:
+                    time.sleep(.05)
+        p.terminate()
+        data = (p.wait(30), open(j, 'rb').read())
+        check(f'closed {ends}', (got, data) == ([b'200', b'500', b'200'], (0, b'journal1')), (got, data))
+
+
 def folders(command, d):
     """start with two folders, a store and --log, and the time limit inside the actions of a journal"""
     c, s = command(d + '/f.mlt', FILES), []
@@ -461,7 +521,7 @@ def folders(command, d):
 
 def children(own):
     """The processes of the program besides itself; the dead that nobody waited for have lost their path."""
-    rows = [x.split(None, 2) for x in subprocess.run(['ps', '-axo', 'pid,ppid,command'], capture_output=True, text=True).stdout.splitlines()[1:]]
+    rows = [x.split(None, 2) for x in subprocess.run(['ps', '-axo', 'pid,ppid,command'], capture_output=True, text=True, errors='replace').stdout.splitlines()[1:]]
     return {int(a) for a, b, c in rows if int(a) != own.p.pid and (int(b) == own.p.pid or c.startswith(own.p.args[0])) and not c.startswith('ps ')}
 
 
@@ -790,6 +850,8 @@ def main():
                 return bad > 0
             begins(r, o, d)
             starts(command, d)
+            places(command, d)
+            shut(command, d)
             folders(command, d)
             with_par(command, d)
             halfway(command, d)

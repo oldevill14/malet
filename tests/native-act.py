@@ -1,11 +1,11 @@
-"""Programs whose main has files, store, clock, random or net (docs/03-core-spec.md, 12.1-12.4 and 12.8), as executables.
+"""Programs whose main has files, store, clock, random, net or term (docs/03-core-spec.md, 12.1-12.4 and 12.8), as executables.
 
 Usage: tests/native-act.py COMPILER [checking] [PART ...]     COMPILER: a compiled compiler/compiler.mlt; checking: its checking variant
 Each program runs under ref.py and as an executable in two equal folders. Exit code, stdout, stderr (after a stop its first
-line) and what is in the folders must agree, and the codes must be those written here from the spec. The journals (--log and
+three lines, without the calls that led there) and what is in the folders must agree, and the codes must be those written here from the spec. The journals (--log and
 store) must agree in every byte but the time and the checksum over it; those are checked by themselves.
 """
-import ctypes, os, random, re, resource, shutil, socket, stat, subprocess, sys, tempfile, threading, time
+import ctypes, os, pty, random, select, re, resource, shutil, signal, socket, stat, subprocess, sys, tempfile, threading, time
 from concurrent.futures import ThreadPoolExecutor
 
 HOME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -135,8 +135,24 @@ def seen(folder):
     return got
 
 
-def both(name, prog, args, make=tree, want=None, log_args=('--log', '@/../log'), plain=False, **more):
-    """Run it twice, in equal folders; @ in an argument is the folder, unless plain. want: the exit code and what stderr starts with."""
+def set_around(prog, ref, own):
+    """Section 11: when a set and an at in its new value ask the same bound of the same row, an executable may name the set."""
+    a, b = (re.fullmatch(rb'stop\nwhat: index-outside\nwhere: (\d+):(\d+)( .*)', e) for e in (ref, own))
+    if not a or not b or a[3] != b[3]:
+        return False
+    text = open(prog[0], encoding='utf-8').read()
+    inner, outer = (sum(len(x) for x in text.splitlines(True)[:int(m[1]) - 1]) + int(m[2]) - 1 for m in (a, b))
+    depth, quoted = 0, False
+    for end in range(outer, len(text)):
+        quoted ^= text[end] == '"'
+        depth += 0 if quoted else (text[end] == '(') - (text[end] == ')')
+        if depth == 0:
+            break
+    return text.startswith('(set ', outer) and text.startswith('(at ', inner) and outer < inner < end
+
+
+def both(name, prog, args, make=tree, want=None, log_args=('--log', '@/../log'), plain=False, shut='', set_may=False, **more):
+    """Run it twice, in equal folders; @ in an argument is the folder, unless plain. want: the exit code and what stderr starts with. shut: the descriptors closed from the start."""
     top = tempfile.mkdtemp(dir=TMP)
     res = []
     for kind in ('ref', 'exe'):
@@ -145,10 +161,14 @@ def both(name, prog, args, make=tree, want=None, log_args=('--log', '@/../log'),
         make(d + '/box')
         grants = [x for a in args for x in ('--grant', a if plain else a.replace('@', d + '/box') if isinstance(a, str) else a.replace(b'@', (d + '/box').encode()))]
         log = [a.replace('@', d + '/box') for a in log_args]
-        rc, out, err = run([sys.executable, REF, *grants, *log, prog[0]] if kind == 'ref' else [prog[1], *grants, *log], **more)
+        cmd = [sys.executable, REF, *grants, *log, prog[0]] if kind == 'ref' else [prog[1], *grants, *log]
+        rc, out, err = run(['sh', '-c', 'exec "$@" ' + ' '.join(f'{x}>&-' for x in shut), 'sh', *cmd] if shut else cmd, **more)
         if rc == 1:
-            err = err.split(b'\n')[0]
+            err = re.sub(b', called from .*', b'', b'\n'.join(err.split(b'\n')[:3]))
         res.append((rc, out, err.replace(d.encode(), b'@'), seen(d)))
+    if set_may and res[0][2] != res[1][2] and set_around(prog, res[0][2], res[1][2]):
+        print(f'  {name}: the place is the set around the at')
+        res[1] = (*res[1][:2], res[0][2], res[1][3])
     check(res[0] == res[1], name, *[(a, b) for a, b in zip(*res) if a != b])
     if want is not None:
         check(res[0][0] == want[0] and res[0][2].startswith(want[1]), name + ' (what the spec says)', want, res[0][:3])
@@ -393,7 +413,7 @@ def order():
     r = random.Random(30)
 
     def one(k, text):
-        both(f'order{k}', compiled(f'order{k}', text), ['disk=@', 'db=@/../db', 'by=m'], os.mkdir)
+        both(f'order{k}', compiled(f'order{k}', text), ['disk=@', 'db=@/../db', 'by=m'], os.mkdir, set_may=True)
     for f in [pool.submit(one, k, ordered(r)) for k in range(300)]:
         f.result()
 
@@ -908,7 +928,89 @@ def net_limits():
     check(got == (2, b'', b'0000000001.') and os.listdir(home) == ['.curlrc'], 'no settings and no proxy', got, os.listdir(home))
 
 
-for part in (paths, grants, ends, order, values, loops, journal, opening, damage, killed, many, net, net_limits):
+LINES = '''(fn main ((me term) (disk files) (db store) (w actor)) (res int) (ensures true)
+  (loop i 1 9 ((sum 0))
+    (let text (match (do me line w) ((Ok r) (check s r true s "?")) ((Err f) (push "E" (+ 48 (get f code))))))
+    (try n (do me say w (push (push text 124) 10)))
+    (try kept (do db append w "line" (number (len text))))
+    (try made (do disk create w (push "f" (+ 48 i)) (number n)))
+    (let back (match (do disk read "all") ((Ok r) (check s r true (len s) 0)) ((Err f) (get f code))))
+    (next (+ sum (+ n back)))
+    (say (number sum))))'''
+CHAT = '''(fn main ((me term) (w actor)) (res int) (ensures true)
+  (loop i 1 5 ((n 0))
+    (try a (do me say w "name? "))
+    (let text (match (do me line w) ((Ok r) (check s r true s "?")) ((Err f) (push "E" (+ 48 (get f code))))))
+    (try b (do me say w (push (push text 33) 10)))
+    (next (+ n b))
+    (say (number n))))'''
+
+
+def terminal(cmd):
+    """All that a terminal shows: a line, a line in two parts with a halt between, an end of input, and what is typed after it."""
+    top, below = pty.openpty()
+    p = subprocess.Popen(cmd, stdin=below, stdout=below, stderr=subprocess.PIPE)
+    shown = b''
+
+    def until(word, times):
+        nonlocal shown
+        while shown.count(word) < times:
+            assert select.select([top], [], [], 30)[0], shown
+            shown += os.read(top, 4096)
+    until(b'name? ', 1)
+    os.write(top, 'มะลิ\n'.encode())
+    until(b'name? ', 2)
+    p.send_signal(signal.SIGSTOP)
+    os.write(top, b'on')
+    time.sleep(.1)
+    p.send_signal(signal.SIGCONT)
+    os.write(top, b'e\n')
+    until(b'name? ', 3)
+    os.write(top, b'\x04')   # Ctrl-D: from here on the input has ended
+    until(b'E1!', 1)
+    os.write(top, b'late\n')
+    until(b'E1!', 3)
+    err = p.stderr.read()
+    p.stderr.close()
+    rc = p.wait(30)
+    os.close(top), os.close(below)
+    return rc, shown.replace(b'late\r\n', b''), err   # when the echo of late comes is a matter of time
+
+
+def term():
+    """What a program and its user say, through pipes, closed ends and one terminal. The live talk is in core/real-test."""
+    prog, most = compiled('lines', LINES), 2 ** 20
+    grants = ['me=term', 'disk=@', 'db=@/../db', 'w=mali']
+    typed = {'nothing': b'', 'empty lines': b'\n\n\r\n', 'no last LF': b'one\ntwo', 'every byte': bytes(range(256)) * 2, 'Thai': 'น้ำ\nปลา\n'.encode(), 'the longest': b'a' * most + b'\nb\n' + b'c' * most,
+             'one more': b'a' * (most + 1) + b'\nb\n' + b'c' * (most + 1), 'far more': b'a' * (3 * most + 5) + b'\n\nb', 'around a read': b''.join(b'd' * n + b'\n' for n in (65534, 65535, 65536, 65537, 131071, 1))}
+    every([(f'line: {k}', prog, grants, tree, {'stdin': None, 'input': v, 'want': (2, b'0')}) for k, v in typed.items()])
+    for shut in ('0', '1', '2', '01', '012'):
+        both(f'closed {shut}', prog, grants, shut=shut, stdin=None, input=b'x\ny\n')
+    said = compiled('said', '(fn main ((me term) (w actor)) (res int) (ensures true) (let rs (push (empty (seq seq)) "a") (Ok (len (set rs (len (get w name)) (match (do me say w "said") ((Ok _) "b") ((Err _) "c")))))))')
+    both('said before a set stops', said, ['me=term', 'w=mali'], want=(1, b'stop\nwhat: index-outside\n'))
+    check(run([said[1], '--grant', 'me=term', '--grant', 'w=mali'])[1] == b'said', 'and it was said')
+    both('a member that is no byte', compiled('nobyte', '(fn main ((me term) (w actor)) (res int) (ensures true) (do me say w (push "ab" 256)))'), ['me=term', 'w=x'], want=(1, b'stop\nwhat: not-a-byte\n'))
+    for wrong, what in ((['w=x'], 'missing'), (['w=x', 'me=stdin'], 'bad'), (['w=x', 'me='], 'bad'), (['w=x', 'me=term', 'me=term'], 'bad')):
+        both(f'grants {wrong}', said, wrong, want=(3, b'limit\nwhat: grant-' + what.encode()))
+    chat = compiled('chat', CHAT)
+    g = ['--grant', 'me=term', '--grant', 'w=mali']
+    ref, own = terminal([sys.executable, REF, *g, chat[0]]), terminal([chat[1], *g])
+    check(ref == own and own[0] == 2, 'a terminal', ref, own)
+
+
+def closed():
+    """A main without term, started with 0 to 2 closed: what it says goes nowhere, and not over its journal."""
+    prog = compiled('shut', '(fn main ((db store) (w actor)) (res int) (ensures true) (let n (do db size) (try m (do db append w "t" "x") (Ok (/ 1 (- n 1))))))')
+    for shut in ('0', '1', '2', '02', '12', '012'):
+        for n, want in ((0, 0), (1, 1)):   # the second run stops
+            def make(d, n=n):
+                os.mkdir(d)
+                if n:
+                    check(run([prog[1], '--grant', f'db={d}/../db', '--grant', 'w=x'])[0] == 0, 'the run before')
+            both(f'closed {shut}, exit {want}', prog, ['db=@/../db', 'w=x'], make, shut=shut, want=(want, b''))
+
+
+for part in (paths, grants, ends, order, values, loops, journal, opening, damage, killed, many, net, net_limits, term, closed):
     if not PARTS or part.__name__ in PARTS:
         began, had = time.time(), count
         part()

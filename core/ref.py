@@ -21,7 +21,8 @@ Usage: ref.py FILE.mlt          print the outcome: `value N`, `value true|false`
                                 it is granted here and no others (section 12.8); see real.py
        ref.py --root DIR PATH   join DIR/PATH.mlt and every file it uses into one program on standard
                                 output (section 5); when that fails, the report goes to the error
-                                channel and the exit code is 2
+                                channel and the exit code is 2. The file DIR/pins is checked. With
+                                pins:PATH for PATH, print the lines of pins for those files instead
 
 shortcut: deep nesting is limited by Python's recursion limit, fine for the suite;
 replace when programs get long.
@@ -32,14 +33,14 @@ from array import array
 from bisect import bisect_left, bisect_right
 from functools import lru_cache
 from itertools import accumulate
-import os, re, sys, time
+import hashlib, os, re, sys, time
 
 MIN, MAX = -2 ** 63, 2 ** 63 - 1
 ROOM = 2 ** 27
 RESERVED = set('fn requires ensures let loop next if and or not true false result int bool '
                'seq raw len at push done check refuse band bor bxor shl shr '
                'data get with match empty Some None Ok Err map opt res set mget mput mdel mkey compare muldiv const try use export file '
-               'actor files clock random net post store gate do narrow test fake acted stopped failed par'.split())
+               'actor files clock random net post store gate term do narrow test fake acted stopped failed par'.split())
 NOT_LOCAL = {'true', 'false', 'result', 'requires', 'ensures'}   # the reserved words that no local and no field can have as its name
 STEPS = {'let': '(let NAME E)', 'done': '(done C E)', 'try': '(try NAME E)'}               # the steps of a block, section 6
 WHOLE = {'let': '(let NAME E REST)', 'done': '(if C E REST)', 'try': '(try NAME E REST)'}   # each step as one expression
@@ -62,8 +63,8 @@ WORD_RE = re.compile(r'[()"]|[^ \t\n\r()"][^ \t\n\r()]*')   # a " here opens a t
 NAME_RULE = 'a name of letters, digits and _, not starting with a digit, not a reserved word'
 LOCAL_RULE = 'a name of letters, digits and _, not starting with a digit, and not true, false, result, requires or ensures'
 MAIN_FORMS = '(fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY), or (fn main ((NAME CAPABILITY) ...) (res int) (ensures E) BODY), or start and turn'
-START_FORM = '(fn start ((NAME CAPABILITY) ...) S (ensures E) BODY), or (res S) in place of S; no post and no actor'
-TURN_FORM = '(fn turn ((NAME S) (NAME Event) (NAME CAPABILITY) ...) S (ensures E) BODY); no files, no net and no actor'
+START_FORM = '(fn start ((NAME CAPABILITY) ...) S (ensures E) BODY), or (res S) in place of S; no post, no term and no actor'
+TURN_FORM = '(fn turn ((NAME S) (NAME Event) (NAME CAPABILITY) ...) S (ensures E) BODY); no files, no net, no term and no actor'
 TEST_FORM = '(test NAME ((NAME (fake CAPABILITY E ...)) ...) E)'
 FN_FORM = '(fn NAME ((PARAM TYPE) ...) TYPE (requires E)... (ensures E)... BODY)'
 TOP = ('fn', 'data', 'const', 'use', 'export', 'file', 'note', 'test')   # words that start a top-level form
@@ -83,10 +84,12 @@ ACTIONS = {   # the actions of each capability (section 12): VERB -> (parts afte
     'post': {'reply': ('ID BYTES', 'bool'), 'ask': ('ACTOR TAG DEST BYTES WAIT', 'int')},
     'store': {'append': ('ACTOR TOPIC BYTES', '(res int)'), 'save': ('ACTOR BYTES', '(res int)'), 'erase': ('ACTOR NO', '(res int)'),
               'read': ('FROM COUNT', '(res (seq Entry))'), 'size': ('', 'int'), 'saved': ('', 'int')},
-    'gate': {'actor': ('NAME', 'actor')}}
+    'gate': {'actor': ('NAME', 'actor')},
+    'term': {'line': ('ACTOR', '(res raw)'), 'say': ('ACTOR BYTES', '(res int)')}}
 PART_TYPES = {'ACTOR': 'actor', **dict.fromkeys(('PATH', 'BYTES', 'DEST', 'TOPIC', 'NAME'), 'seq')}   # the others are int
-FAKE_PART = {'files': '(map seq seq)', 'net': '(map seq seq)', 'clock': 'int', 'random': 'int', 'actor': 'seq', 'raw': 'seq'}
+FAKE_PART = {'files': '(map seq seq)', 'net': '(map seq seq)', 'clock': 'int', 'random': 'int', 'term': 'seq', 'actor': 'seq', 'raw': 'seq'}
 FAULTS = {1: 'not found', 2: 'already there', 3: 'not allowed', 4: 'timed out', 5: 'no room', 6: 'cut off'}
+LINE = 2 ** 20                               # the longest line of term, without its line feed
 RUN = {}                                     # the test being run: fallible actions so far, the one that must fail, its place, its world
 CTX = {}                                     # where the checker is and what it knows, see start
 USED = [0]                                   # elements stored by this run
@@ -1446,9 +1449,9 @@ def check_caps(name, f, given, banned, actor, form):
     for p, t in given:
         if t in banned or t not in ACTIONS and not (actor and t == 'actor'):
             raise Reject('no-main', f['pos'], f'the parameter {p} of {name} is {t}', form)
-    for w in ('store', 'post'):
+    for w, why in ('store', ', so that one round is one write'), ('post', ', so that one round is one write'), ('term', ', because a program has one input and one output'):
         if sum(t == w for _, t in given) > 1:
-            raise Reject('no-main', f['pos'], f'{name} has two parameters of type {w}', f'at most one {w}, so that one round is one write')
+            raise Reject('no-main', f['pos'], f'{name} has two parameters of type {w}', f'at most one {w}{why}')
 
 
 def check_service(fns, main):
@@ -1464,11 +1467,11 @@ def check_service(fns, main):
     if parts(state)[0] == 'res':
         raise Reject('no-main', turn['pos'], f'the state of turn is {state}', 'a state that is not itself a res, so that (res S) from start has one meaning')
     given = list(zip(turn['params'], p))[2:]
-    check_caps('turn', turn, given, ('files', 'net'), False, TURN_FORM)
+    check_caps('turn', turn, given, ('files', 'net', 'term'), False, TURN_FORM)
     if start_['ret'] not in (state, f'(res {state})'):
         raise Reject('no-main', start_['pos'], f"start returns {start_['ret']}, and the state of turn is {state}", START_FORM)
     first = list(zip(start_['params'], start_['ptypes']))
-    check_caps('start', start_, first, ('post',), False, START_FORM)
+    check_caps('start', start_, first, ('post', 'term'), False, START_FORM)
     both = dict(given)
     for n, t in first:
         if both.get(n, t) != t or t == 'store' and t in both.values() and n not in both:
@@ -2006,9 +2009,47 @@ class FakeGate(World):
         return name
 
 
+class FakeTerm(World):
+    """The one who types and reads. RealTerm has other ways to get and to put bytes; the rules of a line are here."""
+    def __init__(self, typed=b''):
+        super().__init__()
+        self.typed, self.ended, self.long = bytearray(typed), False, False   # typed: what has come and no line has taken; long: it is the rest of a line too long
+
+    def more(self):
+        """The next bytes of the input, none at its end."""
+        return b''
+
+    def put(self, data):
+        """Write all of data to the output."""
+
+    def line(self, fn, root, who):
+        seen = 0   # how much of typed has no line feed
+        while (end := self.typed.find(10, seen)) < 0 and not self.ended:
+            seen = len(self.typed)
+            if seen > LINE:   # too long already: keep nothing of it, but find its end
+                self.typed.clear()
+                seen, self.long = 0, True
+            got = self.more()
+            self.typed += got
+            self.ended = not got
+        if end < 0 and not self.typed and not self.long:
+            raise Fail(1)
+        out = bytes(self.typed[:end] if end >= 0 else self.typed)
+        del self.typed[:end + 1 if end >= 0 else None]
+        long, self.long = self.long or len(out) > LINE, False
+        if long:
+            raise Fail(5)
+        use(len(out))
+        return out
+
+    def say(self, fn, root, who, data):
+        self.put(data)
+        return len(data)
+
+
 # The table between the language and the world in a test. real.py makes the real worlds with the same methods.
 FAKES = {'files': FakeFiles, 'clock': FakeClock, 'random': FakeRandom, 'net': FakeNet, 'post': FakePost,
-         'store': FakeStore, 'gate': FakeGate}
+         'store': FakeStore, 'gate': FakeGate, 'term': FakeTerm}
 
 
 def given(t, v):
@@ -2111,7 +2152,8 @@ def run_test(fns, name, fail):
     try:
         env = {}
         for n, word, nodes in fakes:
-            vals = [plain(ev(y, {}, fns)) for y in nodes]
+            vals = [ev(y, {}, fns) for y in nodes]
+            vals = [to_bytes(v, nodes[0], {}, 'fake ' + word, fix_at(nodes[0], fns)) if isinstance(v, Seq) else plain(v) for v in vals]
             if vals and isinstance(vals[0], dict):
                 vals = [{to_bytes(k, nodes[0], {}, 'fake ' + word, fix_at(nodes[0], fns)): to_bytes(x, nodes[0], {}, 'fake ' + word, fix_at(nodes[0], fns))
                          for k, x in vals[0].items()}]
@@ -2160,6 +2202,11 @@ def test_all(src):
         return ['limit', 'what: out-of-storage']
 
 
+def told(lines):
+    """What an executable says of a stop behind its first line: what, and where without the calls that led there (section 11)."""
+    return ''.join(x.split(', called from ')[0] + '\n' for x in lines[1:3])
+
+
 def outcome(src, give=lambda: b''):
     """Returns the lines to print; the first is the outcome as written in expect.txt.
     After `output` and `refuse` comes one bytes object. give() returns the program's input; it is
@@ -2193,10 +2240,35 @@ def text(path):
     return open(path, encoding='utf-8', errors='surrogateescape', newline='').read()
 
 
+def read_pins(root):
+    """The lines of the file pins at the root, as {PATH: (line, HASH)}; nothing when there is no such file (section 5)."""
+    def bad(n, why):
+        raise Reject('bad-pins', ('pins', n, 1), why, 'lines HASH PATH in the order of PATH: 64 of 0-9 a-f, one space, a path of two parts or more, a line feed')
+    name, pins, last = os.path.join(root, 'pins'), {}, ''
+    if not os.path.isdir(root) or not os.access(root, os.R_OK) or 'pins' not in os.listdir(root) or os.path.isdir(name) and not os.path.islink(name):
+        return pins
+    if os.path.islink(name) or not os.path.isfile(name) or not os.access(name, os.R_OK):
+        bad(0, 'pins is a link or cannot be read')
+    lines = text(name).split('\n')
+    for n, line in enumerate(lines, 1):
+        if n == len(lines) and not line:
+            return pins
+        m = re.fullmatch('([0-9a-f]{64}) (' + NAME_RE.pattern + '/' + PATH_RE.pattern + ')', line)
+        if not m or n == len(lines):
+            bad(n, 'this line is not HASH PATH and a line feed')
+        if m[2] <= last:
+            bad(n, f'{m[2]} is not after {last}')
+        last = m[2]
+        pins[last] = n, m[1]
+
+
 def bundle(root, start):
-    """The files that start needs and start itself, joined into one program: what a file uses comes before it."""
-    done, open_ = {}, []
+    """The files that start needs and start itself, joined into one program: what a file uses comes before it.
+    For pins:PATH the lines of pins for those files instead."""
+    done, open_, sums = {}, [], {}
     real_root = os.path.realpath(root)
+    listing = start.startswith('pins:')
+    start = start.removeprefix('pins:')
 
     def add(p, x):
         """Join the file with path p, asked for at x."""
@@ -2217,13 +2289,20 @@ def bundle(root, start):
             bad(f'{p}.mlt is not a file')
         if not os.access(name, os.R_OK):
             bad(f'{p}.mlt cannot be read')
-        src = f'(file {p})\n' + text(name)
+        data = contents(name)
+        if '/' in p:
+            sums[p] = now = hashlib.sha256(data).hexdigest()
+            line, sum_ = pins.get(p, (0, now if p.split('/')[0] not in folders else ''))
+            if not sum_:
+                raise Reject('pin-missing', x, f'pins has no line for {p}, and {p}.mlt has {now}', 'a line for every file of a folder that pins names')
+            if sum_ != now:
+                raise Reject('pin-differs', ('pins', line, 1), f'{p}.mlt now has {now}', sum_)
+        src = f'(file {p})\n' + data.decode('utf-8', 'surrogateescape')
         src += '' if src[-1] in '\r\n' else '\n'
         open_.append(p)
-        forms = read(src)[1:]
         for i in starts(src)[0][1:]:
             raise Reject('bad-form', (p, len(re.findall(r'\r\n|\r|\n', src[:i])), 1), 'a file form in a file', 'no file form; the tool that joins files writes it')
-        for f in forms:
+        for f in read(src)[1:]:
             if head(f) == 'file':
                 raise Reject('bad-form', f, 'a file form in a file', 'no file form; the tool that joins files writes it')
             if head(f) == 'use':
@@ -2234,8 +2313,11 @@ def bundle(root, start):
 
     first = T(start)
     first.pos = (start, 0, 1)
-    add(str(good_path(first)), first)
-    return ''.join(done.values())
+    good_path(first)
+    pins = {} if listing else read_pins(real_root)
+    folders = {p.split('/')[0] for p in pins}
+    add(start, first)
+    return ''.join(f'{sums[p]} {p}\n' for p in sorted(sums)) if listing else ''.join(done.values())
 
 
 def contents(path):
@@ -2322,10 +2404,10 @@ def suite(folder):
 
 
 if __name__ == '__main__':
-    sys.stdout.reconfigure(encoding='utf-8')
     if any(a.startswith('--grant') for a in sys.argv[1:-1]):
         import real   # it imports this file as the module ref and uses only that copy
         sys.exit(real.launch(sys.argv[1:]))
+    sys.stdout.reconfigure(encoding='utf-8')
     if len(sys.argv) == 3 and sys.argv[1] == '--suite':
         sys.exit(suite(sys.argv[2]))
     if len(sys.argv) == 3 and sys.argv[1] == '--reports':

@@ -504,3 +504,4 @@ r-note-not-closed.mlt reject
 r-note-after-open-function.mlt reject
 r-note-before-wrong-form.mlt reject
 r-note-line-counts.mlt reject
+s-set-new-value-stops-first.mlt stop

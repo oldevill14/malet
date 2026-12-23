@@ -14,21 +14,22 @@
 (cd seed && ./build.sh seed06)
 seed/seed06 < compiler/boot.mlt && mv out boot     # เมล็ดแปลตัวแปลรุ่นตั้งต้น
 ./boot < compiler/compiler.mlt > mc && chmod +x mc   # รุ่นตั้งต้นแปลตัวแปล
+./mc < tools/join-joined.mlt > join && chmod +x join # เครื่องมือรวมไฟล์
 ```
 
-แล้วแปลและใช้:
+แล้วรวมไฟล์ แปล และใช้ ไม่ต้องมีไพธอน:
 
 ```sh
-python3 core/ref.py --root . examples/food/app > app.mlt
+./join --grant root=. --grant out=term --grant start=examples/food/app --log /tmp/join.log > app.mlt
 ./mc < app.mlt > app && chmod +x app
 mkdir data
-echo "ข้าว 60 ไม่เผ็ด" | EAT=./app DATA=data sh examples/food/eat.sh
+./app --grant me=term --grant db=data/journal --grant t=clock --grant dice=random --grant by=me
 
-python3 core/ref.py --root . examples/food/web > web.mlt
+./join --grant root=. --grant out=term --grant start=examples/food/web --log /tmp/join.log > web.mlt
 ./mc < web.mlt > web && chmod +x web
 ./web --grant db=data/web --grant dice=random --grant g=gate --grant out=8080
 ```
 
-ไม่มีตัวแปลก็รันเว็บได้: `python3 core/ref.py --grant db=data/web --grant dice=random --grant g=gate --grant out=8080 web.mlt`
+ไม่มีตัวแปลก็รันได้ทั้งคู่ ใช้ `python3 core/ref.py` แทน `./app` หรือ `./web` แล้วเติมชื่อไฟล์ `app.mlt` หรือ `web.mlt` ไว้ท้ายสุด
 
-`main` ที่ใช้เวลา ค่าสุ่ม หรือสมุดบันทึก ยังรับข้อความทางช่องปกติไม่ได้ `eat.sh` จึงส่งข้อความผ่านไฟล์
+แอปบอกคำตอบก่อนสมุดบันทึกลงเครื่อง ถ้าจบด้วยรหัส 2 กับข้อความ `cut off` แปลว่าจานนั้นไม่ถูกจำ

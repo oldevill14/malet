@@ -1,0 +1,2 @@
+(fn f ((me term) (who actor)) (res raw) (ensures true) (do me line))
+(fn main () int (ensures true) 0)

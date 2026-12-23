@@ -12,7 +12,7 @@ KINDS = ('Added', 'Saved', 'Erased')
 CONNECTIONS = 64
 FAILED = b'%d text\nfailed'
 TYPES = {b'html': 'text/html', b'text': 'text/plain', b'json': 'application/json', b'css': 'text/css', b'js': 'text/javascript', b'svg': 'image/svg+xml', b'png': 'image/png'}
-FORM = {'files': 'DIR', 'net': 'http://HOST/ or https://HOST/', 'store': 'FILE', 'clock': 'clock', 'random': 'random', 'gate': 'gate',
+FORM = {'files': 'DIR', 'net': 'http://HOST/ or https://HOST/', 'store': 'FILE', 'clock': 'clock', 'random': 'random', 'gate': 'gate', 'term': 'term',
         'post': 'PORT', 'actor': 'WHO'}
 START = re.compile(b'https?://' + ref.HOST.pattern.partition(b'://')[2], re.I)
 
@@ -374,6 +374,26 @@ class RealGate(RealClock):
     actor = ref.FakeGate.actor
 
 
+def failed_as(work, *args):
+    try:
+        return work(*args)
+    except OSError as e:
+        raise Fail(CODES.get(e.errno, 6))
+
+
+class RealTerm(ref.FakeTerm):
+    """The input and the output of the program. There is no buffer for the output, so a question is seen before the wait for its answer."""
+    def __init__(self):
+        super().__init__()
+        self.log = Quiet()
+
+    def more(self):
+        return failed_as(os.read, 0, 65536)
+
+    def put(self, data):
+        failed_as(ref.put, 1, data)
+
+
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *_):
         return None   # the answer 3xx itself is then the outcome
@@ -714,7 +734,7 @@ def read_grants(opts, asked, where):
                 bad(name, f'has {len(ports)} ports', want + ' once, and http://HOST/ or https://HOST/ for each place that ask may reach')
         elif len(vals) != 1:
             bad(name, 'is given more than once', want)
-        elif t in ('clock', 'random', 'gate') and vals != [t] or not vals[0]:
+        elif t in ('clock', 'random', 'gate', 'term') and vals != [t] or not vals[0]:
             bad(name, f'is {vals[0] or "empty"}', want)
         elif t == 'files' and not os.path.isdir(vals[0]):
             bad(name, f'is {vals[0]}, which is not a folder', want)
@@ -743,6 +763,11 @@ def open_store(path, where):
 
 def launch(argv):
     """Run a program with what the command line grants. Returns the exit code."""
+    for fd in 0, 1, 2:   # one that is closed would become the next file that is opened, such as the journal
+        try:
+            os.fstat(fd)
+        except OSError:
+            os.open(os.devnull, os.O_RDONLY if fd else os.O_WRONLY)   # the wrong way round, so that using it fails
     ap = argparse.ArgumentParser(prog='ref.py', allow_abbrev=False)
     ap.add_argument('--grant', action='append', metavar='NAME=VALUE')
     ap.add_argument('--log', metavar='FILE')
@@ -791,7 +816,7 @@ def launch(argv):
                 caps[n] = Val(ref.ACTOR, [ref.given('seq', os.fsencode(g))])
                 continue
             caps[n] = Cap(RealNet(g, opts.most) if t == 'net' else open_store(g, where) if t == 'store'
-                          else RealPost(g[1], opts.most, events) if t == 'post' else {'clock': RealClock, 'random': RealRandom, 'gate': RealGate}[t]())
+                          else RealPost(g[1], opts.most, events) if t == 'post' else {'clock': RealClock, 'random': RealRandom, 'gate': RealGate, 'term': RealTerm}[t]())
         fresh_round()
         out = ref.one_round(fns, ref.key('start' if service else 'main'), [caps[n] for n in first['params']], first['pos'])
         if ref.parts(first['ret'])[0] == 'res':

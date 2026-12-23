@@ -1,0 +1,3 @@
+(use lib/money/vat)
+(use own)
+(fn main () int (ensures true) (* own.TWO (vat.vat 1000)))

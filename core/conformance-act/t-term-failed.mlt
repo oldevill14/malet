@@ -1,0 +1,15 @@
+(note "Four things can fail: the question, the answer, the append, and the write at the end, which comes after the last word.")
+(fn main ((me term) (db store) (who actor)) (res int)
+  (ensures true)
+  (try asked (do me say who "?"))
+  (try got (do me line who))
+  (check s got true
+    (match (do db append who "t" s) ((Ok no) (Ok (+ asked no))) ((Err f) (Err int f)))
+    (Ok 0)))
+(test each ((me (fake term "yes\0a")) (db (fake store)))
+  (let out (main me db (fake actor "w")))
+  (match out
+    ((Ok n) (and (= n 2) (= (len (acted me)) 2) (= (len (acted db)) 1)))
+    ((Err f)
+      (and (= (get f code) 6) (= (len (acted db)) 0)
+        (or (and (failed me) (< (len (acted me)) 2)) (and (failed db) (= (len (acted me)) 2)))))))

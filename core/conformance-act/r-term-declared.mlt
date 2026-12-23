@@ -1,0 +1,2 @@
+(fn term () int (ensures true) 1)
+(fn main () int (ensures true) (term))

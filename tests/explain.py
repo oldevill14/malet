@@ -69,7 +69,7 @@ def compare(name, programs, show=6):
 
 TOKEN = re.compile(rb'\s+|[()]|"[^"]*"|[^\s()"]+')
 TYPES = [b'int', b'bool', b'seq', b'raw', b'actor', b'files', b'store', b'(opt int)', b'(seq seq)', b'(res int)', b'(map int seq)', b'Fault', b'(seq int)',
-         b'clock', b'random', b'net', b'post', b'gate', b'(opt actor)', b'(res actor)', b'(res raw)', b'(seq actor)', b'(seq Entry)', b'Event', b'Entry']
+         b'clock', b'random', b'net', b'post', b'gate', b'term', b'(opt actor)', b'(res actor)', b'(res raw)', b'(seq actor)', b'(seq Entry)', b'Event', b'Entry']
 NUMBERS = [b'0', b'-1', b'007', b'+5', b'0x1F', b'9223372036854775808', b'-9223372036854775808', b'0xffffffffffffffff', b'1a']
 VALUES = [b'0', b'true', b'""', b'(Some 1)', b'(None int)', b'(Ok 1)', b'(Err int (Fault (code 1) (what "")))', b'(Fault (code 1) (what ""))', b'(empty (seq seq))',
           b'(empty (map int int))', b'(Tick (now 1))', b'(let v (Ok 1) 2)', b'(try v (Ok 1) v)', b'(loop v 0 1 ((w 0)) (next w) 1)', b'(match (Some 1) ((Some v) v) ((None) 0))',
@@ -183,12 +183,13 @@ def reshaped(source, r):
     return before + b''.join(parts) + after
 
 
-CAPS = ['files', 'clock', 'random', 'net', 'post', 'store', 'gate']
+CAPS = ['files', 'clock', 'random', 'net', 'post', 'store', 'gate', 'term']
 PIECES = ['https://', 'a.example', '/', '/', 'v1/', 'a/', '.', '..', ':', ':80/', '%2e', '%2F', '%5C', '%41', '?', '#', 'A', '[::1]', '-', ' ', '\\5c', '\\00', '\u0e01', '\\ff', 'x+y://', '_', '//']
 LINES = [('files', '(do %s read "a")', '(res raw)'), ('files', '(do %s list "a")', '(res (seq seq))'), ('files', '(do %s create w "a" "b")', '(res int)'),
          ('files', '(do %s replace w "a" "b")', '(res int)'), ('clock', '(do %s now)', 'int'), ('random', '(do %s bytes 3)', 'seq'), ('net', '(do %s fetch w "a" "b" 5)', '(res raw)'),
          ('post', '(do %s reply 1 "a")', 'bool'), ('post', '(do %s ask w 1 "a" "b" 5)', 'int'), ('store', '(do %s append w "a" "b")', '(res int)'), ('store', '(do %s save w "a")', '(res int)'),
-         ('store', '(do %s erase w 1)', '(res int)'), ('store', '(do %s read 1 2)', '(res (seq Entry))'), ('store', '(do %s size)', 'int'), ('store', '(do %s saved)', 'int'), ('gate', '(do %s actor "a")', 'actor')]
+         ('store', '(do %s erase w 1)', '(res int)'), ('store', '(do %s read 1 2)', '(res (seq Entry))'), ('store', '(do %s size)', 'int'), ('store', '(do %s saved)', 'int'), ('gate', '(do %s actor "a")', 'actor'),
+         ('term', '(do %s line w)', '(res raw)'), ('term', '(do %s say w "a")', '(res int)')]
 
 
 def acting(r):
@@ -216,7 +217,7 @@ def acting(r):
         cap = word if r.random() < .9 else r.choice(CAPS)
         if r.random() < .1: t = r.choice(LINES)[2]
         out = f'(fn f ((c {cap}) (w {"actor" if r.random() < .95 else "seq"})) {t} (ensures true) {form % "c"})\n(fn main () int (ensures true) 0)\n'
-        if r.random() < .5: out = damaged(out.encode(), [b'c', b'w', b'1', b'"a"', b'read', b'append', b'actor'], r).decode('utf-8', 'surrogateescape')
+        if r.random() < .5: out = damaged(out.encode(), [b'c', b'w', b'1', b'"a"', b'read', b'append', b'actor', b'line', b'say'], r).decode('utf-8', 'surrogateescape')
     elif kind == 3:
         def text(): return '"' + ''.join(r.choice(PIECES) for _ in range(r.randrange(6))) + '"'
         cap = r.choice(['net', 'net', 'files', 'files', 'clock'])
@@ -225,7 +226,7 @@ def acting(r):
         if r.random() < .5: one = f'(narrow {one} {r.choice(["K"] + [text()] * 3)})'
         out = f'(const K {r.choice(good[:3] + [text(), "1"])})\n(fn g ((c {cap})) int (ensures true) 1)\n(fn f ((c {cap}) (w actor)) int (ensures true) (g {one}))\n(fn main () int (ensures true) 0)\n'
     else:
-        needs = {'files': ' (empty (map seq seq))', 'net': ' (empty (map seq seq))', 'clock': ' 1', 'random': ' 1'}
+        needs = {'files': ' (empty (map seq seq))', 'net': ' (empty (map seq seq))', 'clock': ' 1', 'random': ' 1', 'term': ' "a"'}
         fakes = ' '.join(f'({"abcdefg"[i]} (fake {w}{needs.get(w, "") if r.random() < .93 else r.choice(["", " 1", " true"])}))' for i, w in enumerate(r.sample(CAPS, r.randrange(4))))
         body = r.choice(['(failed a)', '(= (len (acted a)) 0)', '(stopped (do a now))', '(= 0 (do a now))', '(= 0 (compare (get (fake actor "x") name) "x"))',
                          '(check z (fake raw "a") true true false)', '(match (do a read "x") ((Ok _) true) ((Err _) false))', '1', 'a'])

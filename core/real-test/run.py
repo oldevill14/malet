@@ -3,9 +3,9 @@
 
 Usage: run.py [--seed N] [--kills N] [--native COMPILER] [TEST ...]     TEST: a name without t_; one line for each test, and exit code 1 when one fails
 --native: each program is first made an executable by COMPILER, an executable that reads a program and writes one.
-The checks are the same, but an executable says only "stop" of a stop, and tests of core/real.py itself are left out.
+The checks are the same, but an executable says only what and where of a stop, and tests of core/real.py itself are left out.
 """
-import argparse, hashlib, html, http.client, http.server, os, random, resource, shutil, signal, socket, subprocess, sys, tempfile, threading, time, traceback, urllib.parse
+import argparse, hashlib, html, http.client, http.server, os, random, resource, select, shutil, signal, socket, subprocess, sys, tempfile, threading, time, traceback, urllib.parse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CORE = os.path.dirname(HERE)
@@ -914,6 +914,115 @@ def t_net(d):
     expect((s.said(), s.end()), ('', 0))
     expect([x for x in Peer.seen if 'stolen' in x[1]], [])
     server.shutdown(), other.shutdown()
+
+
+# ---------- term ----------
+
+CHAT = """(fn ended ((got (res raw))) bool (ensures true) (match got ((Ok _) false) ((Err f) (= (get f code) 1))))
+(fn answer ((s seq)) seq
+  (ensures true)
+  (loop i 0 (- (len s) 1) ((out "ได้ยินว่า ")) (next (push out (at s i))) (push out 10)))
+(fn main ((me term) (who actor)) (res int)
+  (ensures true)
+  (try hi (do me say who "ชื่ออะไร> "))
+  (loop i 1 1000 ((n hi))
+    (let got (do me line who))
+    (done (ended got) (Ok n))
+    (try text got)
+    (try m (do me say who (check s text true (answer s) "")))
+    (next (+ n m))
+    (Ok n)))"""
+WHAT = """(fn digits ((n int)) seq (ensures true) (loop i 0 7 ((out "") (part 10000000)) (next (push out (+ 48 (%% (/ n part) 10))) (/ part 10)) (push out 32)))
+(fn main ((me term) (db store) (who actor)) (res int)
+  (ensures true)
+  (try no (do db append who "t" "x"))
+  (loop i 1 %d ((n no))
+    (let size (match (do me line who) ((Ok got) (check s got true (len s) 0)) ((Err f) (+ 90000000 (get f code)))))
+    (try m (do me say who (digits size)))
+    (next m)
+    %s))"""
+TERM = '--grant', 'me=term', '--grant', 'who=mali'
+
+
+def talk(d, name, program, *args, **more):
+    return subprocess.Popen(command(*TERM, *args, save(f'{d}/{name}.mlt', program)), **{'stdin': subprocess.PIPE, 'stdout': subprocess.PIPE, 'stderr': subprocess.PIPE, 'bufsize': 0, **more})
+
+
+def heard(p, want):
+    """The program says exactly this, and says it now: nothing more is sent before it has come."""
+    got = b''
+    while len(got) < len(want.encode()):
+        assert select.select([p.stdout], [], [], 20)[0], f'nothing more came after {got}'
+        more = p.stdout.read(65536)
+        assert more, f'the output ended after {got}'
+        got += more
+    expect(got.decode(), want)
+
+
+def t_term(d):
+    """term: a question and its answer one at a time, Thai, parts of a line, end of input"""
+    p = talk(d, 'chat', CHAT)
+    heard(p, 'ชื่ออะไร> ')
+    for line in ('มะลิ', '', 'tab\t and \r', 'x' * 5000):
+        p.stdin.write(line.encode() + b'\n')
+        heard(p, f'ได้ยินว่า {line}\n')
+    half = 'น้ำ\n'.encode()
+    p.stdin.write(half[:4])   # in the middle of a character
+    time.sleep(.2)
+    expect(select.select([p.stdout], [], [], 0)[0], [])
+    p.stdin.write(half[4:] + 'สอง\nสาม\nท้าย'.encode())
+    heard(p, 'ได้ยินว่า น้ำ\nได้ยินว่า สอง\nได้ยินว่า สาม\n')
+    p.stdin.close()
+    p.stdin = None
+    out, err = p.communicate(timeout=20)
+    expect((p.returncode, out.decode(), err), (0, 'ได้ยินว่า ท้าย\n', b''))
+    out, err = (p := talk(d, 'chat', CHAT, stdin=subprocess.DEVNULL)).communicate(timeout=20)
+    expect((p.returncode, out.decode(), err), (0, 'ชื่ออะไร> ', b''))
+
+
+def t_term_lines(d):
+    """term: the longest line, longer ones passed over whole whatever --most is, end of input again and again"""
+    most = 2 ** 20
+    sent = b'a' * most + b'\n' + b'b' * (most + 1) + b'\n' + b'c\n' + b'd' * (3 * most) + b'\n\n' + b'e' * (2 * most)
+    p = talk(d, 'what', WHAT % (8, '(Ok n)'), '--grant', f'db={d}/j', '--most', '10')
+    out, err = p.communicate(sent, timeout=60)
+    expect((p.returncode, out, err), (0, b'01048576 90000005 00000001 90000005 00000000 90000005 90000001 90000001 ', b''))
+    expect(len(entries(d + '/j')), 1)
+
+
+def t_term_ends(d):
+    """term: what is said stays when the program stops or ends with Err, a closed output or input is Err and no file is touched"""
+    for name, last, code, said in (('stop', '(Ok (/ 1 (- n n)))', 1, None), ('err', '(Err int (Fault (code 100) (what "no luck")))', 2, b'no luck')):
+        p = talk(d, name, WHAT % (1, last), '--grant', f'db={d}/{name}')
+        out, err = p.communicate(b'abc\n', timeout=20)
+        expect((p.returncode, out), (code, b'00000003 '))
+        assert err == said if said else stops(err.decode(), 'divide-by-zero') == 1, err
+        expect(entries(f'{d}/{name}'), [])
+    read, write = os.pipe()
+    os.close(read)
+    p = talk(d, 'chat', CHAT, stdin=subprocess.DEVNULL, stdout=write)
+    os.close(write)
+    expect((p.communicate(timeout=20)[1], p.returncode), (b'cut off', 2))
+    again = '(fn main ((me term) (who actor)) (res int) (ensures true) (match (do me say who "a") ((Ok n) (Ok n)) ((Err _) (match (do me say who "b") ((Ok n) (Ok n)) ((Err f) (Err int (Fault (code 100) (what (push (get f what) 33)))))))))'
+    args = command(*TERM, save(d + '/again.mlt', again))
+    got = subprocess.run(['sh', '-c', 'exec "$@" >&-', 'sh', *args], stdin=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=20)
+    expect((got.returncode, got.stderr), (2, b'cut off!'))
+    args = command(*TERM, '--grant', f'db={d}/shut', save(d + '/what.mlt', WHAT % (2, '(Ok n)')))
+    got = subprocess.run(['sh', '-c', 'exec "$@" <&-', 'sh', *args], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=20)
+    expect((got.returncode, got.stdout, got.stderr), (0, b'90000006 90000006 ', b''))
+    expect(len(entries(d + '/shut')), 1)
+    got = subprocess.run(['sh', '-c', 'exec "$@" >&-', 'sh', *args], stdin=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=20)
+    expect((got.returncode, got.stderr), (2, b'cut off'))
+    expect(len(entries(d + '/shut')), 1)
+
+
+def t_term_grants(d):
+    """term: grants missing, wrong, twice"""
+    chat = save(d + '/chat.mlt', CHAT)
+    for what, word, args in (('grant-missing', '--grant me=term', ()), ('grant-bad', 'is stdin', ('--grant', 'me=stdin')), ('grant-bad', 'more than once', ('--grant', 'me=term', '--grant', 'me=term'))):
+        code, out, err = run('--grant', 'who=mali', *args, chat)
+        expect((code, out, err.split('\n')[:2]), (3, '', ['limit', 'what: ' + what]))
+        assert word in err, err
 
 
 REF_ONLY = 't_files t_swapped t_log_refused t_layout t_every_byte t_net'.split()   # of core/real.py itself, or with net

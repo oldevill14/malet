@@ -1,0 +1,4 @@
+(data D (D (term int) (line int)))
+(fn line ((term int)) int (ensures true) (let say (+ term 1) say))
+(fn say () int (ensures true) 1)
+(fn main () int (ensures true) (let term (D (term (line 1)) (line (say))) (get term term)))

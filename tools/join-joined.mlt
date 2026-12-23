@@ -1,0 +1,763 @@
+(file std/hash)
+(export sha256 hmac_sha256 equal_secret to_hex from_hex to_base64 from_base64)
+
+(const START "6a09e667bb67ae853c6ef372a54ff53a510e527f9b05688c1f83d9ab5be0cd19")
+(const KEYS "428a2f9871374491b5c0fbcfe9b5dba53956c25b59f111f1923f82a4ab1c5ed5d807aa9812835b01243185be550c7dc372be5d7480deb1fe9bdc06a7c19bf174e49b69c1efbe47860fc19dc6240ca1cc2de92c6f4a7484aa5cb0a9dc76f988da983e5152a831c66db00327c8bf597fc7c6e00bf3d5a7914706ca63511429296727b70a852e1b21384d2c6dfc53380d13650a7354766a0abb81c2c92e92722c85a2bfe8a1a81a664bc24b8b70c76c51a3d192e819d6990624f40e3585106aa07019a4c1161e376c082748774c34b0bcb5391c0cb34ed8aa4a5b9cca4f682e6ff3748f82ee78a5636f84c878148cc7020890befffaa4506cebbef9a3f7c67178f2")
+(const HEX "0123456789abcdef")
+(const BASE64 "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/")
+
+(fn is_bytes ((s seq)) bool
+  (ensures (or result (> (len s) 0)))
+  (loop i 0 (- (len s) 1) ((good true))
+    (done (or (< (at s i) 0) (> (at s i) 0xff)) false (next good))))
+
+(fn to_hex ((s seq)) seq
+  (requires (is_bytes s))
+  (ensures (= (len result) (* 2 (len s))))
+  (loop i 0 (- (len s) 1) ((out ""))
+    (next (push (push out (at HEX (shr (at s i) 4))) (at HEX (band (at s i) 15))))))
+
+(fn hex_value ((c int)) int
+  (ensures (and (>= result -1) (<= result 15)))
+  (if (and (>= c 48) (<= c 57)) (- c 48)
+    (if (and (>= c 97) (<= c 102)) (- c 87)
+      (if (and (>= c 65) (<= c 70)) (- c 55) -1))))
+
+(fn is_hex ((s seq)) bool
+  (ensures (or (not result) (= (% (len s) 2) 0)))
+  (and (= (% (len s) 2) 0)
+    (loop i 0 (- (len s) 1) ((good true))
+      (done (= (hex_value (at s i)) -1) false (next good)))))
+
+(fn from_hex ((s seq)) (opt seq)
+  (ensures (match result ((Some bytes) (= (* 2 (len bytes)) (len s))) ((None) (not (is_hex s)))))
+  (if (not (is_hex s)) (None seq)
+    (Some (loop i 0 (- (/ (len s) 2) 1) ((out ""))
+      (next (push out (+ (* 16 (hex_value (at s (* 2 i)))) (hex_value (at s (+ (* 2 i) 1))))))))))
+
+(fn to_words ((hex seq)) seq
+  (requires (= (% (len hex) 8) 0))
+  (ensures (= (* 8 (len result)) (len hex)))
+  (loop i 0 (- (/ (len hex) 8) 1) ((out ""))
+    (next (push out
+      (loop k (* 8 i) (+ (* 8 i) 7) ((word 0))
+        (next (+ (* 16 word) (hex_value (at hex k)))))))))
+
+(fn low32 ((x int)) int
+  (ensures (= (shr result 32) 0))
+  (band x 0xffffffff))
+
+(fn rotate ((x int) (n int)) int
+  (requires (and (> n 0) (< n 32)))
+  (ensures (= (shr result 32) 0))
+  (bor (shr x n) (low32 (shl x (- 32 n)))))
+
+(fn pad ((s seq)) seq
+  (ensures (= (% (len result) 64) 0))
+  (let marked (loop i 0 (% (- 119 (% (len s) 64)) 64) ((out s))
+      (next (push out (if (= i 0) 0x80 0))))
+    (loop i 0 7 ((out marked))
+      (next (push out (band 0xff (shr (* 8 (len s)) (- 56 (* 8 i)))))))))
+
+(fn schedule ((s seq) (from int)) seq
+  (requires (and (>= from 0) (<= from (- (len s) 64))))
+  (ensures (= (len result) 64))
+  (loop t 0 63 ((w ""))
+    (next (push w
+      (if (< t 16)
+        (loop k (+ from (* 4 t)) (+ from (+ (* 4 t) 3)) ((word 0))
+          (next (+ (* 256 word) (at s k))))
+        (let x (at w (- t 15)) (let y (at w (- t 2))
+          (low32 (+
+            (+ (at w (- t 16)) (bxor (rotate x 7) (bxor (rotate x 18) (shr x 3))))
+            (+ (at w (- t 7)) (bxor (rotate y 17) (bxor (rotate y 19) (shr y 10)))))))))))))
+
+(fn mix ((old seq) (w seq) (keys seq)) seq
+  (requires (and (= (len old) 8) (and (= (len w) 64) (= (len keys) 64))))
+  (ensures (= (len result) 8))
+  (loop t 0 63 ((a (at old 0)) (b (at old 1)) (c (at old 2)) (d (at old 3))
+                (e (at old 4)) (f (at old 5)) (g (at old 6)) (h (at old 7)))
+    (let one (+ (+ h (bxor (rotate e 6) (bxor (rotate e 11) (rotate e 25))))
+        (+ (bxor (band e f) (band (bxor e 0xffffffff) g)) (+ (at keys t) (at w t))))
+      (let two (+ (bxor (rotate a 2) (bxor (rotate a 13) (rotate a 22)))
+          (bxor (band a b) (bxor (band a c) (band b c))))
+        (next (low32 (+ one two)) a b c (low32 (+ d one)) e f g)))
+    (push (push (push (push (push (push (push (push ""
+      (low32 (+ a (at old 0)))) (low32 (+ b (at old 1)))) (low32 (+ c (at old 2)))) (low32 (+ d (at old 3))))
+      (low32 (+ e (at old 4)))) (low32 (+ f (at old 5)))) (low32 (+ g (at old 6)))) (low32 (+ h (at old 7))))))
+
+(fn sha256 ((s seq)) seq
+  (requires (is_bytes s))
+  (ensures (= (len result) 32))
+  (let padded (pad s)
+    (let keys (to_words KEYS)
+      (let state (loop i 0 (- (/ (len padded) 64) 1) ((now (to_words START)))
+          (next (mix now (schedule padded (* 64 i)) keys)))
+        (loop i 0 31 ((out ""))
+          (next (push out (band 0xff (shr (at state (/ i 4)) (- 24 (* 8 (% i 4))))))))))))
+
+(fn keyed ((key seq) (mask int) (s seq)) seq
+  (requires (<= (len key) 64))
+  (ensures (= (len result) (+ 64 (len s))))
+  (loop i 0 (+ 63 (len s)) ((out ""))
+    (next (push out
+      (if (>= i 64) (at s (- i 64)) (bxor mask (if (< i (len key)) (at key i) 0)))))))
+
+(fn hmac_sha256 ((key seq) (s seq)) seq
+  (requires (is_bytes key))
+  (ensures (= (len result) 32))
+  (let short (if (> (len key) 64) (sha256 key) key)
+    (sha256 (keyed short 0x5c (sha256 (keyed short 0x36 s))))))
+
+(note "For rows of equal length it looks at every byte. Different lengths are answered at once. But neither the language nor the runner promises how long it takes.")
+(fn equal_secret ((a seq) (b seq)) bool
+  (ensures (or (not result) (= (len a) (len b))))
+  (and (= (len a) (len b))
+    (= 0 (loop i 0 (- (len a) 1) ((different 0))
+      (next (bor different (bxor (at a i) (at b i))))))))
+
+(fn to_base64 ((s seq)) seq
+  (requires (is_bytes s))
+  (ensures (= (len result) (* 4 (/ (+ (len s) 2) 3))))
+  (loop i 0 (- (* 4 (/ (+ (len s) 2) 3)) 1) ((out ""))
+    (let from (* 3 (/ i 4)) (let k (% i 4)
+      (next (push out
+        (if (> (+ from k) (len s)) 61
+          (let left (if (= k 0) 0 (at s (- (+ from k) 1)))
+            (let right (if (or (= k 3) (= (+ from k) (len s))) 0 (at s (+ from k)))
+              (at BASE64 (band 63 (shr (+ (* 256 left) right) (+ 2 (* 2 k))))))))))))))
+
+(fn base64_value ((c int)) int
+  (ensures (and (>= result 0) (< result 64)))
+  (loop i 0 63 ((value 0))
+    (done (= (at BASE64 i) c) i (next value))))
+
+(fn from_base64 ((s seq)) (opt seq)
+  (ensures (match result ((Some bytes) (= (len s) (* 4 (/ (+ (len bytes) 2) 3)))) ((None) (> (len s) 0))))
+  (let size (loop k 1 2 ((left (len s)))
+      (next (if (and (> left 0) (= (at s (- left 1)) 61)) (- left 1) left)))
+    (loop i 0 (- size 1) ((out "") (last 0))
+      (let value (base64_value (at s i)) (let k (% i 4)
+        (next (if (= k 0) out (push out (band 0xff (shr (+ (* 64 last) value) (- 6 (* 2 k))))))
+          value)))
+      (if (= (compare (to_base64 out) s) 0) (Some out) (None seq)))))
+(file std/text)
+(export append join slice find split trim from_int to_int starts_with equal_ignoring_case)
+
+(fn append ((a seq) (b seq)) seq
+  (ensures (= (len result) (+ (len a) (len b))))
+  (loop i 0 (- (len b) 1) ((out a))
+    (next (push out (at b i)))))
+
+(fn join ((parts (seq seq)) (between seq)) seq
+  (ensures (>= (len result) (* (len between) (- (len parts) 1))))
+  (loop i 0 (- (len parts) 1) ((out ""))
+    (next (append (if (= i 0) out (append out between)) (at parts i)))))
+
+(fn part ((s seq) (from int) (to int)) seq
+  (requires (and (<= 0 from) (and (<= from to) (<= to (len s)))))
+  (ensures (= (len result) (- to from)))
+  (loop i from (- to 1) ((out ""))
+    (next (push out (at s i)))))
+
+(fn splits_character ((s seq) (i int)) bool
+  (requires (and (<= 0 i) (<= i (len s))))
+  (ensures (or (not result) (< i (len s))))
+  (and (< i (len s)) (and (>= (at s i) 0x80) (<= (at s i) 0xbf))))
+
+(note "Stops when from or to is inside a character. In bytes that are not text any byte from 0x80 to 0xbf counts as inside one.")
+(fn slice ((s seq) (from int) (to int)) seq
+  (requires (and (<= 0 from) (and (<= from to) (<= to (len s)))))
+  (requires (not (splits_character s from)))
+  (requires (not (splits_character s to)))
+  (ensures (= (len result) (- to from)))
+  (part s from to))
+
+(fn starts_with ((s seq) (start seq) (from int)) bool
+  (requires (and (<= 0 from) (<= from (len s))))
+  (ensures (or (not result) (<= (len start) (- (len s) from))))
+  (and (<= (len start) (- (len s) from))
+    (loop i 0 (- (len start) 1) ((same true))
+      (done (!= (at s (+ from i)) (at start i)) false (next same)))))
+
+(fn find ((s seq) (wanted seq) (from int)) (opt int)
+  (requires (and (<= 0 from) (<= from (len s))))
+  (ensures (match result
+    ((Some i) (and (>= i from) (starts_with s wanted i)))
+    ((None) (> (len wanted) 0))))
+  (loop i from (- (len s) (len wanted)) ((found (None int)))
+    (done (starts_with s wanted i) (Some i) (next found))))
+
+(note "Works on bytes: a separator that is only a part of a character can cut a character in two.")
+(fn split ((s seq) (between seq)) (seq seq)
+  (requires (> (len between) 0))
+  (ensures (= (compare (join result between) s) 0))
+  (loop i 0 (len s) ((parts (empty (seq seq))) (from 0))
+    (let cut (match (find s between from) ((Some k) k) ((None) (len s)))
+      (let longer (push parts (part s from cut))
+        (done (= cut (len s)) longer
+          (next longer (+ cut (len between))))))))
+
+(fn is_space ((c int)) bool
+  (ensures (or (not result) (<= c 32)))
+  (or (= c 32) (or (= c 9) (or (= c 10) (= c 13)))))
+
+(note "Takes off only space, tab, line feed and carriage return.")
+(fn trim ((s seq)) seq
+  (ensures (or (= (len result) 0)
+    (not (or (is_space (at result 0)) (is_space (at result (- (len result) 1)))))))
+  (let from (loop i 0 (- (len s) 1) ((end (len s)))
+      (done (not (is_space (at s i))) i (next end)))
+    (part s from
+      (loop i from (- (len s) 1) ((end from))
+        (next (if (is_space (at s i)) end (+ i 1)))))))
+
+(fn minus_value ((s seq) (from int)) int
+  (requires (<= 0 from))
+  (ensures (<= result 1))
+  (if (>= from (len s)) 1
+    (loop i from (- (len s) 1) ((total 0))
+      (let digit (- (at s i) 48)
+        (done (or (< digit 0) (> digit 9)) 1
+          (done (or (< total -922337203685477580) (and (= total -922337203685477580) (> digit 8))) 1
+            (next (- (* total 10) digit))))))))
+
+(fn to_int ((s seq)) (opt int)
+  (ensures (match result
+    ((Some n) (and (> (len s) 0) (or (= n 0) (= (< n 0) (= (at s 0) 45)))))
+    ((None) true)))
+  (let minus (and (> (len s) 0) (= (at s 0) 45))
+    (let total (minus_value s (if minus 1 0))
+      (if (= total 1) (None int)
+        (if minus (Some total)
+          (if (= total -9223372036854775808) (None int) (Some (- 0 total))))))))
+
+(fn from_int ((n int)) seq
+  (ensures (match (to_int result) ((Some back) (= back n)) ((None) false)))
+  (let digits (loop i 0 19 ((out "") (left n))
+      (done (and (= left 0) (> i 0)) out
+        (let digit (% left 10)
+          (next (push out (+ 48 (if (< digit 0) (- 0 digit) digit))) (/ left 10)))))
+    (loop i 1 (len digits) ((out (if (< n 0) "-" "")))
+      (next (push out (at digits (- (len digits) i)))))))
+
+(fn lower ((c int)) int
+  (ensures (or (= result c) (= result (+ c 32))))
+  (if (and (>= c 65) (<= c 90)) (+ c 32) c))
+
+(note "shortcut: only A to Z have two cases here, a table of letters when other alphabets need it.")
+(fn equal_ignoring_case ((a seq) (b seq)) bool
+  (ensures (or (not result) (= (len a) (len b))))
+  (and (= (len a) (len b))
+    (loop i 0 (- (len a) 1) ((same true))
+      (done (!= (lower (at a i)) (lower (at b i))) false (next same)))))
+(file tools/join)
+(use std/hash)
+(use std/text)
+
+(note "Joins the file start and every file it uses into one program, as section 5 of core-spec says, and checks the file pins. For start pins:PATH it writes the lines of pins for those files instead. A refusal is one line: PATH:LINE:COLUMN WHAT: WHY.")
+(data Need (Need (path seq) (at int)))
+
+(note "at is a byte of the file, for all types here.")
+(data Wrong (Wrong (at int) (what seq) (why seq)))
+
+(note "What one file asks for in the order of its lines, up to the first thing that is wrong.")
+(data Found (Found (needs (seq Need)) (wrong (opt Wrong))))
+
+(fn cut ((s seq) (from int) (to int)) seq
+  (requires (and (>= from 0) (<= to (len s))))
+  (ensures true)
+  (loop i from (- to 1) ((out "")) (next (push out (at s i)))))
+
+(fn same ((a seq) (b seq)) bool (ensures true) (= (compare a b) 0))
+(fn is_break ((c int)) bool (ensures true) (or (= c 10) (= c 13)))
+(fn is_gap ((c int)) bool (ensures true) (or (= c 32) (= c 9) (is_break c)))
+(fn is_end ((c int)) bool (ensures true) (or (is_gap c) (= c 40) (= c 41)))
+(fn is_digit ((c int)) bool (ensures true) (and (>= c 48) (<= c 57)))
+
+(fn is_letter ((c int)) bool
+  (ensures true)
+  (or (= c 95) (and (>= c 65) (<= c 90)) (and (>= c 97) (<= c 122))))
+
+(note "Names joined by /, with parts or more of them.")
+(fn is_path ((s seq) (parts int)) bool
+  (ensures true)
+  (loop i 0 (- (len s) 1) ((fresh true) (left parts))
+    (let c (at s i))
+    (done (not (or (is_letter c) (and (not fresh) (or (is_digit c) (= c 47))))) false)
+    (next (= c 47) (if fresh (- left 1) left))
+    (and (not fresh) (<= left 0))))
+
+(fn folder_of ((path seq)) seq
+  (ensures true)
+  (match (text.find path "/" 0) ((Some i) (cut path 0 i)) ((None) "")))
+
+(note "LINE:COLUMN of byte i, both from 1, columns in characters.")
+(fn place ((s seq) (i int)) seq
+  (requires (and (>= i 0) (<= i (len s))))
+  (ensures true)
+  (loop k 0 (- i 1) ((line 1) (column 1))
+    (let c (at s k))
+    (let ends (and (is_break c) (not (and (= c 13) (< (+ k 1) i) (= (at s (+ k 1)) 10)))))
+    (next (if ends (+ line 1) line) (if ends 1 (if (= (band c 0xc0) 0x80) column (+ column 1))))
+    (text.append (push (text.from_int line) 58) (text.from_int column))))
+
+(note "How many bytes the UTF-8 character at i takes, 0 when there is none.")
+(fn wide ((s seq) (i int)) int
+  (requires (and (>= i 0) (< i (len s))))
+  (ensures (and (>= result 0) (<= result 4)))
+  (let c (at s i))
+  (let n (if (< c 128) 1 (if (< c 0xc2) 0 (if (< c 0xe0) 2 (if (< c 0xf0) 3 (if (< c 0xf5) 4 0))))))
+  (done (or (= n 0) (> (+ i n) (len s))) 0)
+  (loop k 1 (- n 1) ((good n))
+    (let d (at s (+ i k)))
+    (let low (if (> k 1) 128 (if (= c 0xe0) 0xa0 (if (= c 0xf0) 0x90 128))))
+    (let high (if (> k 1) 191 (if (= c 0xed) 0x9f (if (= c 0xf4) 0x8f 191))))
+    (done (or (< d low) (> d high)) 0)
+    (next good)))
+
+(note "Is the character of n bytes at i one that nobody sees? Such a character must be written with escapes.")
+(fn is_hidden ((s seq) (i int) (n int)) bool
+  (requires (and (>= i 0) (> n 0) (<= (+ i n) (len s))))
+  (ensures true)
+  (let v (loop k 1 (- n 1) ((v (band (at s i) (if (= n 1) 127 (shr 127 n)))))
+    (next (+ (* v 64) (band (at s (+ i k)) 63)))))
+  (or (and (>= v 0x80) (<= v 0x9f)) (= v 0xad) (= v 0x61c) (= v 0x180e) (= v 0xfeff)
+    (and (>= v 0x200b) (<= v 0x200f))
+    (and (>= v 0x2028) (<= v 0x202e))
+    (and (>= v 0x2060) (<= v 0x206f))
+    (and (>= v 0xfff9) (<= v 0xfffb))
+    (and (>= v 0xe0000) (<= v 0xe007f))))
+
+(note "The byte that \5chh at i spells, -1 when no such escape stands there.")
+(fn escape ((s seq) (i int)) int
+  (requires (>= i 0))
+  (ensures (< result 256))
+  (done (or (> (+ i 3) (len s)) (!= (at s i) 92)) -1)
+  (loop k (+ i 1) (+ i 2) ((v 0))
+    (let c (at s k))
+    (done (not (or (is_digit c) (and (>= c 97) (<= c 102)))) -1)
+    (next (+ (* v 16) (- c (if (< c 58) 48 87))))))
+
+(note "Do the escapes from i on spell a character that must be written as itself?")
+(fn spells ((s seq) (i int)) bool
+  (requires (>= i 0))
+  (ensures true)
+  (let bytes (loop k 0 3 ((row ""))
+    (let v (escape s (+ i (* 3 k))))
+    (done (< v 128) row)
+    (next (push row v))))
+  (let n (if (= (len bytes) 0) 0 (wide bytes 0)))
+  (and (> n 1) (not (is_hidden bytes 0 n))))
+
+(note "The text that opens at start. When why is empty it is right, and at is the byte after it.")
+(fn text_end ((s seq) (start int)) Wrong
+  (requires (and (>= start 0) (< start (len s))))
+  (ensures true)
+  (let open (Wrong (at start) (what "bad-text") (why "this text is never closed")))
+  (loop round start (len s) ((i (+ start 1)))
+    (done (>= i (len s)) open)
+    (let c (at s i))
+    (let after (with open (at (+ i 1))))
+    (done (= c 34)
+      (if (or (= (+ i 1) (len s)) (is_end (at s (+ i 1)))) (with after (why ""))
+        (with after (why "a text ends directly before this"))))
+    (let here (with open (at i)))
+    (done (or (= c 9) (is_break c)) (with here (why "a tab or the end of a line in a text")))
+    (let n (wide s i))
+    (done (and (> n 1) (is_hidden s i n)) (with here (why "a hidden character in a text")))
+    (let v (escape s i))
+    (done (and (= c 92) (< v 0)) (with here (why "\5c without two of 0-9 a-f after it")))
+    (done (and (>= v 32) (<= v 126) (!= v 34) (!= v 92))
+      (with here (why "this byte is written as itself")))
+    (done (and (= c 92) (spells s i))
+      (with here (why "these bytes are a character, which is written as itself")))
+    (next (+ i (if (= c 92) 3 (if (= n 0) 1 n))))
+    open))
+
+(note "The first byte that no program has, or a line that only this tool writes.")
+(fn bad_byte ((s seq)) (opt Wrong)
+  (ensures true)
+  (let first (loop i 0 (- (len s) 1) ((none (None Wrong)))
+    (done (and (= (at s i) 40) (or (= i 0) (is_break (at s (- i 1))))
+        (text.starts_with s "(file " i)
+        (loop k (+ i 6) (len s) ((no false))
+          (let c (if (< k (len s)) (at s k) 10))
+          (done (= c 41) (and (> k (+ i 6)) (or (= (+ k 1) (len s)) (is_break (at s (+ k 1))))))
+          (done (or (< c 33) (> c 126) (= c 34) (= c 40)) false)
+          (next no)))
+      (Some (Wrong (at i) (what "bad-form") (why "a file form in a file"))))
+    (next none)))
+  (done (match first ((Some _) true) ((None) false)) first)
+  (loop round 0 (len s) ((i 0))
+    (done (>= i (len s)) (None Wrong))
+    (let c (at s i))
+    (let n (if (< c 128) 1 (wide s i)))
+    (done (or (= n 0) (= c 127) (and (< c 32) (not (is_gap c))))
+      (Some
+        (Wrong (at i) (what "bad-character") (why (text.append "byte value " (text.from_int c))))))
+    (next (+ i n))
+    (None Wrong)))
+
+(note "The byte after the word that starts at i.")
+(fn word_end ((s seq) (i int)) int
+  (requires (>= i 0))
+  (ensures (<= result (len s)))
+  (loop k i (- (len s) 1) ((end (len s)))
+    (done (is_end (at s k)) k)
+    (next end)))
+
+(const OTHER 0)
+(const DECLARES 1)
+(const USE 2)
+(const FILE 3)
+(const TOP 4)
+
+(note "What the word after the ( at i makes of the form.")
+(fn kind_of ((s seq) (i int)) int
+  (requires (>= i 0))
+  (ensures true)
+  (let from (loop k (+ i 1) (- (len s) 1) ((none (len s)))
+    (done (not (is_gap (at s k))) k)
+    (next none)))
+  (let word (cut s from (word_end s from)))
+  (if (or (same word "fn") (same word "data") (same word "const") (same word "test")) DECLARES
+  (if (same word "use") USE
+  (if (same word "file") FILE (if (or (same word "export") (same word "note")) TOP OTHER)))))
+
+(note "Where reading the brackets of a file is. A place is -1 when there is none. first: the top form being read. form: the last top form with a word of the language, closed: where it ended, outside: what follows it and is no such form, extra: the ) left over after it. report: what is wrong with the brackets, which counts only when odd things stand outside the forms (surplus and odd), when a declaration stands inside a form (inside) or when a form stays open. watch: how many words of a declaration were seen inside a form.")
+(data State (State (depth int) (first int) (form int) (closed int) (outside int) (extra int)
+  (report (opt Wrong))
+  (started bool)
+  (surplus bool)
+  (odd bool)
+  (inside bool)
+  (watch int)
+  (use_words (seq Need))
+  (is_use bool)
+  (nested bool)
+  (found Found)))
+
+(fn unbalanced ((at int) (why seq)) (opt Wrong)
+  (ensures true)
+  (Some (Wrong (at at) (what "unbalanced-brackets") (why why))))
+
+(note "The report once a new form or the end of the file shows that something stands outside a form that ended too early.")
+(fn left ((s seq) (st State)) (opt Wrong)
+  (ensures true)
+  (if (and (>= (get st outside) 0) (> (get st extra) 0))
+    (unbalanced (get st outside)
+      (text.append "this stands outside the form that is already closed at "
+        (place s (get st closed))))
+    (None Wrong)))
+
+(fn either ((a (opt Wrong)) (b (opt Wrong))) (opt Wrong)
+  (ensures true)
+  (match a ((Some _) a) ((None) b)))
+
+(fn unclosed ((s seq) (st State) (before seq)) (opt Wrong)
+  (requires (>= (get st first) 0))
+  (ensures true)
+  (unbalanced (get st first)
+    (text.join (push
+        (push (push (push (empty (seq seq)) "this form is not closed before ") before) ": ")
+        (text.append (text.from_int (get st depth)) " ) missing"))
+      "")))
+
+(note "One more word seen while a declaration may stand inside a form: what is its first, second and third.")
+(fn watched ((st State) (bracket int)) State
+  (ensures true)
+  (let watch (get st watch))
+  (done (= watch 0) st)
+  (done (= watch 1) (with st (watch (if (= bracket 0) 2 0))))
+  (done (= watch 2) (with st (watch (if (= bracket 0) 3 0))))
+  (with st (watch 0) (inside (or (get st inside) (!= bracket 41)))))
+
+(fn opened ((s seq) (before State) (i int)) State
+  (requires (and (>= i 0) (< i (len s))))
+  (ensures true)
+  (let st (watched before 40))
+  (let column_1 (or (= i 0) (is_break (at s (- i 1)))))
+  (let depth (get st depth))
+  (let kind (if (or column_1 (= depth 0)) (kind_of s i) OTHER))
+  (done (> depth 0)
+    (with st (depth (+ depth 1)) (nested true) (watch (if (and column_1 (= kind DECLARES)) 1 0))
+      (report (if (and column_1 (!= kind OTHER))
+        (either (get st report) (either (left s st) (unclosed s st (place s i))))
+        (get st report)))))
+  (let top (with st (depth 1) (first i) (started true) (is_use (= kind USE)) (nested false)
+    (use_words (empty (seq Need)))
+    (odd (or (get st odd) (= kind OTHER)))
+    (found (match (get (get st found) wrong)
+      ((None)
+        (if (!= kind FILE) (get st found)
+          (with (get st found)
+            (wrong (Some (Wrong (at i) (what "bad-form") (why "a file form in a file")))))))
+      ((Some _) (get st found))))))
+  (if (= kind OTHER) (with top (outside (if (< (get st outside) 0) i (get st outside))))
+    (with top (report (either (get st report) (left s st))) (form i) (outside -1) (extra 0))))
+
+(note "What a complete use form asks for.")
+(fn asked ((st State)) Found
+  (ensures true)
+  (let found (get st found))
+  (let words (get st use_words))
+  (let n (len words))
+  (done (or (not (get st is_use)) (match (get found wrong) ((Some _) true) ((None) false))) found)
+  (done (or (get st nested) (not (or (= n 2) (and (= n 4) (same (get (at words 2) path) "as")))))
+    (with found
+      (wrong (Some (Wrong (at (get st first)) (what "bad-form")
+        (why "a use form is (use PATH), or (use PATH as NAME)"))))))
+  (let need (at words 1))
+  (if (is_path (get need path) 1) (with found (needs (push (get found needs) need)))
+    (with found
+      (wrong (Some (Wrong (at (get need at)) (what "bad-name")
+        (why (text.append (get need path) " is not a path"))))))))
+
+(fn closed ((before State) (i int)) State
+  (ensures true)
+  (let st (watched before 41))
+  (let depth (- (get st depth) 1))
+  (done (> depth 0) (with st (depth depth)))
+  (done (= depth 0)
+    (with st (depth 0) (found (asked st)) (is_use false)
+      (closed (if (= (get st first) (get st form)) i (get st closed)))))
+  (with st (surplus true) (odd (or (get st odd) (not (get st started))))
+    (extra (+ (get st extra) 1))
+    (report (if (>= (get st form) 0) (get st report)
+      (either (get st report) (unbalanced i ") with no ( before it"))))))
+
+(fn word ((s seq) (before State) (from int) (to int)) State
+  (requires (and (>= from 0) (<= to (len s))))
+  (ensures true)
+  (let st (watched before 0))
+  (done (= (get st depth) 0)
+    (with st (odd true) (outside (if (< (get st outside) 0) from (get st outside)))))
+  (if (and (get st is_use) (= (get st depth) 1))
+    (with st (use_words (push (get st use_words) (Need (path (cut s from to)) (at from)))))
+    st))
+
+(note "What the file s asks for. The faults of its letters, texts and brackets come before those of its forms.")
+(fn scan ((s seq)) Found
+  (ensures true)
+  (let nothing (Found (needs (empty (seq Need))) (wrong (None Wrong))))
+  (let bad (bad_byte s))
+  (done (match bad ((Some _) true) ((None) false)) (with nothing (wrong bad)))
+  (let st (loop round 0 (len s) ((st (State (depth 0) (first -1) (form -1) (closed 0) (outside -1)
+        (extra 0)
+        (report (None Wrong))
+        (started false)
+        (surplus false)
+        (odd false)
+        (inside false)
+        (watch 0)
+        (use_words (empty (seq Need)))
+        (is_use false)
+        (nested false)
+        (found nothing)))
+      (i 0))
+    (done (>= i (len s)) st)
+    (let c (at s i))
+    (let text (if (= c 34) (text_end s i) (Wrong (at i) (what "") (why ""))))
+    (let end (if (= c 34) (get text at) (if (is_end c) (+ i 1) (word_end s i))))
+    (let high (if (is_end c) end
+      (if (= c 34) end
+        (loop k i (- end 1) ((none end))
+          (done (> (at s k) 126) k)
+          (next none)))))
+    (let wrong (if (> (len (get text why)) 0) (Some text)
+      (if (= high end) (None Wrong)
+        (Some (Wrong (at high) (what "bad-character")
+          (why (text.append "byte value " (text.from_int (at s high)))))))))
+    (done (match wrong ((Some _) true) ((None) false)) (with st (inside true) (report wrong)))
+    (next
+      (if (is_gap c) st (if (= c 40) (opened s st i) (if (= c 41) (closed st i) (word s st i end))))
+      end)
+    st))
+  (let report (either (get st report)
+    (either (left s st)
+      (if (> (get st depth) 0) (unclosed s st "the end of the file") (None Wrong)))))
+  (let counts (or (> (get st depth) 0) (get st inside) (and (get st surplus) (get st odd))))
+  (if (and counts (match report ((Some _) true) ((None) false))) (with nothing (wrong report))
+    (get st found)))
+
+(note "A line of the file pins.")
+(data Pin (Pin (line int) (hash seq)))
+(data Pins (Pins (folders (map seq bool)) (files (map seq Pin))))
+
+(note "The one line that a refusal is.")
+(fn refusal ((path seq) (spot seq) (what seq) (why seq)) Fault
+  (ensures true)
+  (Fault (code 100)
+    (what (text.join (push (push
+          (push (push (push (push (push (push (empty (seq seq)) path) ":") spot) " ") what) ": ")
+          why)
+        "\0a")
+      ""))))
+
+(fn pin_fault ((line int) (why seq)) Fault
+  (ensures true)
+  (refusal "pins" (text.append (text.from_int line) ":1") "bad-pins" why))
+
+(fn is_pin ((line seq)) bool
+  (ensures true)
+  (and (> (len line) 65) (= (at line 64) 32)
+    (loop i 0 63 ((good true))
+      (let c (at line i))
+      (done (not (or (is_digit c) (and (>= c 97) (<= c 102)))) false)
+      (next good))
+    (is_path (cut line 65 (len line)) 2)))
+
+(fn pins_in ((s seq)) (res Pins)
+  (ensures true)
+  (let lines (text.split s "\0a"))
+  (loop i 0 (- (len lines) 1)
+    ((pins (Pins (folders (empty (map seq bool))) (files (empty (map seq Pin))))) (last ""))
+    (let line (at lines i))
+    (let is_last (= i (- (len lines) 1)))
+    (done (and is_last (= (len line) 0)) (Ok pins))
+    (done (or is_last (not (is_pin line)))
+      (Err Pins (pin_fault (+ i 1) "this line is not HASH PATH and a line feed")))
+    (let path (cut line 65 (len line)))
+    (done (<= (compare path last) 0)
+      (Err Pins (pin_fault (+ i 1) (text.append path (text.append " is not after " last)))))
+    (next (with pins (folders (mput (get pins folders) (folder_of path) true))
+        (files (mput (get pins files) path (Pin (line (+ i 1)) (hash (cut line 0 64))))))
+      path)
+    (Ok pins)))
+
+(fn read_pins ((root files)) (res Pins)
+  (ensures true)
+  (match (do root read "pins")
+    ((Ok got) (check s got true (pins_in s) (pins_in "")))
+    ((Err f)
+      (if (= (get f code) 1) (pins_in "")
+        (Err Pins (pin_fault 0 "pins is a link or cannot be read"))))))
+
+(note "A file that is being joined: next is the place in needs of the next file to look at, parent the index of the file that asked for this one, -1 for start.")
+(data File (File (path seq) (source seq) (found Found) (next int) (parent int)))
+
+(note "known: the index in files of a file that is not complete yet, -1 when it is in joined. hashes: of the files in folders, by path.")
+(data Work (Work (pins Pins) (listing bool) (files (seq File)) (now int) (known (map seq int))
+  (hashes (map seq seq))
+  (joined seq)))
+
+(note "Takes up the file path with the content s, which the use form at spot of the file asker needs.")
+(fn taken ((work Work) (asker seq) (spot seq) (path seq) (s seq)) (res Work)
+  (ensures true)
+  (let folder (folder_of path))
+  (let pinned (match (mget (get (get work pins) folders) folder) ((Some _) true) ((None) false)))
+  (let hash
+    (if (or pinned (and (get work listing) (> (len folder) 0))) (hash.to_hex (hash.sha256 s)) ""))
+  (let pin (match (mget (get (get work pins) files) path)
+    ((Some pin) pin)
+    ((None) (Pin (line 0) (hash hash)))))
+  (done (and pinned (= (get pin line) 0))
+    (Err Work
+      (refusal asker spot "pin-missing"
+        (text.join (push (push (push
+                (push (push (push (empty (seq seq)) "pins has no line for ") path) ", and ")
+                path)
+              ".mlt has ")
+            hash)
+          ""))))
+  (done (not (same (get pin hash) hash))
+    (Err Work
+      (refusal "pins" (text.append (text.from_int (get pin line)) ":1") "pin-differs"
+        (text.append path (text.append ".mlt now has " hash)))))
+  (let index (len (get work files)))
+  (let size (len s))
+  (let source (if (or (= size 0) (is_break (at s (- size 1)))) s (push s 10)))
+  (Ok (with work
+    (files (push (get work files)
+      (File (path path) (source source) (found (scan source)) (next 0) (parent (get work now)))))
+    (now index)
+    (known (mput (get work known) path index))
+    (hashes (if (= (len hash) 0) (get work hashes) (mput (get work hashes) path hash))))))
+
+(fn fetched ((root files) (work Work) (asker seq) (spot seq) (path seq)) (res Work)
+  (ensures true)
+  (let name (text.append path ".mlt"))
+  (match (do root read name)
+    ((Ok got) (check s got true (taken work asker spot path s) (Ok work)))
+    ((Err f)
+      (Err Work
+        (refusal asker spot "unknown-file"
+          (if (= (get f code) 1)
+            (text.append "there is no file " (text.append name " under the root folder"))
+            (text.append name " is a link or cannot be read")))))))
+
+(fn circle ((work Work) (from int) (path seq)) seq
+  (requires (>= from 0))
+  (ensures true)
+  (let files (get work files))
+  (loop round 0 (len files) ((i (get work now)) (names path))
+    (let longer (text.append (get (at files i) path) (text.append " uses " names)))
+    (done (= i from) longer)
+    (next (get (at files i) parent) longer)
+    names))
+
+(note "One step of the file that is being joined: its next use, or its own text when nothing is left.")
+(fn step ((root files) (work Work)) (res Work)
+  (ensures true)
+  (let now (get work now))
+  (let file (at (get work files) now))
+  (let source (get file source))
+  (let needs (get (get file found) needs))
+  (let k (get file next))
+  (done (< k (len needs))
+    (let need (at needs k)
+      (let path (get need path))
+      (let spot (place source (get need at)))
+      (let on (with work (files (set (get work files) now (with file (next (+ k 1)))))))
+      (match (mget (get work known) path)
+        ((Some i)
+          (if (< i 0) (Ok on)
+            (Err Work (refusal (get file path) spot "unknown-file" (circle work i path)))))
+        ((None) (fetched root on (get file path) spot path)))))
+  (match (get (get file found) wrong)
+    ((Some w)
+      (Err Work (refusal (get file path) (place source (get w at)) (get w what) (get w why))))
+    ((None)
+      (let text (text.append (text.append (get work joined) "(file ") (get file path)))
+      (Ok (with work (joined (text.append (text.append text ")\0a") source))
+        (known (mput (get work known) (get file path) -1))
+        (now (get file parent)))))))
+
+(fn main ((root files) (out term) (start actor)) (res int)
+  (ensures true)
+  (let asked (get start name))
+  (let listing (text.starts_with asked "pins:" 0))
+  (let path (if listing (cut asked 5 (len asked)) asked))
+  (done (not (is_path path 1))
+    (Err int (refusal path "0:1" "bad-name" (text.append path " is not a path"))))
+  (try pins (if listing (pins_in "") (read_pins root)))
+  (try first (fetched root
+    (Work (pins pins) (listing listing) (files (empty (seq File))) (now -1)
+      (known (empty (map seq int)))
+      (hashes (empty (map seq seq)))
+      (joined ""))
+    path
+    "0:1"
+    path))
+  (try all (loop round 1 0x7fffffffffffffff ((work first))
+    (done (< (get work now) 0) (Ok work))
+    (try after (step root work))
+    (next after)
+    (Ok work)))
+  (let hashes (get all hashes))
+  (do out say start
+    (if (not listing) (get all joined)
+      (loop i 0 (- (len hashes) 1) ((lines ""))
+        (next
+          (push (text.append (push (text.append lines (at hashes i)) 32) (mkey hashes i)) 10))))))
+
+(test joins ((root (fake files
+      (mput (mput (empty (map seq seq)) "app.mlt" "(use a/b)\0a(use a/b)") "a/b.mlt"
+        "(const K 1)\0a")))
+    (out (fake term "")))
+  (match (main root out (fake actor "app"))
+    ((Ok _)
+      (same (at (acted out) 0)
+        "say app (file a/b)\0a(const K 1)\0a(file app)\0a(use a/b)\0a(use a/b)\0a"))
+    ((Err _) (and (or (failed root) (failed out)) (= (len (acted out)) 0)))))

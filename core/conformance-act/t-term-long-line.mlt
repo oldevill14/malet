@@ -1,0 +1,10 @@
+(note "A line of 1048577 bytes is too long and is passed over whole.")
+(fn long ((n int)) seq (ensures true) (loop i 1 n ((out "")) (next (push out 97)) (push (push out 10) 98)))
+(fn code ((me term) (who actor)) int
+  (ensures true)
+  (match (do me line who) ((Ok got) (check s got (= (compare s "b") 0) 0 -1)) ((Err f) (get f code))))
+(fn main () int (ensures true) 0)
+(test long_line ((me (fake term (long 1048577))))
+  (let a (code me (fake actor "w")))
+  (let b (code me (fake actor "w")))
+  (and (= a 5) (= b 0) (= (code me (fake actor "w")) 1)))

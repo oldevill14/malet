@@ -58,12 +58,14 @@ def case(folder, line, tmp):
     kind = want.split()[0]
     if kind == 'value':
         right = [(0, want.encode() + b'\n', b'')]
-    elif kind == 'stop':   # the channel depends on the form of main; ref.py tells which form this is
-        right = [(1, b'', b'stop\n')] if takes_raw(source) else [(1, b'stop\n', b'')]
+    elif kind == 'stop':   # the channel of the first line depends on the form of main; ref.py tells which form this is, and what stops where
+        with LOCK:
+            told = ref.told(ref.outcome(source.decode('utf-8', 'surrogateescape'), lambda: contents(path[:-4] + '.in'))).encode()
+        right = [(1, b'', b'stop\n' + told)] if takes_raw(source) else [(1, b'stop\n', told)]
     else:
         out = more[0] if os.path.basename(folder) == 'conformance-act' else contents(path[:-4] + '.out')
         right = [(0, out, b'')] if kind == 'output' else [(2, b'', out)]
-    return name, got in right, f'{got[0]} {got[1][:80]} {got[2][:80]}, want {right[0][0]} {right[0][1][:80]} {right[0][2][:80]}', took
+    return name, got in right, f'{got[0]} {got[1][:80]} {got[2][:99]}, want {right[0][0]} {right[0][1][:80]} {right[0][2][:99]}', took
 
 
 def outcome(source):
@@ -83,7 +85,7 @@ def takes_granted(source):
     with LOCK:
         ref.start()
         fns = ref.check(ref.read(source.decode('utf-8', 'surrogateescape')))
-        can = {'files', 'store', 'clock', 'random', 'net', 'actor'}
+        can = {'files', 'store', 'clock', 'random', 'net', 'term', 'actor'}
         return ref.key('turn') in fns or set(fns[ref.key('main')]['ptypes']) <= can
 
 
