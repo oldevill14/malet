@@ -6,7 +6,7 @@ With --form every program has its steps in a row, try as a step of loops, fields
 several parts, reserved words and names of functions as local names, and ) left over.
 With --ways conditions are and, or, not and let in each other, whose boxes are made on some ways only.
 Usage: fuzz-data.py EXE [--seed N] [--count N] [--par] [--form] [--ways] [--core DIR]   Exit 1 when a program disagrees."""
-import argparse, os, random, re, subprocess, sys, tempfile
+import argparse, os, random, re, subprocess, sys, tempfile, time
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 
@@ -93,16 +93,88 @@ class Gen:
         env.append((n, t))
         return n
 
-    def use(self, new, env, t, d):   # the body in which every new name for a res is used
-        out = self.expr(t, env, d)
+    def use(self, new, env, t, d, out=''):   # the body in which every new name for a res is used
+        out = out or self.expr(t, env, d)
         for n, y in new:
             if y[0] == 'res' and not re.search(rf'\b{n}\b', out):
                 out = f'(if (= (compare {n} {n}) 0) {out} {self.leaf(t, [])})'
         return out
 
+    def change(self, p, t, env, d):   # what stands in place p, of type t, changed inside: rows in fields, in rows, in maps
+        r = self.r
+        if d <= 0 or isinstance(t, str) and t != 'seq' or t[0] == 'res': return p if r.random() < .4 else self.leaf(t, env) if t != 'int' else f'(bxor {p} {r.randrange(9)})'
+        if t == 'seq' or t[0] == 'seq':
+            y = 'int' if t == 'seq' else t[1]
+            i = r.choice([f'(- (len {p}) 1)', '0', '0', f'(- (len {p}) {r.randrange(1, 4)})'])
+            j = i if r.random() < .7 else r.choice(['0', '1', f'(- (len {p}) 1)'])   # sometimes the change of another place
+            x = self.change(f'(at {p} {j})', y, env, d - 1) if r.random() < .8 else self.leaf(y, env)
+            k = r.randrange(8)
+            if k == 0: return f'(push {p} {self.leaf(y, env)})'
+            if k == 1: return f'(set {p} {i} {x})'
+            if k == 2: return f'(if (> (len {p}) 1) (set {p} 1 {self.change(f"(at {p} 0)", y, env, d - 1)}) {p})'   # one row in two places
+            return f'(if (> (len {p}) 0) (set {p} {i} {x}) (push {p} {self.leaf(y, env)}))'
+        if t[0] == 'map':
+            k, n = self.leaf(t[1], env), self.name()
+            x = self.change(n, t[2], env, d - 1)
+            other = r.choice([p, f'(mput {p} {k} {self.leaf(t[2], env)})'])
+            if t[2][0] == 'res' and n not in x: x = n
+            m = p if r.random() < .9 else f'(mdel {p} {k})'
+            return f'(match (mget {p} {k}) ((Some {n}) (mput {m} {k} {x})) ((None) {other}))'
+        if t[0] == 'opt':
+            n = self.name()
+            return f'(match {p} ((Some {n}) (Some {n if t[1][0] == "res" else self.change(n, t[1], env, d - 1)})) ((None) (None {self.show(t[1])})))'
+        name, cases, file = self.types[t[1]]
+        if not cases[0][1] and len(cases) == 1: return p
+        if len(cases) > 1:   # the same case again, some of its fields changed
+            out = f'(match {p}'
+            for c, fs in cases:
+                ns, c = [self.name() for _ in fs], self.far(c, file)
+                out += f' (({" ".join([c] + ns)}) (' + ' '.join([c] + [f'({f} {n if y[0] == "res" or r.random() < .5 else self.change(n, y, env, d - 1)})' for n, (f, y) in zip(ns, fs)]) + '))'
+            return out + ')'
+        if file: self.far('', file)
+        fs, out = cases[0][1], {}
+        for f, y in fs:
+            if r.random() < .6:
+                from_, _ = r.choice([g for g in fs if g[1] == y] + [(f, y)] * 3)
+                out[f] = self.change(f'(get {p} {from_})', y, env, d - 1)
+        if not out: out[fs[0][0]] = f'(get {p} {fs[0][0]})'
+        if r.random() < .7: return f'(with {p} ' + ' '.join(f'({f} {x})' for f, x in out.items()) + ')'
+        return '(' + ' '.join([self.far(cases[0][0], file)] + [f'({f} {out.get(f, f"(get {p} {f})")})' for f, _ in fs]) + ')'
+
+    def promise(self, env):   # an ensures that reads fields of parameters which the body may have changed
+        r, out = self.r, []
+        for n, t in env:
+            if t[0] != 'data' or r.random() < .3: continue
+            _, cases, file = self.types[t[1]]
+            if len(cases) > 1:
+                arms = ''
+                for c, fs in cases:
+                    k = r.choice([i for i, (_, y) in enumerate(fs) if y in ('int', 'seq')] or [-1])
+                    x = self.name()
+                    arms += f' (({" ".join([self.far(c, file)] + [x if i == k else "_" for i in range(len(fs))])}) ' + ('true' if k < 0 else f'(!= (band {x if fs[k][1] == "int" else f"(len {x})"} 7) {r.randrange(8)})') + ')'
+                out.append(f'(match {n}{arms})')
+                continue
+            for f, y in cases[0][1]:
+                if r.random() < .5 or y not in ('int', 'seq'): continue
+                if file: self.far('', file)
+                out.append(f'(!= (band (get {n} {f}) 7) {r.randrange(8)})' if y == 'int' else r.choice([f'(!= (len (get {n} {f})) {r.randrange(9)})'] * 3 + [f'(= (compare (get {n} {f}) (get {n} {f})) 0)']))
+        p = 'true'
+        for x in out: p = x if p == 'true' else f'(and {p} {x})'
+        return p
+
+    def changed(self, t, env, d):
+        r, inner = self.r, list(env)
+        v = self.expr(t, env, d - 1); a = self.bind(t, inner)
+        k = r.randrange(4)
+        if k == 0: return f'(loop {self.name("i")} 0 {r.randrange(5)} (({a} {v})) (next {self.change(a, t, inner, 3)}))'
+        c = self.name()
+        after = r.choice([c, f'(if (> (compare {a} {c}) {r.choice(["0", "-1"])}) {a} {c})', self.change(c, t, inner + [(c, t)], 2)])
+        return f'(let {a} {v} (let {c} {self.change(a, t, inner, 3)} {after}))'
+
     def expr(self, t, env, d):
         r = self.r
         if d <= 0: return self.leaf(t, env)
+        if (t == 'seq' or t[0] in ('seq', 'map', 'opt', 'data')) and r.random() < .25: return self.changed(t, env, d)
         if A.par and (t == 'seq' or t[0] == 'seq') and r.random() < .3: return self.par('int' if t == 'seq' else t[1], env, d - 1)[0]
         e = lambda y, k=1: self.expr(y, env, d - k)
         if A.ways and t == 'bool' and r.random() < .7: return self.cond(env, r.randint(1, min(d, 4)))
@@ -282,8 +354,15 @@ class Gen:
         for _ in range(r.randrange(1, 4)):
             env, y = [], self.type()
             for _ in range(r.randrange(4) if r.random() < .9 else 11): self.bind(self.type(), env, 'p')
-            head = f'(fn {{}} ({" ".join(f"({n} {self.show(z)})" for n, z in env)}) {self.show(y)}{self.requires(env)} (ensures {f"(or {self.cond(env, 3)} true)" if A.ways and r.random() < .3 else "true"})\n  '
-            body = self.use(env, env, y, 3)
+            one = [(n, z) for n, z in env if z[0] == 'data']
+            part = r.choice(one) if one and r.random() < .5 else None   # changes parts of a parameter, not on every way
+            if part: y = part[1]
+            head = f'(fn {{}} ({" ".join(f"({n} {self.show(z)})" for n, z in env)}) {self.show(y)}{self.requires(env)} (ensures {f"(or {self.cond(env, 3)} true)" if A.ways and r.random() < .3 else self.promise(env)})\n  '
+            body = ''
+            if part:
+                ways = [self.change(part[0], y, env, 3) for _ in range(3)]
+                body = f'(if {self.leaf("bool", env)} {ways[0]} (if {self.leaf("bool", env)} {ways[1]} {ways[2]}))'
+            body = self.use(env, env, y, 3, body)
             self.fns.append((self.name('g'), [z for _, z in env], y, self.file)); names.append(self.fns[-1][0])
             out.append(head.format(names[-1]) + body + ')')
         if last: out.append(f'(fn main () int (ensures true)\n  {self.main()})')
@@ -341,6 +420,7 @@ def one(seed):
     src = g.program()
     if A.form: src = reformed(src, g.r)
     if seed % 3 == 0: src = damaged(src, g.r)
+    ref.LATE[:] = [time.monotonic() + 20]
     want = ref.outcome(src)[0]
     made = subprocess.run([A.exe], input=src.encode(), capture_output=True, timeout=60)
     if made.returncode: got = made.stderr.decode()
@@ -353,6 +433,8 @@ def one(seed):
             got = (run.stdout + run.stderr).decode().strip() + ('' if run.returncode in (0, 1) else f' exit {run.returncode}')
     if not NEW and got == 'reject' and seed % 3 == 0 and '(res ' in src:   # an edit may have left a res unused
         want = got
+    if want.startswith('limit') and time.monotonic() > ref.LATE[0]:   # ref.py needs too long: no answer to compare with
+        return 'slow', seed, want, got, src
     if got == 'limit':   # a function or a program too big for the compiler: allowed, but it must stay rare
         return 'limit', seed, want, got, src
     return want.split()[0] + (' undamaged' if want == 'reject' and seed % 3 else '') if want == got else 'mismatch', seed, want, got, src
@@ -364,7 +446,8 @@ if __name__ == '__main__':
         for r in pool.map(one, range(A.seed * 1000000, A.seed * 1000000 + A.count), chunksize=20):
             total[r[0]] += 1
             if r[0] == 'mismatch': bad.append(r)
+            if r[0] == 'slow': print(f"slow {r[1]}: ref.py needs more than 20 s, compiled={r[3]!r}")
     print(f'fuzz-data seed={A.seed} count={A.count}: {dict(sorted(total.items()))}')
     for _, seed, want, got, src in sorted(bad, key=lambda x: len(x[4]))[:5]:
         print(f'mismatch {seed}: ref={want!r} compiled={got!r}\n{src}')
-    sys.exit(bool(bad) or total['limit'] * 50 > A.count)
+    sys.exit(bool(bad) or (total['limit'] + total['slow']) * 50 > A.count)

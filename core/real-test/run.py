@@ -213,7 +213,7 @@ def t_grants(d):
     os.chmod(box, 0o700)
     expect((code, out, err.split('\n')[1]), (3, '', 'what: grant-bad'))
     os.unlink(d + '/log'), os.unlink(d + '/log.lock')
-    if ARGS.native:   # it has no net
+    if ARGS.native:   # tests/native-act.py has the tests of net
         return
     web = save(d + '/web.mlt', '(fn main ((web net) (by actor)) (res int) (ensures true) (try a (do web fetch by "http://a/" "" 1) (Ok 0)))')
     before = ['box', 'web.mlt']

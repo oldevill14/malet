@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Services (start and turn) as executables against core/ref.py: the same raw requests to both, and what only an executable must stand.
 
-Usage: tests/native-service.py COMPILER [checking] [long]    COMPILER: an executable that reads a program and writes an executable
+Usage: tests/native-service.py COMPILER [checking] [long] [asks]    asks: only the calls to the outside. COMPILER: an executable that reads a program and writes an executable
 long: 100000 requests, 1000000 turns that stop and 40000 that stop in par, with the storage, the descriptors and the times. Exit 1 when a check fails.
 checking: the compiler whose programs never use storage again, so theirs may grow.
 """
-import os, re, signal, socket, subprocess, sys, tempfile, threading, time
+import os, random, re, signal, socket, subprocess, sys, tempfile, threading, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 CORE = os.path.join(os.path.dirname(HERE), 'core')
-sys.path.insert(0, CORE)
-import real
+sys.path[:0] = [CORE, HERE]
+import far, real
 
 COMPILER, LONG, CHECKING = os.path.abspath(sys.argv[1]), 'long' in sys.argv[2:], 'checking' in sys.argv[2:]
 PROGRAM = '''(data State (State (n int) (waits int) (ticks int) (names (seq seq))))
@@ -87,6 +87,34 @@ PAR = '''(data State (State (n int)))
         ((Err _) st)))) st))
     ((Answer _ _) st) ((Tick _) st)))
 '''
+ASKS = '''(data State (State (got (seq seq))))
+''' + '\n'.join(PROGRAM.split('\n')[1:6]) + '''
+(fn number ((s seq) (from int) (n int)) int (ensures true) (loop i from (- (+ from n) 1) ((v 0)) (next (+ (* v 10) (- (at s i) 48)))))
+(fn find ((s seq) (c int) (from int)) int (ensures true) (loop i from (- (len s) 1) ((r (len s))) (done (= (at s i) c) i (next r))))
+(fn part ((s seq) (from int) (to int)) seq (ensures true) (loop i from (- to 1) ((o "")) (next (push o (at s i)))))
+(fn joined ((all (seq seq))) seq (ensures true) (loop i 0 (- (len all) 1) ((o "200 text\\0a")) (next (cat (cat o (at all i)) "|~|"))))
+(fn start ((db store)) State (ensures true) (State (got (empty (seq seq)))))
+(note "The body of a request: how many asks, four digits; WAIT, six digits; DEST; a line feed; what to send. The tags count from 1.")
+(fn asked ((out post) (who actor) (s seq)) int (ensures true)
+  (let b (+ (find s 10 0) 1) (let e (find s 10 b) (let wait (if (= (at s (+ b 4)) 45) (- 0 (number s (+ b 5) 5)) (number s (+ b 4) 6))
+    (loop i 1 (number s b 4) ((sum 0)) (next (+ sum (do out ask who i (part s (+ b 10) e) (part s (+ e 1) (len s)) wait))))))))
+(fn turn ((st State) (ev Event) (db store) (g gate) (out post)) State (ensures true)
+  (match ev
+    ((Request id body) (check s body true
+      (let who (do g actor "guest")
+        (if (has s "/ask") (let n (asked out who s) (let r (do out reply id (cat "200 text\\0a" (digits n))) st))
+        (if (has s "/drop") (let n (asked out who s) (with st (got (push (get st got) (digits (/ 1 (- n n)))))))
+        (if (has s "/busy") (let n (loop i 1 (* 300000 (number s (+ (find s 10 0) 1) 4)) ((x 1)) (next (bxor (shr x 1) (band i 1023)))) (let r (do out reply id (cat "200 text\\0abusy" (digits n))) st))
+        (if (has s "/kept") (match (do db append who "t" "kept") ((Ok _) (let n (asked out who s) (let r (do out reply id "200 text\\0akept") st))) ((Err _) st))
+        (if (has s "/clear") (let r (do out reply id "200 text\\0aclear") (State (got (empty (seq seq)))))
+        (if (has s "/count") (let r (do out reply id (cat "200 text\\0a" (digits (len (get st got))))) st)
+          (let r (do out reply id (joined (get st got))) st))))))))
+      st))
+    ((Answer tag body)
+      (let line (push (digits tag) 32)
+        (with st (got (push (get st got) (match body ((Ok r) (check s r true (cat (cat line "ok ") s) line)) ((Err f) (cat (push (cat line (digits (get f code))) 32) (get f what)))))))))
+    ((Tick _) st)))
+'''
 FULL = '''(data State (State (all (seq seq))))
 ''' + '\n'.join(PROGRAM.split('\n')[1:6]) + '''
 (fn row ((n int)) seq (ensures true) (loop i 1 n ((x "")) (next (push x i))))
@@ -97,6 +125,45 @@ FULL = '''(data State (State (all (seq seq))))
       (let n (if (has s "/big") 1000000 (if (has s "/mid") 30000 (if (has s "/small") 1000 0)))
       (let sent (do out reply id (cat "200 text\\0a" (digits (len (get st all)))))
         (if (= n 0) st (with st (all (push (get st all) (row n))))))) st))
+    ((Answer _ _) st) ((Tick _) st)))
+'''
+HALFWAY = '''(data Item (Item (tag seq) (cells (seq seq)) (n int)))
+(data State (State (item Item) (rows (seq seq)) (items (seq Item)) (index (map int seq)) (log seq) (n int) (requires (>= n 0))))
+(fn row ((n int)) seq (ensures true) (loop i 1 6 ((x "")) (next (push x (+ (* n 10) i)))))
+(fn some ((n int)) (seq seq) (ensures true) (loop i 1 4 ((x (empty (seq seq)))) (next (push x (row (+ n i))))))
+(fn start () State (ensures true)
+  (State (item (Item (tag "ab") (cells (some 1)) (n 0))) (rows (some 5)) (items (push (push (push (push (empty (seq Item)) (Item (tag "a") (cells (some 9)) (n 0))) (Item (tag "b") (cells (some 9)) (n 0))) (Item (tag "c") (cells (some 9)) (n 0))) (Item (tag "d") (cells (some 9)) (n 0))))
+    (index (mput (mput (empty (map int seq)) 1 (row 1)) 2 (row 2))) (log (row 3)) (n 0)))
+(note "The number of the step at which the round stops is bad.")
+(fn d ((bad int) (step int)) int (ensures true) (+ step (bxor (/ 8 (- bad step)) (/ 8 (- bad step)))))
+(fn step3 ((it Item) (i int) (x int)) Item (ensures (>= (get result n) (get it n)))
+  (with it (cells (set (get it cells) i (push (at (get it cells) i) x))) (n (+ (get it n) 1))))
+(fn change ((st State) (i int) (x int) (bad int)) State (ensures (= (len (get result log)) (len (get st log))))
+  (let a (with st (log (set (get st log) i (+ x (d bad 1)))))
+  (let b (with a (rows (set (get a rows) i (set (at (get a rows) i) 0 (+ x (d bad 2))))) (n (+ (get a n) 1)))
+  (let c (with b (item (step3 (get b item) i (+ x (d bad 3)))))
+  (let e (with c (items (let its (get c items) (set its i (with (at its i) (tag (set (get (at its i) tag) 0 (+ x (d bad 4)))))))))
+  (let f (match (mget (get e index) i) ((Some v) (with e (index (mput (get e index) i (set v 0 (+ x (d bad 5))))))) ((None) e))
+  (let g (with f (rows (set (get f rows) 0 (at (get f rows) i))) (n (+ (get f n) (d bad 6))))
+  (let h (loop q 0 4 ((s g)) (next (with s (log (set (get s log) q (+ (at (get s log) q) (d bad (+ q 7))))))))
+  (let r (par q 1 3 (+ (at (get h log) q) (d bad (+ q 20))))
+    (with h (log (set (get h log) 5 (+ (at r 0) (+ (at r 1) (at r 2)))))))))))))))
+(fn mix ((h int) (r seq)) int (ensures true) (loop i 0 (- (len r) 1) ((a (+ (* h 31) 7))) (next (% (+ (* a 31) (at r i)) 1000003))))
+(fn mixes ((h int) (r (seq seq))) int (ensures true) (loop i 0 (- (len r) 1) ((a h)) (next (mix a (at r i)))))
+(fn one ((h int) (it Item)) int (ensures true) (mixes (mix (+ h (get it n)) (get it tag)) (get it cells)))
+(fn all ((st State)) int (ensures true)
+  (let a (one (mix (mixes (get st n) (get st rows)) (get st log)) (get st item))
+  (let b (loop i 0 (- (len (get st items)) 1) ((h a)) (next (one h (at (get st items) i))))
+    (loop i 1 2 ((h b)) (next (match (mget (get st index) i) ((Some v) (mix h v)) ((None) h)))))))
+(fn digits ((n int)) seq (ensures true) (loop k 1 7 ((o "") (p 1000000)) (next (push o (+ 48 (% (/ n p) 10))) (if (> p 1) (/ p 10) 1))))
+(fn number ((s seq) (from int)) int (ensures true) (+ (* 10 (- (at s from) 48)) (- (at s (+ from 1)) 48)))
+(fn turn ((st State) (ev Event) (out post)) State (ensures true)
+  (match ev
+    ((Request id body) (check s body true
+      (let slash (loop i 0 (- (len s) 1) ((none 0)) (done (= (at s i) 47) i (next none)))
+        (let i (number s (+ slash 1))
+          (let new (if (> i 3) st (change st i (number s (+ slash 3)) (number s (+ slash 5))))
+            (let sent (do out reply id (loop j 0 6 ((o "200 text\\0a")) (next (push o (at (digits (all new)) j))))) new)))) st))
     ((Answer _ _) st) ((Tick _) st)))
 '''
 bad = 0
@@ -502,6 +569,24 @@ def with_par(command, d):
             s.p.poll() is None and s.p.kill()
 
 
+def halfway(command, d):
+    """A round that stops anywhere in a chain of changes inside the state, each made in place where nobody else holds it: the state stays whole."""
+    r, o = command(d + '/halfway.mlt', HALFWAY)
+    ref, own = Side(r, d + '/hr', grants=['out=0']), Side(o, d + '/ho', grants=['out=0'])
+    dice, wrong, stops, n = random.Random(5), [], 0, 1500 if LONG else 250
+    try:
+        for k in range(n):
+            path = b'/%02d%02d%02d' % (dice.randrange(4), dice.randrange(64), dice.choice([*range(1, 12), 21, 22, 23, 50, 50, 50]))
+            a, b = ([s.raw([request(p)]) for p in (path, b'/990000')] for s in (ref, own))
+            stops += b' 500 ' in a[0]
+            a != b and wrong.append((k, path, a, b))
+        check(f'{n} rounds that change parts of the state, {stops} stop halfway: every state as in ref.py', not wrong and n // 2 < stops < n, wrong[:1] or stops)
+        check('  SIGTERM', (ref.end(), own.end()) == (0, 0))
+    finally:
+        for s in (ref, own):
+            s.p.poll() is None and s.p.kill()
+
+
 def full(command, d):
     """A state that fills the storage: a request that finds no room for its head costs its own connection only. And no descriptors."""
     exe = command(d + '/full.mlt', FULL)[1][0]
@@ -555,6 +640,134 @@ def full(command, d):
             s.p.poll() is None and s.p.kill()
 
 
+def with_asks(command, d):
+    f, closed = far.Far(), socket.create_server(('127.0.0.1', 0))
+    dead = closed.getsockname()[1]
+    closed.close()
+    root = b'http://127.0.0.1:%d/' % f.port
+    r, o = command(d + '/asks.mlt', ASKS)
+
+    def side(cmd, name, *more, places=(root, b'http://127.0.0.1:%d/' % dead)):
+        return Side(cmd, d + '/' + name, *more, grants=[f'db={d}/{name}/j', 'g=gate', 'out=0'] + ['out=' + p.decode() for p in places])
+
+    def ask(s, n, dest, send=b'', wait=5000, path=b'/ask'):
+        return s.raw([request(path, b'%04d%06d' % (n, wait) + dest + b'\n' + send)])
+
+    def count(s):
+        return int(s.raw([request(b'/count')])[-7:])
+
+    def heard(s, n, seconds=20):
+        far.until(lambda: count(s) >= n, seconds)
+        rows = s.raw([request(b'/seen')]).split(b'\r\n\r\n', 1)[1].split(b'|~|')[:-1]
+        s.raw([request(b'/clear')])
+        return sorted(rows)
+    sides = []
+    try:
+        ref, own = side(r, 'ar', '--most', '100000'), side(o, 'ao', '--most', '100000')
+        sides += [ref, own]
+        wrong, total = [], 0
+        cases = [(root + p, b, w, 1) for p, b, w in [(b'plain', b'', 5000), (b'size/0', b'', 5000), (b'size/100000', b'', 5000), (b'size/100001', b'', 5000), (b'open/5000', b'', 5000), (b'open/200000', b'', 5000),
+                 (b'echo', bytes(range(256)) * 40, 5000), (b'echo', b'x' * 90000, 5000), (b'cut', b'', 5000), (b'nothing', b'', 5000), (b'noise', b'', 5000), (b'chunks', b'', 5000), (b'silent', b'', 400),
+                 (b'drip', b'', 600), (b'stuck/404', b'', 5000), (b'stuck/200', b'', 500), (b'large/302', b'', 5000), (b'plain', b'', 0), (b'plain', b'', -7), (b'a b', b'', 5000), (b'..', b'', 0), (b'%2e', b'', 5000),
+                 (b'%2f', b'', 5000), (b'"\'[]{}`$', b'', 5000), (b'@x', b'@/etc/hosts', 5000)]]
+        cases += [(root + b'code/%d' % c, b, 5000, 1) for c in (201, 204, 301, 304, 400, 401, 403, 404, 410, 500) for b in (b'', b'x')]
+        cases += [(x, b'', 5000, 1) for x in (b'', b'-o', b'@x', b'file:///etc/hosts', b'http://127.0.0.1:%d/' % dead, b'http://127.0.0.2/', root[:-1], b'-' + root)] + [(root + b'echo', b'fifty', 9000, 50), (b'', b'', 5, 50)]
+        for dest, send, wait, n in cases:
+            from_ = len(f.seen)
+            got = []
+            for s in (ref, own):
+                began = len(f.seen)
+                first = ask(s, n, dest, send, wait)
+                got.append((first, heard(s, n), f.seen[began:]))
+            total += 1
+            if got[0] != got[1] or len(got[0][1]) != n:
+                wrong.append((dest[:60], send[:20], wait, [x[:2] for x in got]))
+        check(f'{total} asks as ref.py does them', not wrong, wrong)
+        f.seen.clear()
+        for s in (ref, own):
+            ask(s, 5, root + b'plain', path=b'/drop')
+        ask(own, 3, root + b'plain', path=b'/kept')
+        check('a round that stops sends nothing, a round that ends well does', len(heard(own, 3)) == 3 and len(f.seen) == 3, f.seen)
+
+        for n in (3000, 9000):   # an answer that came in time, although the next round was longer than WAIT
+            ask(own, 1, root + b'echo', b'early', 800)
+            began = time.time()
+            own.raw([request(b'/busy', b'%04d' % n)])
+            took = time.time() - began
+            if took > 1.1:
+                break
+            heard(own, 1)
+        rows = heard(own, 1)
+        check(f'a round of {took:.2f} s after an ask with WAIT 0.8', took > 1.1 and rows == [b'0000001 ok early'], rows)
+        f.seen.clear()
+        short = side(o, 'as', '--wait', '20')   # the time ends such a round anywhere in ask
+        sides.append(short)
+        files, late = short.use()[1], 0
+        for k in range(300):
+            began = time.time()
+            ask(short, 9999, b'', b'', 5000, b'/drop')
+            late += time.time() - began >= .02
+            if short.p.poll() is not None:
+                break
+        check(f'{k + 1} rounds that end in the middle of asks, {late} by time', short.p.poll() is None and late > 150 and not f.seen and short.use()[1] == files, short.p.poll())
+        short.p.poll() is None and short.end()
+
+        began, f.most = time.time(), 0
+        ask(own, 50, root + b'wait/700')
+        quick = time.time()
+        n = count(own)
+        quick = time.time() - quick
+        rows = heard(own, 50)
+        check(f'50 asks that take 0.7 s each: {time.time() - began:.1f} s, {f.most} at once; a request between them: {quick:.2f} s',
+              len(rows) == 50 and all(b' ok late' in x for x in rows) and f.most > 20 and n < 50 and quick < .6, rows[:3])
+        f.most = 0
+        ask(own, 200, root + b'echo', b'many')
+        rows = heard(own, 200, 40)
+        check(f'200 asks in one round, {f.most} at once', len(rows) == 200 and all(x.endswith(b' ok many') for x in rows) and f.most <= 64, rows[:3])
+        check('no process is left', not far.children(own.p.pid), far.children(own.p.pid))
+
+        before = None
+        for k in range(12):
+            ask(own, 40, root + (b'size/90000' if k % 2 else b'code/404'), b'y' * 5000)
+            heard(own, 40)
+            if k == 3:
+                before = own.use()
+        now = own.use()
+        check(f'320 more asks: {before[0]} to {now[0]} KB, {before[1]} to {now[1]} open files', now[1] == before[1] and (CHECKING or now[0] < before[0] + 8000) and not far.children(own.p.pid))
+
+        for sig in (signal.SIGTERM, signal.SIGINT):
+            ask(own, 70, root + b'silent', b'z' * 90000, 15000)
+            check('64 processes, the rest in line', far.until(lambda: len(far.children(own.p.pid)) == 64, 20), len(far.children(own.p.pid)))
+            kids, began = [p for p, _ in far.children(own.p.pid)], time.time()
+            code = own.end(sig)
+            check(f'{sig.name} with asks under way: {code}, {time.time() - began:.2f} s, none left', code == 0 and not [p for p in kids if alive(p)] and own.said() == 'stop\n' * (sig == signal.SIGTERM), own.said())
+            own = side(o, 'ao', '--most', '100000')
+            sides.append(own)
+        ask(own, 5, root + b'silent', b'', 2500)
+        far.until(lambda: len(far.children(own.p.pid)) == 5, 10)
+        kids = [p for p, _ in far.children(own.p.pid)]
+        own.end(signal.SIGKILL)
+        own = side(o, 'ao')   # the journal is free although they still run
+        sides.append(own)
+        check('kill -9: the journal is free at once, and what was asked ends by itself', len(kids) == 5 and far.until(lambda: not [p for p in kids if alive(p)], 6), kids)
+        own.end()
+        bare = side(o, 'ab', places=())
+        sides.append(bare)
+        ask(bare, 2, root + b'plain')
+        check('no place granted', heard(bare, 2) == [b'0000001 0000003 not allowed', b'0000002 0000003 not allowed'])
+    finally:
+        for s in sides:
+            s.p.poll() is None and s.p.kill()
+
+
+def alive(pid):
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+
+
 def main():
     with tempfile.TemporaryDirectory() as d:
         d = os.path.realpath(d)
@@ -571,11 +784,17 @@ def main():
         r, o = command(d + '/p.mlt', PROGRAM)
         sides = []
         try:
+            if 'asks' in sys.argv[2:]:
+                with_asks(command, d)
+                print(f'{bad} wrong')
+                return bad > 0
             begins(r, o, d)
             starts(command, d)
             folders(command, d)
             with_par(command, d)
+            halfway(command, d)
             full(command, d)
+            with_asks(command, d)
             limits = ('--most', '2000', '--wait', '500')
             patient = ('--most', '2000', '--wait', '4000')   # these ask what is answered, not how soon: on a busy machine a round takes longer than 500 ms
             ref, own = Side(r, d + '/r', *patient), Side(o, d + '/o', *patient)

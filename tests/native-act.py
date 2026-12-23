@@ -1,4 +1,4 @@
-"""Programs whose main has files, store, clock or random (docs/03-core-spec.md, 12.1-12.4 and 12.8), as executables.
+"""Programs whose main has files, store, clock, random or net (docs/03-core-spec.md, 12.1-12.4 and 12.8), as executables.
 
 Usage: tests/native-act.py COMPILER [checking] [PART ...]     COMPILER: a compiled compiler/compiler.mlt; checking: its checking variant
 Each program runs under ref.py and as an executable in two equal folders. Exit code, stdout, stderr (after a stop its first
@@ -14,8 +14,8 @@ CHECKING = 'checking' in sys.argv   # such programs never use storage again, so 
 REF = os.path.join(HOME, 'core', 'ref.py')
 TMP = os.path.realpath(tempfile.mkdtemp())
 os.environ['PYTHONDONTWRITEBYTECODE'] = '1'
-sys.path.insert(0, os.path.join(HOME, 'core'))
-import real
+sys.path[:0] = [os.path.join(HOME, 'core'), os.path.join(HOME, 'tests')]
+import far, real
 BEGAN = real.now()
 bad, count, lock = [], 0, threading.Lock()
 
@@ -135,15 +135,15 @@ def seen(folder):
     return got
 
 
-def both(name, prog, args, make=tree, want=None, log_args=('--log', '@/../log'), **more):
-    """Run it twice, in equal folders; @ in an argument is the folder. want: the exit code and what stderr starts with."""
+def both(name, prog, args, make=tree, want=None, log_args=('--log', '@/../log'), plain=False, **more):
+    """Run it twice, in equal folders; @ in an argument is the folder, unless plain. want: the exit code and what stderr starts with."""
     top = tempfile.mkdtemp(dir=TMP)
     res = []
     for kind in ('ref', 'exe'):
         d = os.path.join(top, kind)
         os.mkdir(d)
         make(d + '/box')
-        grants = [x for a in args for x in ('--grant', a.replace('@', d + '/box') if isinstance(a, str) else a.replace(b'@', (d + '/box').encode()))]
+        grants = [x for a in args for x in ('--grant', a if plain else a.replace('@', d + '/box') if isinstance(a, str) else a.replace(b'@', (d + '/box').encode()))]
         log = [a.replace('@', d + '/box') for a in log_args]
         rc, out, err = run([sys.executable, REF, *grants, *log, prog[0]] if kind == 'ref' else [prog[1], *grants, *log], **more)
         if rc == 1:
@@ -295,7 +295,7 @@ def ends():
     go('unused_store', '''(fn put ((s store) (w actor)) (res int) (ensures true) (do s append w "a" "b"))
 (fn has ((d files)) bool (ensures true) (match (do d read "a") ((Ok _) true) ((Err _) false)))
 (fn main ((r random)) (res int) (ensures true) (Ok (len (do r bytes 3))))''', ['r=random'], (0, b''))
-    for name, params in {'net': '(n net)', 'gate': '(g gate)', 'net_too': '(d files) (n net)', 'gate_too': '(s store) (g gate)'}.items():
+    for name, params in {'gate': '(g gate)', 'gate_too': '(s store) (g gate)', 'gate_net': '(n net) (g gate)'}.items():
         rc, out, err = run([COMPILER], stdin=None, input=f'(fn main ({params}) (res int) (ensures true) (Ok 1))'.encode())
         check((rc, out, err) == (2, b'', b'limit'), f'{name} is a limit of the compiler', rc, out[:9], err)
     # stdin stays as it is
@@ -337,6 +337,65 @@ def ends():
       (let sum (loop i 0 63 ((s 0)) (next (+ s (at parts i))))
         (try b (do d create w "sum" (number sum))
           (try c (do db append w "run" (number sum)) (say (number (+ sum (do db size))))))))))'''), ['db=@/../db', 'd=@', 'w=x'], want=(2, b''))
+
+
+def ordered(r):
+    """A program that changes one place of a row, a field or a map, and acts, loops or fails while it makes the new value. The index is often bad."""
+    n = [0]
+
+    def new():
+        n[0] += 1
+        return n[0]
+
+    def act():
+        new()
+        return r.choice([f'(did disk by "f{n[0]}")', f'(kept db by "e{n[0]}")', f'(match (do disk create by "f{n[0]}" "y") ((Ok _) true) ((Err _) false))',
+                         f'(= (match (do db append by "t" "e{n[0]}") ((Ok k) k) ((Err _) 0)) {r.randrange(4)})'])
+
+    def cond(d):
+        k = r.randrange(7 if d else 3)
+        if k < 2: return act()
+        if k == 2: return r.choice(['(= i 1)', '(> (len rs) 1)', 'true', '(= (at (at rs j) 0) 97)', '(= (/ 6 (- i 1)) 2)'])
+        if k == 3: return f'(if {cond(d - 1)} {cond(d - 1)} {cond(d - 1)})'
+        if k == 6:
+            b = f'b{new()}'
+            return f'(let {b} {cond(d - 1)} (not {b}))'
+        return f'({r.choice(["and", "or"])} {cond(d - 1)} {cond(d - 1)})'
+
+    def value(old, d):   # the new row for the place that holds old
+        k = r.randrange(9 if d else 3)
+        if k == 0: return r.choice(['""', '"new"', '(at rs j)'])
+        if k <= 2: return f'(push {old} {r.choice(["1", "i", "(len rs)"])})'
+        if k == 3: return f'(set {old} {r.choice(["0", "1", "i", "9"])} (if {cond(1)} 65 (at {old} {r.choice("01")})))'
+        if k == 4:
+            x = new()
+            return f'(loop k{x} 0 1 ((o{x} {old})) (next (if {cond(1)} (push o{x} k{x}) o{x})))'
+        if k == 5:
+            w = f'w{new()}'
+            return f'(let {w} {old} (if {cond(1)} (push {w} 2) {w}))'
+        return f'(if {cond(2)} {value(old, d - 1)} {value(old, d - 1)})'
+    kind = r.randrange(5)
+    if kind < 3: body = f'(let q (set rs i {value("(at rs i)", 2)}) (+ (len q) (len (at q 0))))'
+    elif kind == 3: body = f'(let q (with (Box (all rs) (one "zz")) (one (if {cond(1)} "a" "b")) (all (set rs i {value("(at rs i)", 2)}))) (+ (len (get q all)) (len (get q one))))'
+    else: body = f'(let q (mput (mput (empty (map int seq)) 1 "m") (/ 4 (- i 1)) {value("(at rs i)", 2)}) (+ (len q) (mkey q 0)))'
+    return f"""(data Box (Box (all (seq seq)) (one seq)))
+(fn did ((disk files) (by actor) (n seq)) bool (ensures true) (match (do disk create by n "x") ((Ok _) true) ((Err _) false)))
+(fn kept ((db store) (by actor) (n seq)) bool (ensures true) (match (do db append by "t" n) ((Ok _) true) ((Err _) false)))
+(fn main ((disk files) (db store) (by actor)) (res int) (ensures true)
+  (let i (len "{"x" * r.choice([0, 1, 1, 2, 5])}") (let j (len "{"x" * r.choice([0, 0, 1, 7])}")
+    (let rs (loop k 1 {r.randrange(1, 4)} ((all (empty (seq seq)))) (next (push all "ab")))
+      (match (do db append by "t" "first") ((Ok _) (Ok {body})) ((Err f) (Err int f)))))))
+"""
+
+
+def order():
+    """What a program did before it stopped is there: no stop comes before an action that stands in front of it."""
+    r = random.Random(30)
+
+    def one(k, text):
+        both(f'order{k}', compiled(f'order{k}', text), ['disk=@', 'db=@/../db', 'by=m'], os.mkdir)
+    for f in [pool.submit(one, k, ordered(r)) for k in range(300)]:
+        f.result()
 
 
 def values():
@@ -719,7 +778,137 @@ def many():
     print(f'one program that appends one entry: {sorted(took)[50] * 1000:.1f} ms in the middle, {max(took) * 1000:.1f} at most')
 
 
-for part in (paths, grants, ends, values, loops, journal, opening, damage, killed, many):
+NET = '''(fn body ((s seq)) seq (ensures true) (if (= (len s) 0) s (if (!= (at s 0) 35) s (loop i 1 (count s) ((o "")) (next (push o (band i 255)))))))
+(fn sent ((n net) (who actor) (d seq) (b seq) (w int)) (res raw) (ensures true) (do n fetch who d b w))
+(fn main ((n net) (who actor) (dest actor) (d actor) (w actor)) (res int) (ensures true)
+  (match (sent PLACE who (rest dest) (body (rest d)) (count (get w name))) ((Ok r) (check s r true (say s) (say "?"))) ((Err f) (told f))))'''
+COUNT = '''(fn count ((s seq)) int (ensures true) (let minus (= (at s 1) 45) (let n (loop i (if minus 2 1) (- (len s) 1) ((n 0)) (next (+ (* n 10) (- (at s i) 48)))) (if minus (- 0 n) n))))
+'''
+E4, E5, E6 = (2, b'E4 timed out'), (2, b'E5 no room'), (2, b'E6 cut off')
+
+
+def net():
+    f, closed = far.Far(), socket.create_server(('127.0.0.1', 0))
+    dead = closed.getsockname()[1]
+    closed.close()
+    root = f'http://127.0.0.1:{f.port}/'.encode()
+    prog = compiled('net', COUNT + NET.replace('PLACE', 'n'))
+
+    def one(dest, want, d=b'', wait=5000, most=None, prog=prog, grant=(root,), asked=None, name=''):
+        n = len(f.seen)
+        args = [b'n=' + g for g in grant] + ['who=mali', b'dest=x' + dest, b'd=x' + d, f'w=x{wait}']
+        both(f'net {name}{dest[:60]!r} {d[:9]!r} {wait} {most}', prog, args, make=os.mkdir, want=want, plain=True, log_args=() if most is None else ('--most', str(most)))
+        got = f.seen[n:]
+        if asked is not None:
+            check(len(got) == 2 * asked and got[:asked] == got[asked:], f'net {name}{dest[:60]!r}: the same request', got)
+    all_bytes = lambda n: bytes(i * 7 % 256 for i in range(n))
+    for n in (0, 1, 4095, 4096, 70000, 1048576):
+        one(root + b'size/%d' % n, (2, all_bytes(min(n, 200))), asked=1)
+    one(root + b'size/1048577', E5, asked=1)
+    for most, n, want in ((0, 0, (2, b'.')), (0, 1, E5), (5, 5, (2, all_bytes(5) + b'.')), (5, 6, E5), (100000, 100000, (2, all_bytes(200))), (100000, 100001, E5)):
+        one(root + b'size/%d' % n, want, most=most, asked=1)
+        one(root + b'open/%d' % n, want if want == E5 else (2, b'o' * min(n, 100)), most=most, asked=1)
+    for d in (b'hello', b'\xff\x01\n@-', b'@/etc/hosts', b'-', b'#1', b'#8192', b'#8193', b'#300000', b'#1048576'):   # #N: N bytes, 0 among them
+        one(root + b'echo', None if d[:1] == b'#' else (2, d + b'.'), d, asked=1)
+    for code in (201, 204, 299, 300, 301, 302, 303, 304, 307, 308, 400, 401, 403, 404, 407, 410, 429, 500, 503, 599):
+        want = (2, b'code.' if code != 204 else b'.') if code < 300 else E3 if code < 400 or code in (401, 403) else E1 if code in (404, 410) else E6
+        for d in (b'', b'x'):
+            one(root + b'code/%d' % code, want, d, asked=1)
+    for code, want in ((404, E1), (302, E3), (403, E3), (500, E6), (200, E4)):
+        one(root + b'stuck/%d' % code, want, wait=800, asked=1)
+        one(root + b'large/%d' % code, want if code != 200 else E5, most=1000, asked=1)
+    one(root + b'cut', E6, asked=1)
+    one(root + b'chunks', (2, b'abcde.'), asked=1)
+    one(root + b'badchunk', E6, asked=1)
+    one(root + b'continue', (2, b'hi.'), asked=1)
+    one(root + b'nothing', E6, asked=1)
+    one(root + b'noise', E6, asked=1)
+    one(root + b'silent', E4, wait=400, asked=1)
+    one(root + b'drip', E4, wait=700, asked=1)
+    one(root + b'wait/300', (2, b'late.'), asked=1)
+    for wait in (0, -1, -5000):
+        one(root + b'plain', E4, wait=wait, asked=0)
+        one(root + b'../plain', E3, wait=wait, asked=0)
+        one(b'http://127.0.0.2/', E4, wait=wait, asked=0)
+    one(b'http://127.0.0.1:%d/' % dead, E1, grant=(b'http://127.0.0.1:%d/' % dead,), asked=0)
+    for rest in (b' ', b'a b', b'a\nb', b'a\rb', b'\t', b'\x01', b'\x7f', b'\xe0\xb8\x81', b'a\\b', b'.', b'..', b'a/..', b'a/../b', b'%2e', b'%2E%2e/x', b'.%2e', b'a/%2e', b'./?x', b'..#x', b'a/.#'):
+        one(root + rest, E3, asked=0)
+    for rest in (b'', b'a?b=1&c=2', b'a?../..', b'a#x', b'"', b"'", b"a'b\"c", b'-', b'-o', b'--config', b'@x', b'[1-9]', b'{a,b}', b'a[', b'}', b'<>|^`', b'$HOME', b'`id`', b';ls', b'*', b'a//b', b'//',
+                 b'...', b'.a', b'%2f', b'%2e%2e%2e', b'%', b'%zz', b'%5c', b'%00', b'%0a', b'~', b'!', b'a:b@c', b'http://127.0.0.1/', b'?', b'?a', b'#a', b'q' * 3000):
+        one(root + rest, (2, b'plain.'), asked=1)
+    for dest in (b'', b'-o', b'--url', b'@x', b'/a', b'plain', b'file:///etc/hosts', b'http://127.0.0.1:%d' % f.port, b'http://127.0.0.1:%d@127.0.0.1/' % f.port, b'HTTP' + root[4:], b'ftp' + root[4:], b'-' + root, b'http://127.0.0.1:%d1/' % f.port):
+        one(dest, E3, asked=0)
+    one(root + b'code/200', (2, b'code.'), grant=(b'http://127.0.0.9/', root), asked=1)
+    n = len(f.seen)
+    one(root + b'a?x#y#z', (2, b'plain.'))   # the two cut off what is behind another #; neither sends the last part
+    check([x[0] for x in f.seen[n:]] == [b'GET /a?x#y HTTP/1.1', b'GET /a?x HTTP/1.1'], 'two #', f.seen[n:])
+    for bad in (b'', b'http://', b'http://a', b'ftp://a/', b'http://a/b', b'http://u@a/', b'http://a:/', b'http://[::1/', b'a'):
+        one(root, (3, b'limit\nwhat: grant-bad'), grant=(root, bad), asked=0)
+    one(root, (3, b'limit\nwhat: grant-missing'), grant=(), asked=0)
+    # narrow
+    place = root.decode()
+    inner = compiled('net_in', COUNT + NET.replace('PLACE', f'(narrow n "{place}code/")'))
+    deep = compiled('net_deep', COUNT + NET.replace('PLACE', f'(narrow (narrow n "{place}") "code/")'))
+    for p in (inner, deep):
+        one(b'200', (2, b'code.'), prog=p, asked=1)
+        one(b'200?a', (2, b'code.'), prog=p, asked=1)
+        for rest in (b'../size/3', b'200?%2e', b'200#%2F', b'%5C', b'%2f'):
+            one(rest, E3, prog=p, asked=0)
+        one(b'200', E3, prog=p, grant=(b'http://127.0.0.9/',), asked=0)
+        one(b'200', E4, prog=p, grant=(b'http://127.0.0.9/',), wait=0, asked=0)
+    twice = compiled('net_twice', COUNT + NET.replace('(do n fetch', f'(do (narrow n "{place}") fetch').replace('PLACE', f'(narrow n "{place}")'))
+    one(b'200', E3, prog=twice, asked=0)
+    mixed = compiled('net_mixed', '''(fn main ((disk files) (db store) (n net) (t clock) (r random) (who actor)) (res int) (ensures true)
+  (let u (loop i 1 (- (len (get who name)) 1) ((o "")) (next (push o (at (get who name) i))))
+  (match (do (narrow n "PLACEcode/") fetch who "200" (push "" (len (do r bytes 3))) 5000)
+    ((Ok a) (check s a true (try made (do (narrow disk "in/") create who "got" s) (try kept (do db append who "t" s) (match (do n fetch who "PLACEstuck/404" "" (if (> (do t now) 0) 5000 0)) ((Ok _) (say "?")) ((Err f) (told f))))) (say "?")))
+    ((Err f) (told f)))))'''.replace('PLACE', place))
+    both('net with files, store, clock and random', mixed, ['disk=@', 'db=@/../j', f'n={place}', 't=clock', 'r=random', 'who=xmali'], want=E1)
+    # a certificate that nobody signed, and no TLS at all behind https
+    safe = far.Far(far.self_signed(TMP))
+    for g in (b'https://127.0.0.1:%d/' % safe.port, b'https://localhost:%d/' % safe.port, b'https' + root[4:]):
+        n = len(f.seen)
+        one(g + b'plain', E6 if g[-6:] != root[-6:] else E4, b'secret', wait=1500, grant=(g,))
+        check(not safe.seen and len(f.seen) == n, 'nothing is sent without a good certificate', safe.seen)
+
+
+def net_limits():
+    f = far.Far()
+    root = f'http://127.0.0.1:{f.port}/'
+    src, exe = compiled('net_many', COUNT + '''(fn main ((n net) (who actor) (dest actor) (last actor) (d actor) (w actor)) (res int) (ensures true)
+  (let r (loop i 1 (count (get w name)) ((good 0)) (next (match (do n fetch who (rest dest) (rest d) 9000) ((Ok _) (+ good 1)) ((Err f) good))))
+    (match (do n fetch who (rest last) (rest d) 9000) ((Ok s) (say (number r))) ((Err f) (told f)))))''')
+    args = [exe, *(x for g in (f'n={root}', 'who=me', f'dest=x{root}size/70000', 'd=xbody') for x in ('--grant', g))]
+
+    def low(**kinds):
+        return lambda: [resource.setrlimit(getattr(resource, 'RLIMIT_' + k), (v, v)) for k, v in kinds.items()]
+    # one descriptor that stays would end this
+    p = subprocess.Popen(args + ['--grant', f'last=x{root}wait/1500', '--grant', 'w=x150'], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, preexec_fn=low(NOFILE=12))
+    try:
+        check(far.until(lambda: len(f.seen) == 151, 60), '150 fetches and the slow last one', len(f.seen))
+        kids = far.children(p.pid)
+        check(len(kids) == 1 and 'Z' not in kids[0][1], 'one process under way, none left over', kids)
+        files = subprocess.run(['lsof', '-n', '-P', '-p', str(kids[0][0])], capture_output=True, text=True, timeout=30).stdout if kids else ''
+        fds = [l.split()[3] for l in files.splitlines() if re.fullmatch('[0-9]+[a-z]*', l.split()[3])]
+        kinds = [l.split()[4] for l in files.splitlines() if re.fullmatch('[0-9]+[a-z]*', l.split()[3])]
+        check(kinds.count('IPv4') == 1 and kinds.count('unix') <= 6 and 'REG' not in kinds and {'0u', '1u', '2u'} <= set(fds), 'what the process has open', files)
+        out, err = p.communicate(timeout=30)
+        check((p.returncode, out, err) == (2, b'', b'0000000150.'), '150 fetches with 12 descriptors', p.returncode, err)
+    finally:
+        p.poll() is None and p.kill()
+    for what, limit in (('descriptors', {'NOFILE': 4}), ('processes', {'NPROC': 1})):
+        if what == 'descriptors' or os.geteuid():
+            got = run(args + ['--grant', f'last=x{root}plain', '--grant', 'w=x3'], preexec_fn=low(**limit), timeout=30)
+            check(got == (2, b'', b'E6 cut off'), f'no {what} left is Err 6', got)
+    # the settings of the user do not count
+    home = tempfile.mkdtemp(dir=TMP)
+    open(home + '/.curlrc', 'w').write('proxy = "http://127.0.0.1:1"\noutput = "%s/made"\n' % home)
+    env = {**os.environ, 'HOME': home, 'CURL_HOME': home, 'http_proxy': 'http://127.0.0.1:1', 'ALL_PROXY': 'http://127.0.0.1:1'}
+    got = run(args + ['--grant', f'last=x{root}plain', '--grant', 'w=x1'], env=env, timeout=30)
+    check(got == (2, b'', b'0000000001.') and os.listdir(home) == ['.curlrc'], 'no settings and no proxy', got, os.listdir(home))
+
+
+for part in (paths, grants, ends, order, values, loops, journal, opening, damage, killed, many, net, net_limits):
     if not PARTS or part.__name__ in PARTS:
         began, had = time.time(), count
         part()

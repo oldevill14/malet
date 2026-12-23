@@ -371,6 +371,8 @@ value 317
 ```
 Rows of data: `(empty (seq Line))`, `push`, `at`, `set`. To change one field of one element: `(set rows i (with (at rows i) (qty 2)))`. There is no sort or slice for rows: use a map for ordering, `std/text.slice` for bytes.
 
+**Changing a big value in place.** `push` and `set` do not copy a row that nobody else holds, also when it stands in a field, in an element of a row or in both: `(with st (items (set (get st items) i x)))` and `(set rows i (push (at rows i) x))` cost the same for 10 and for 1,000,000 elements. A row that is the value of a map is the exception: `set` inside it, `(mput m k (set v i x))` with `v` from `(mget m k)`, copies the whole row each time. When such a row is long, keep the rows in a `(seq seq)` and only the index of the row in the map. A row that is still used later under its old name is copied once by the `set`.
+
 ## 8. Money
 
 Keep money as int in the smallest unit (satang, cents). No floats. Rates are integers with a scale. Always multiply before dividing with `muldiv`, which cannot overflow in the middle, and name the rounding.
@@ -1085,7 +1087,7 @@ value 1
 ## 17. Where programs run
 
 - **Reference runner** (`core/ref.py`): everything in this manual; `par` runs one element after another.
-- **Native compiler** (`compiler/compiler.mlt`, macOS ARM64): data types, rows, `map`, text and several files (join first), including all of `std`. Storage is given back while the program runs. It checks capabilities, `test` and services by all rules and leaves the tests out of the executable. A `main` that takes `files`, `store`, `clock`, `random` and actors compiles, and so does a service (`start` and `turn`). A `main` that takes `gate`, and every program that takes `net` or uses `ask`, gets `limit`, exit 2: names and TLS need libraries, which such an executable has not. Run those with `core/ref.py`. `par` uses the cores of the machine when the work is big enough (section 18), also in a service. Build it once, then feed it a program; it writes the executable to stdout:
+- **Native compiler** (`compiler/compiler.mlt`, macOS ARM64): data types, rows, `map`, text and several files (join first), including all of `std`. Storage is given back while the program runs. It checks capabilities, `test` and services by all rules and leaves the tests out of the executable. A `main` that takes `files`, `store`, `clock`, `random`, `net` and actors compiles, and so does a service (`start` and `turn`). For `fetch` and `ask` the executable starts `/usr/bin/curl` of the system, one process for each call, so DEST can be seen in the list of processes: put a secret in BYTES, not in DEST. At most 64 `ask` are under way at once, the rest waits in line and its WAIT starts when it is sent. A `main` that takes `gate` gets `limit`, exit 2; run it with `core/ref.py`. `par` uses the cores of the machine when the work is big enough (section 18), also in a service. Build it once, then feed it a program; it writes the executable to stdout:
 ```sh
 python3 core/ref.py --in compiler/compiler.mlt compiler/compiler.mlt > mc && chmod +x mc
 ./mc < joined.mlt > app && chmod +x app && ./app
@@ -1097,7 +1099,7 @@ python3 core/ref.py --in compiler/compiler.mlt compiler/compiler.mlt > mc && chm
 
 After a bare `reject` of the native compiler: `./explain < joined.mlt` (built from `tools/explain.mlt` with `mc`) prints the report of section 14 to stderr, exit 2, the same bytes as `ref.py`. A right program gives `accepted`, exit 0. It judges the whole language and runs nothing: a `stop` or a failing test is not its business. Fix the first fault, then run it again: it reports one fault at a time.
 
-Programs that must compile natively have a `main` without capabilities, or with only `files`, `store`, `clock`, `random` and actors; or they are services without `net` and `ask`.
+Programs that must compile natively have a `main` without capabilities, or with only `files`, `store`, `clock`, `random`, `net` and actors; or they are services.
 
 ## 18. Parallel work: par
 

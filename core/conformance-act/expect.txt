@@ -180,6 +180,7 @@ t-files-bad-paths.mlt pass 1 tests, 16 faults
 t-files-codes.mlt pass 1 tests, 11 faults
 t-files-create-replace.mlt pass 1 tests, 5 faults
 t-files-list.mlt pass 1 tests, 3 faults
+t-files-made-before-a-bad-index.mlt pass 1 tests, 2 faults
 t-files-two-files-with-tests.mlt pass 2 tests, 4 faults
 t-final-uses-failure.mlt pass 2 tests, 0 faults
 t-gate-name.mlt pass 1 tests, 0 faults

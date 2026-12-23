@@ -2,7 +2,7 @@
 """Compile every case of ../core/conformance, -io, -data, -files, -act, -par and -form with ../compiler/compiler.mlt, sign-check
 and run what comes out, and compare result, bytes, channel and exit code with section 1 of the spec.
 In -act, and for the tests in -par, the outcome wanted is what ref.py says without --grant: a service and a main with capabilities are a limit,
-and the tests of a program are checked but not compiled. A main that takes only files, store, clock, random and actors is made,
+and the tests of a program are checked but not compiled. A main that takes no gate is made,
 and the executable is what gives the limit when nothing is granted (tests/native-act.py grants).
 Usage: suite.py [-v] [--with EXE] [DIR ...]   --with: a compiled compiler; without it ../core/ref.py runs the source.
 Exit 1 when a case disagrees."""
@@ -79,15 +79,12 @@ def takes_raw(source):
 
 
 def takes_granted(source):
-    """Whether main, or start and turn, take only what an executable can be granted; it has no net and no ask."""
+    """Whether main, or start and turn, take only what an executable can be granted: main no gate."""
     with LOCK:
         ref.start()
         fns = ref.check(ref.read(source.decode('utf-8', 'surrogateescape')))
-        can = {'files', 'store', 'clock', 'random', 'actor'}
-        if ref.key('turn') not in fns:
-            return set(fns[ref.key('main')]['ptypes']) <= can
-        takes = [*fns[ref.key('start')]['ptypes'], *fns[ref.key('turn')]['ptypes'][2:]]
-        return set(takes) <= can | {'gate', 'post'} and not re.search(rb'\(do\s+\S+\s+ask\s', source)
+        can = {'files', 'store', 'clock', 'random', 'net', 'actor'}
+        return ref.key('turn') in fns or set(fns[ref.key('main')]['ptypes']) <= can
 
 
 bad = 0

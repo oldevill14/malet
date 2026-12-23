@@ -53,23 +53,23 @@ place PUSH_CODE push 121
 place STOP_CODE stop 78
 place LIMIT_CODE limit 83
 place REFUSE_CODE refuse 75
--place SET_CODE set 227
-+place SET_CODE set 238
--place REFILL_CODE refill 263
-+place REFILL_CODE refill 277
--place ROW_FREE_CODE free_row 269
-+place ROW_FREE_CODE free_row 286
--place BOX_FREE_CODE free_box 271
-+place BOX_FREE_CODE free_box 288
--place OWN_CODE own 390
-+place OWN_CODE own 421
-+place DEAD_CODE dead 487
--place SYS_CODE sys 482
-+place SYS_CODE sys 534
--place BYTE_CODE put_byte 489
-+place BYTE_CODE put_byte 541
--place GUARD_CODE guard 514
-+place GUARD_CODE guard 566
+-place OWN_ROW_CODE own_row 227
++place OWN_ROW_CODE own_row 238
+-place REFILL_CODE refill 260
++place REFILL_CODE refill 273
+-place ROW_FREE_CODE free_row 266
++place ROW_FREE_CODE free_row 282
+-place BOX_FREE_CODE free_box 268
++place BOX_FREE_CODE free_box 284
+-place OWN_CODE own 387
++place OWN_CODE own 417
++place DEAD_CODE dead 483
+-place SYS_CODE sys 479
++place SYS_CODE sys 530
+-place BYTE_CODE put_byte 486
++place BYTE_CODE put_byte 537
+-place GUARD_CODE guard 511
++place GUARD_CODE guard 562
 
 ; start: the first instruction of the program. Takes 4 GB of address space, copies the constants into it.
 ; out: x28 base, x27 next free word. uses x0-x5 x16
@@ -412,34 +412,28 @@ copied_alone:                 ; nobody else held the old box: its values moved, 
 - str x2, [x28, x5, lsl 3]
   ret
 
-; set: x0 = row, x1 = place, x2 = value, row and value given; out: x0 = the row with that value. uses x2-x17
-; A place outside the row is a stop.
-set:
-  cmp x1, w0, uxtw
-  b.hs stop
-  lsr x3, x0, 32
-  add x6, x28, x3, lsl 3
-  ldur w4, [x6, -24]
-+ cbz w4, dead
-  cmp w4, 1
-  b.eq set_here
-  mov x13, x30
-  mov x14, x2
-  mov x2, x6
-  mov w3, w0
-  adr x30, set_copied
+; own_row: x16 = row, given, that others hold too; out: x16 = a copy with one holder; back to x15
+own_row:
+  stp x2, x3, [sp, -96]!
+  stp x4, x5, [sp, 16]
+  stp x6, x7, [sp, 32]
+  stp x8, x10, [sp, 48]
+  stp x11, x12, [sp, 64]
+  str x30, [sp, 80]
+  lsr x2, x16, 32
+  add x2, x28, x2, lsl 3
+  mov w3, w16
+  adr x30, own_row_copied
   b copied
-set_copied:
-  mov x0, x11
-  mov x2, x14
-  mov x30, x13
-set_here:
-  ldur x17, [x6, -16]
-  ldr x16, [x6, x1, lsl 3]
-  str x2, [x6, x1, lsl 3]
-  mov x15, x30
-  cbnz x17, release
-  ret
+own_row_copied:
+  mov x16, x11
+  ldr x30, [sp, 80]
+  ldp x11, x12, [sp, 64]
+  ldp x8, x10, [sp, 48]
+  ldp x6, x7, [sp, 32]
+  ldp x4, x5, [sp, 16]
+  ldp x2, x3, [sp], 96
+  br x15
 
 ; release: x16 = value, x17 = its kind (not 0); it loses one holder; back to x15. Only x16 x17 change
 release:

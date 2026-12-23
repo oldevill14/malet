@@ -83,7 +83,7 @@
       (Form (shape shape) (base (match (number_of (at t (- (len t) 2))) ((Some n) n) ((None) 0))) (letters (at t (- (len t) 1)))))))
 (fn row ((forms (seq Form)) (s seq)) (seq Form) (ensures true) (push forms (form_of s)))
 (fn numbers ((f (seq Form))) (seq Form) (ensures true)
-  (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row f
+  (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row (row f
     "mov x n = 0xd2800000 dv")
     "mov w n = 0x52800000 dv")
     "movz x n lsl n = 0xd2800000 dvh")
@@ -106,7 +106,6 @@
     "cmp x x = 0xeb00001f nm")
     "cmp w w = 0x6b00001f nm")
     "cmp x x lsr n = 0xeb40001f nms")
-    "cmp x w uxtw = 0xeb20401f nm")
     "tst x n = 0xf200001f nB")
     "and w w n = 0x12000000 dnb")
     "ands x x n = 0xf2000000 dnB")
