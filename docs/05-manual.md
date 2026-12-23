@@ -687,6 +687,8 @@ pass 2 tests, 3 faults
 
 `--test` reruns each test making every `res` action (and every journal commit) fail once with code 6. **The program must not stop** in a rerun, so handle every Err, and never put `ensures` that assumes success.
 
+Without the reference runner: `./mt < joined.mlt > t && chmod +x t && ./t` (`compiler/build.sh` makes `mt`, section 17) prints the same lines with the same exit code. Only where a test stops, or is false and names a constant, the report is shorter: `what:` and `where:`, without `, called from ...`, `why:`, `want:` and `fix:`.
+
 - A test without `failed`: its value is ignored in the reruns, and a stop in the test body itself, such as `(at (acted db) 0)`, is forgiven; a false `requires` of a function it calls is not. It cannot notice a wrong state after a failure.
 - `(failed x)` is true when an action through fake `x` was made to fail earlier in this run (a journal commit counts for the store). A test with `failed` in it must be true in **every** rerun, and nothing is forgiven; ask `failed` for each fake whose actions can fail. Only if `start` returns a plain STATE and its commit fails does the rerun end there without a fault.
 
@@ -1180,9 +1182,9 @@ value 1
 ## 17. Where programs run
 
 - **Reference runner** (`core/ref.py`): everything in this manual; `par` runs one element after another.
-- **Native compiler** (`compiler/compiler.mlt`, macOS ARM64): data types, rows, `map`, text and several files (join first), including all of `std`. Storage is given back while the program runs. It checks capabilities, `test` and services by all rules and leaves the tests out of the executable. A `main` that takes `files`, `store`, `clock`, `random`, `net`, `term` and actors compiles, and so does a service (`start` and `turn`). For `fetch` and `ask` the executable starts `/usr/bin/curl` of the system, one process for each call, so DEST can be seen in the list of processes: put a secret in BYTES, not in DEST. Ctrl-C, SIGTERM and SIGHUP end that process with the program; after SIGKILL it can go on until WAIT is over. At most 64 `ask` are under way at once, the rest waits in line and its WAIT starts when it is sent. A `main` that takes `gate` gets `limit`, exit 2; run it with `core/ref.py`. `par` uses the cores of the machine when the work is big enough (section 18), also in a service. Build it once, then feed it a program; it writes the executable to stdout:
+- **Native compiler** (`compiler/compiler.mlt`, macOS ARM64): data types, rows, `map`, text and several files (join first), including all of `std`. Storage is given back while the program runs. It checks capabilities, `test` and services by all rules and leaves the tests out of the executable; `mt`, made beside it, makes the executable that runs them (section 13). A `main` that takes `files`, `store`, `clock`, `random`, `net`, `term` and actors compiles, and so does a service (`start` and `turn`). For `fetch` and `ask` the executable starts `/usr/bin/curl` of the system, one process for each call, so DEST can be seen in the list of processes: put a secret in BYTES, not in DEST. Ctrl-C, SIGTERM and SIGHUP end that process with the program; after SIGKILL it can go on until WAIT is over. At most 64 `ask` are under way at once, the rest waits in line and its WAIT starts when it is sent. A `main` that takes `gate` gets `limit`, exit 2; run it with `core/ref.py`. `par` uses the cores of the machine when the work is big enough (section 18), also in a service. Build it once, then feed it a program; it writes the executable to stdout:
 ```sh
-compiler/build.sh      # makes ./mc from the seed, in a few seconds
+compiler/build.sh      # makes ./mc and ./mt from the seed, in a few seconds
 ./mc < joined.mlt > app && chmod +x app && ./app   # a reject: the reason on stderr, exit 2
 ./app --grant disk=/tmp/box --grant by=mali --log /tmp/box.log   # when main has capabilities; --log only if it can create or replace files
 ./app --grant db=/tmp/notes --grant g=gate --grant out=8080      # when it is a service; prints: ready 127.0.0.1:8080

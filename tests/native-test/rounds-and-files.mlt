@@ -1,0 +1,7 @@
+(data P (P (n int) (requires (> n 0))))
+(fn add ((db store) (who actor) (n int)) (res int) (ensures true) (do db append who "t" (push "" n)))
+(fn main ((db store) (me term) (by actor)) (res int) (ensures true) (try a (do me line by)) (let z (check t a true (len t) 0)) (try b (do me say by "hi")) (try c (add db by b)) (Ok (+ c (* z 0))))
+(test one ((db (fake store)) (me (fake term "x\0ay"))) (match (main db me (fake actor "ann")) ((Ok n) (= n (len (acted db)))) ((Err _) (or (failed db) (failed me)))))
+(test two ((f (fake files (mput (empty (map seq seq)) "a/b" "c")))) (= (len (match (do f list "") ((Ok r) (at r 0)) ((Err _) ""))) 2))
+(test three () (= (get (P (n 1)) n) 1))
+(test four () (stopped (P (n (len "")))))

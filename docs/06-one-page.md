@@ -7,8 +7,9 @@
 ```sh
 python3 core/ref.py app.mlt   # tests: ref.py --test app.mlt
 python3 core/ref.py --root . app > all.mlt   # if `use`; then all.mlt
-compiler/build.sh   # makes ./mc
+compiler/build.sh   # makes ./mc ./mt
 ./mc < all.mlt > app && chmod +x app && ./app
+./mt < all.mlt > t && chmod +x t && ./t   # tests
 ```
 Grant each capability/actor parameter as `--grant PARAM=VALUE`: `me=term by=ann g=gate db=FILE disk=DIR out=PORT`; if the program creates or replaces files, also `--log FILE` outside DIR. Same for the compiled one. On a reject `mc` gives the reason, as `ref.py` does.
 

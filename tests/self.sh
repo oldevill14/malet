@@ -63,6 +63,7 @@ python3 tests/par.py "$tmp/G2"
 # the compiler with the reasons in it: the same executables, the reports of ref.py, programs of more than 1 MB
 compiler/build.sh "$tmp/mc"
 "$tmp/mc" <"$src" | cmp - "$tmp/G2"
+python3 tests/native-test.py "$tmp/mt"
 python3 tests/explain.py "$tmp/mc" 2000 </dev/null
 python3 tests/large.py "$tmp/mc" </dev/null
 # and with the long way to every stop in programs of every size
