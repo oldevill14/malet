@@ -1071,18 +1071,19 @@ value 1
 ## 17. Where programs run
 
 - **Reference runner** (`core/ref.py`): everything in this manual; `par` runs one element after another.
-- **Native compiler** (`compiler/compiler.mlt`, macOS ARM64): data types, rows, `map`, text and several files (join first), including all of `std`. Storage is given back while the program runs. It checks capabilities, `test` and services by all rules and leaves the tests out of the executable. A `main` that takes `files`, `store`, `clock`, `random` and actors compiles; one that takes `net` or `gate`, and every service, gets `limit`, exit 2. `par` uses the cores of the machine when the work is big enough (section 18). Build it once, then feed it a program; it writes the executable to stdout:
+- **Native compiler** (`compiler/compiler.mlt`, macOS ARM64): data types, rows, `map`, text and several files (join first), including all of `std`. Storage is given back while the program runs. It checks capabilities, `test` and services by all rules and leaves the tests out of the executable. A `main` that takes `files`, `store`, `clock`, `random` and actors compiles, and so does a service (`start` and `turn`). A `main` that takes `gate`, and every program that takes `net` or uses `ask`, gets `limit`, exit 2: names and TLS need libraries, which such an executable has not. Run those with `core/ref.py`. `par` uses the cores of the machine when the work is big enough (section 18), also in a service. Build it once, then feed it a program; it writes the executable to stdout:
 ```sh
 python3 core/ref.py --in compiler/compiler.mlt compiler/compiler.mlt > mc && chmod +x mc
 ./mc < joined.mlt > app && chmod +x app && ./app
 ./app --grant disk=/tmp/box --grant by=mali --log /tmp/box.log   # when main has capabilities
+./app --grant db=/tmp/notes --grant g=gate --grant out=8080      # when it is a service; prints: ready 127.0.0.1:8080
 ```
-  Such an executable takes `--grant NAME=VALUE` and `--log FILE` as in section 13, with the same reports and exit codes, and no other option. Its journals (`store` and `--log`) are those of `ref.py`: either can open what the other wrote. After a stop it prints only `stop`, to stderr.
+  Such an executable takes `--grant NAME=VALUE` and `--log FILE` as in section 13, with the same reports and exit codes; a service also `--tick`, `--wait` and `--most`. Its journals (`store` and `--log`) are those of `ref.py`: either can open what the other wrote. After a stop it prints only `stop`, to stderr. In a service that drops the round, as with `ref.py`: the request gets 500, the state and the journal stay, and the service goes on. It holds 64 connections at a time; more of them wait until one ends, at most `--wait` for a silent one.
 - **Seed** (`seed/`, the hand-written first compiler): only the core of numbers and, from seed06, text, rows and input/output; no `data`, `match`, `const`, several files or anything later.
 
 After a bare `reject` of the native compiler: `./explain < joined.mlt` (built from `tools/explain.mlt` with `mc`) prints the report of section 14 to stderr, exit 2, the same bytes as `ref.py`. A right program gives `accepted`, exit 0. It judges the whole language and runs nothing: a `stop` or a failing test is not its business. Fix the first fault, then run it again: it reports one fault at a time.
 
-Programs that must compile natively have a `main` without capabilities, or with only `files`, `store`, `clock`, `random` and actors.
+Programs that must compile natively have a `main` without capabilities, or with only `files`, `store`, `clock`, `random` and actors; or they are services without `net` and `ask`.
 
 ## 18. Parallel work: par
 

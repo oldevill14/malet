@@ -28,6 +28,8 @@ tests/runtime.sh
 python3 tests/suite.py -v --with "$tmp/G2"
 python3 tests/std/run.py --with "$tmp/G2"
 python3 tests/native-act.py "$tmp/G2" </dev/null
+python3 tests/native-service.py "$tmp/G2" </dev/null
+python3 core/real-test/run.py --kills 20 --native "$tmp/G2" </dev/null
 
 # Checking: the programs of this compiler never use a box again that was given back, fill it with 0x77 instead,
 # end with exit 10 when one is used, and with exit 9 when anything but the answer is still held at the end.
@@ -41,6 +43,7 @@ chmod +x "$tmp/checked"
 python3 tests/suite.py -v --with "$tmp/check"
 python3 tests/std/run.py --with "$tmp/check"
 python3 tests/native-act.py "$tmp/check" checking </dev/null
+python3 tests/native-service.py "$tmp/check" checking </dev/null
 python3 tests/fuzz-data.py "$tmp/check" --seed 3 --count 1500 </dev/null
 
 # par starts workers only for work that is big enough; these two compilers, one of them checking, start them always.

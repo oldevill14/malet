@@ -8,8 +8,9 @@
 ;   place NAME label N       refused unless the label stands at word N; compiler.mlt has the same number in NAME
 ;   word N                   one data word
 ;   text "a\0a"              bytes, filled up with zeros to whole words
-;   when takes / when acts / when is_bool / otherwise / end   arms of the same length; the compiler keeps the first that fits
+;   when serves / when takes / when acts / when is_bool / otherwise / end   arms of the same length; the compiler keeps the first that fits
 ;   only acts                what follows is added only to programs whose main has capabilities; no holes there
+;   only serves              the same for services, behind that of acts
 ; Holes, filled in by the compiler for each program:
 ;   bl ?entry                main of the program
 ;   bl ?far label            a call that compiler.mlt works out itself
@@ -17,6 +18,7 @@
 ;   mov x1, ?takes A B       A when main takes the input (raw), else B
 ;   INSTRUCTION ?takes       that instruction when main takes the input, else nop
 ; takes: main has a raw parameter and gives a row.  is_bool: main gives a bool.
+; serves: the program is a service; then acts holds too.
 ; acts: main has capabilities; ?entry is then a function of the compiler that takes argc and argv and gives the exit code.
 ;
 ; Storage, in words of 8 bytes: x28 = base, x27 = next free word.
@@ -37,8 +39,14 @@ const READ 3
 const WRITE 4
 const SIGPROCMASK 48
 const MMAP 197
+const MUNMAP 73
+const SIGACTION 46
+const SIGRETURN 184
+const SIGALRM 14
 const ROW_LISTS 1024
 const FIRST_FREE 1056
+const ROUND 1024             ; the head of row boxes of one word, which nobody makes: here the stack of the round in hand, or 0
+const PAR_STATE 1055         ; the head of row boxes of 2^31 words, which nobody makes: here the address of the state of par, or 0
 const ROW_LISTS_63 1087       ; ROW_LISTS + 63
 
 place PUSH_CODE push 121
@@ -60,10 +68,14 @@ place REFUSE_CODE refuse 75
 +place SYS_CODE sys 534
 -place BYTE_CODE put_byte 489
 +place BYTE_CODE put_byte 541
+-place GUARD_CODE guard 514
++place GUARD_CODE guard 566
 
 ; start: the first instruction of the program. Takes 4 GB of address space, copies the constants into it.
 ; out: x28 base, x27 next free word. uses x0-x5 x16
 start:
+  when serves
+    b serves_start
   when acts
     b acts_start
   otherwise
@@ -79,6 +91,8 @@ started:
   svc 0x80
   b.hs limit
   mov x28, x0
+  when serves
+    adr x1, serves_constants
   when acts
     adr x1, acts_constants
   otherwise
@@ -187,7 +201,12 @@ refuse:
   b write_row
 ; stop: jumped to from anywhere; "stop" to file 1, or 2 when main takes the input or has capabilities, exit 1
 stop:
-  adr x19, text_stop
+  when serves
+    b serves_stop
+  otherwise
+    adr x19, text_stop
+  end
+stop_told:
   mov x20, 5
   when acts
     mov x21, 2
@@ -198,7 +217,12 @@ stop:
   b write
 ; limit: jumped to from anywhere; "limit" to file 2, exit 3
 limit:
-  adr x19, text_limit
+  when serves
+    b serves_limit
+  otherwise
+    adr x19, text_limit
+  end
+limit_told:
   mov x20, 6
   mov x21, 2
   mov x22, 3
@@ -774,3 +798,314 @@ put_byte:
   strb w1, [x0, x2]
   ret
 acts_constants:               ; as constants, for these programs
+
+only serves
+; Until the storage is there x28 is 0.
+serves_start:
+  mov x28, 0
+  b acts_start
+; A stop, a limit or the end of the time inside a round ends that round only: x9 = 1, 2 or 3. Outside a round, the program.
+serves_stop:
+  adr x19, text_stop
+  mov x9, 1
+  adr x15, stop_told
+  b serves_ends
+serves_limit:
+  adr x19, text_limit
+  mov x9, 2
+  adr x15, limit_told
+serves_ends:
+  cbz x28, serves_told
+  mov x10, ROUND
+  ldr x10, [x28, x10, lsl 3]
+  cbnz x10, recover
+serves_told:
+  br x15
+; caught: the system comes here with SIGALRM, x1 x4 x5 = what sigreturn wants; the other registers are as they were.
+caught:
+  mov x10, ROUND
+  ldr x10, [x28, x10, lsl 3]
+  mov x9, 3
+  cbnz x10, recover
+  mov x0, x4
+  mov x2, x5
+  mov x16, SIGRETURN
+  svc 0x80
+
+; guard: called in the place of $round, the function of the compiler that runs one round. x0 = address of the numbers of the
+; service, x1 = its state, given, x2 = the kind of the state. out: x0 = the new state and 0 at x0 + 8, or, when the round
+; ended by a stop, a limit or its time, the old state and x9 of above there. Then every other box is gone, so whoever
+; calls may hold nothing but the state. The state gets a holder more, so the round changes no value in a box of it.
+guard:
+  stp x30, x0, [sp, -96]!
+  stp x1, x2, [sp, 16]
+  stp x19, x20, [sp, 32]
+  stp x21, x22, [sp, 48]
+  stp x23, x24, [sp, 64]
+  stp x25, x26, [sp, 80]
+  mov x3, 0
+  stur x3, [x0, 8]
+  cbz x2, guard_held
+  mov x3, x1
+  cmp x2, 1
+  b.ne guard_count
+  lsr x3, x1, 32
+  add x3, x28, x3, lsl 3
+  sub x3, x3, 16
+guard_count:
+  ldur w4, [x3, -8]
++ cbz w4, dead
+  add w4, w4, 1
+  stur w4, [x3, -8]
+guard_held:
+  mov x4, 0x50                ; the information, and no blocking while it is handled, because caught may never return
+  lsl x4, x4, 32
+  str x4, [sp, -16]!
+  adr x5, caught              ; both the handler and what the system jumps to; the first may not be 1, which says ignore
+  stp x5, x5, [sp, -16]!
+  mov x0, SIGALRM
+  mov x1, sp
+  mov x2, 0
+  mov x16, SIGACTION
+  svc 0x80
+  ldr x4, [sp], 16
+  ldr x4, [sp], 16
+  ldr x0, [sp, 8]
+  ldp x1, x2, [sp, 16]
+  mov x3, sp
+  mov x4, ROUND
+  str x3, [x28, x4, lsl 3]
+  adr x30, guard_back
+  b round
+guard_back:
+  mov x3, 0
+  mov x4, ROUND
+  str x3, [x28, x4, lsl 3]
+  ldp x16, x17, [sp, 16]
+  cbz x17, guard_done
+  adr x15, guard_done
+  b release
+guard_done:
+  ldp x19, x20, [sp, 32]
+  ldp x21, x22, [sp, 48]
+  ldp x23, x24, [sp, 64]
+  ldp x25, x26, [sp, 80]
+  ldr x30, [sp], 96
+  ret
+
+; recover: x9 = how the round ended, x10 = the stack at guard. Copies the old state into new storage and lets the old one go.
+; x20 new storage, x21 its next free word, x22 first word behind the constants, x23 next box to look at, x28 old storage.
+recover:
+  mov x0, 0
+  mov x1, ROUND
+  str x0, [x28, x1, lsl 3]
+  mov sp, x10
+  ldr x0, [sp, 8]
+  stur x9, [x0, 8]
+  mov x0, 0
+  movz x1, 1, lsl 32
+  mov x2, 3
+  mov x3, 0x1042
+  movn x4, 0
+  mov x5, 0
+  mov x16, MMAP
+  svc 0x80
+  b.hs limit
+  mov x20, x0
+  adr x1, serves_constants
+  ldr w2, [x1], 4
+  mov x4, PAR_STATE           ; the state of par outlives the round
+  ldr x0, [x28, x4, lsl 3]
+  str x0, [x20, x4, lsl 3]
+  mov x21, FIRST_FREE
+again:
+  cbz x2, again_done
+  ldr w0, [x1], 4
+  str x0, [x20, x21, lsl 3]
+  add x21, x21, 1
+  sub x2, x2, 1
+  b again
+again_done:
+  mov x22, x21
+  mov x23, x21
+  ldp x0, x1, [sp, 16]
+  adr x30, state_moved
+  b moved
+state_moved:
+  str x0, [sp, 16]
+look:                         ; each box behind x23 still names boxes of the old storage
+  cmp x23, x21
+  b.hs looked
+  add x24, x20, x23, lsl 3
+  ldr x1, [x24]
+  lsr x1, x1, 32
+  cbz x1, look_row
+  adr x30, look_fields
+  b described
+look_fields:
+  mov x26, x5                 ; fields left out of x19, their kinds from x25 on, sixteen in x27
+  mov x25, x4
+  add x24, x24, 8
+  add x23, x23, x26
+  add x23, x23, 1
+  mov x19, 0
+look_field:
+  cmp x19, x26
+  b.hs look
+  tst x19, 15
+  b.ne look_kind
+  ldr x27, [x25], 8
+look_kind:
+  ands x1, x27, 3
+  lsr x27, x27, 2
+  b.eq look_next
+  ldr x0, [x24, x19, lsl 3]
+  adr x30, field_moved
+  b moved
+field_moved:
+  str x0, [x24, x19, lsl 3]
+look_next:
+  add x19, x19, 1
+  b look_field
+look_row:
+  add x24, x24, 24
+  ldur x25, [x24, -16]        ; the kind of the values
+  ldur x26, [x24, -8]
+  lsr x1, x26, 32
+  add x23, x23, x1
+  add x23, x23, 3
+  cbz x25, look
+  mov w26, w26
+  mov x19, 0
+look_value:
+  cmp x19, x26
+  b.hs look
+  ldr x0, [x24, x19, lsl 3]
+  mov x1, x25
+  adr x30, value_moved
+  b moved
+value_moved:
+  str x0, [x24, x19, lsl 3]
+  add x19, x19, 1
+  b look_value
+looked:
+  mov x0, x28
+  mov x28, x20                ; first, because a late alarm reads ROUND there, and may come as the old storage goes
+  movz x1, 1, lsl 32
+  mov x16, MUNMAP
+  svc 0x80
+  mov x27, x21
+  ldr x0, [sp, 16]
+  b guard_done
+
+; described: x1 = shape; out: x4 = address of the kinds of its fields, x5 = count of fields; back to x30. uses x1 x3
+described:
+  adr x3, serves_table
+  ldr w3, [x3]
+  add x3, x20, x3, lsl 3
+  lsr x4, x1, 8
+  sub x4, x4, 64
+  and w1, w1, 255
+  ldr x4, [x3, x4, lsl 3]
+  add x4, x4, x1
+  ldr x4, [x3, x4, lsl 3]
+  add x4, x3, x4, lsl 3
+  ldr x5, [x4], 8
+  ret
+
+; moved: x0 = value of the old storage, x1 = its kind; out: x0 = the same value in the new one, whose box has a holder more
+; and is copied when it is seen first. An old box that was copied starts with 2^32 + its new place. uses x1-x8 x15
+moved:
+  cbz x1, moved_as_it_is
+  cmp x1, 1
+  b.ne moved_data
+  lsr x2, x0, 32
+  mov w3, w0
+  cmp x2, x22
+  b.hi moved_row
+  b row_there                 ; a constant stands at the same place
+moved_row:
+  add x4, x28, x2, lsl 3
+  ldur x5, [x4, -24]
+  mov w2, w5
+  lsr x5, x5, 32
+  cbnz x5, row_there
+  add x6, x20, x21, lsl 3
+  add x2, x21, 3
+  mov x7, 1
+  lsl x7, x7, 32
+  orr x7, x7, x2
+  stur x7, [x4, -24]
+  mov x7, 0
+  str x7, [x6], 8
+  ldur x7, [x4, -16]
+  str x7, [x6], 8
+  ldur x7, [x4, -8]
+  str x7, [x6], 8
+  mov w5, w7
+  lsr x7, x7, 32
+  add x21, x2, x7
++ ldr x7, [x20]
++ add x7, x7, 1
++ str x7, [x20]
+row_value:
+  cbz x5, row_there
+  ldr x7, [x4], 8
+  str x7, [x6], 8
+  sub x5, x5, 1
+  b row_value
+row_there:
+  add x4, x20, x2, lsl 3
+  ldur w5, [x4, -24]
+  add w5, w5, 1
+  stur w5, [x4, -24]
+  orr x0, x3, x2, lsl 32
+moved_as_it_is:
+  ret
+moved_data:
+  sub x2, x0, x28
+  lsr x2, x2, 3
+  cmp x2, x22
+  b.hi data_old
+  b data_there
+data_old:
+  ldur x6, [x0, -8]
+  lsr x1, x6, 32
+  mov w2, w6
+  cmp x1, 1
+  b.eq data_there
+  mov x15, x30
+  mov x8, x1
+  adr x30, data_known
+  b described
+data_known:
+  mov x30, x15
+  add x6, x20, x21, lsl 3
+  add x2, x21, 1
+  lsl x8, x8, 32
+  str x8, [x6], 8
+  mov x7, 1
+  lsl x7, x7, 32
+  orr x7, x7, x2
+  stur x7, [x0, -8]
+  add x21, x2, x5
++ ldr x7, [x20]
++ add x7, x7, 1
++ str x7, [x20]
+data_field:
+  cbz x5, data_there
+  ldr x7, [x0], 8
+  str x7, [x6], 8
+  sub x5, x5, 1
+  b data_field
+data_there:
+  add x0, x20, x2, lsl 3
+  ldur w5, [x0, -8]
+  add w5, w5, 1
+  stur w5, [x0, -8]
+  ret
+round:                        ; the compiler puts b $round here
+  word 0
+serves_table:                 ; and the place of the table of shapes here
+  word 0
+serves_constants:             ; as constants, for services

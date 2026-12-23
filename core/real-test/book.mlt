@@ -43,7 +43,7 @@
     (if (= op 115) (try no (do db save who (get st all)) (Ok st))
     (if (= op 101) (if (> (len s) 10) (Ok st) (try no (do db erase who (number s)) (load db)))
     (if (= op 102) (try no (three db who (rest s)) (Ok (with st (all (cat "" (loop i 0 0 ((x "")) (next (push x (/ 1 (- (len s) (len s)))))))))))
-    (if (= op 119) (Ok (with st (all (loop i 0 1000000000 ((x "")) (next x)))))
+    (if (= op 119) (Ok (with st (all (loop i 0 1000000000000 ((x "")) (next x)))))
       (Ok st))))))))
 (fn turn ((st State) (ev Event) (db store) (g gate) (out post)) State
   (ensures true)

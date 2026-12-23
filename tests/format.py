@@ -195,8 +195,8 @@ def main():
             if before != after:
                 given = path[:-4] + '.in'
                 given = open(given, 'rb').read() if os.path.exists(given) else b''
-                # a program with capabilities says where its main stands when a grant is missing, and formatting may move it
-                x, y = (re.sub(r'main at \d+:\d+', 'main', repr(run([tmp + exe], given))) for exe in ('/a', '/b'))
+                # a program with capabilities says where its main, or start and turn, stands when a grant is missing, and formatting may move it
+                x, y = (re.sub(r'(main|turn) at \d+:\d+', r'\1', repr(run([tmp + exe], given))) for exe in ('/a', '/b'))
                 check(x == y, path, 'behaves differently')
         check(compiled >= 300, 'only', compiled, 'programs compiled')
         print(f'{compiled} programs compiled before and after: {same} executables identical')

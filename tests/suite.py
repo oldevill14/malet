@@ -7,7 +7,7 @@ and the executable is what gives the limit when nothing is granted (tests/native
 Usage: suite.py [-v] [--with EXE] [DIR ...]   --with: a compiled compiler; without it ../core/ref.py runs the source.
 Exit 1 when a case disagrees."""
 from concurrent.futures import ThreadPoolExecutor
-import collections, os, subprocess, sys, tempfile, threading, time
+import collections, os, re, subprocess, sys, tempfile, threading, time
 
 HOME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HOME + '/core')
@@ -79,11 +79,15 @@ def takes_raw(source):
 
 
 def takes_granted(source):
-    """Whether main takes only what an executable can be granted."""
+    """Whether main, or start and turn, take only what an executable can be granted; it has no net and no ask."""
     with LOCK:
         ref.start()
         fns = ref.check(ref.read(source.decode('utf-8', 'surrogateescape')))
-        return ref.key('turn') not in fns and set(fns[ref.key('main')]['ptypes']) <= {'files', 'store', 'clock', 'random', 'actor'}
+        can = {'files', 'store', 'clock', 'random', 'actor'}
+        if ref.key('turn') not in fns:
+            return set(fns[ref.key('main')]['ptypes']) <= can
+        takes = [*fns[ref.key('start')]['ptypes'], *fns[ref.key('turn')]['ptypes'][2:]]
+        return set(takes) <= can | {'gate', 'post'} and not re.search(rb'\(do\s+\S+\s+ask\s', source)
 
 
 bad = 0

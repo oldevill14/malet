@@ -45,7 +45,7 @@ def words(out, name, env):
                 'band': lambda: a[0] & a[1]}[e[0]]()
     form = read()
     got = value(form[-1])
-    assert form[4][1] == ['=', ['len', 'result'], ['+', ['len', 'out'], str(len(got) - len(env['out']))] if name.startswith('acts_') else str(len(got))], form[4]
+    assert form[4][1] == ['=', ['len', 'result'], ['+', ['len', 'out'], str(len(got) - len(env['out']))] if name.startswith(('acts_', 'serves_')) else str(len(got))], form[4]
     return got
 
 
@@ -57,7 +57,7 @@ def read_back(ws):
     with tempfile.NamedTemporaryFile(suffix='.o') as f:
         f.write(b + struct.pack('<%dI' % len(ws), *ws))
         f.flush()
-        o = subprocess.run(['xcrun', 'llvm-objdump', '-d', '--no-show-raw-insn', f.name], text=True, capture_output=True, check=True).stdout
+        o = subprocess.run(['xcrun', 'llvm-objdump', '-dz', '--no-show-raw-insn', f.name], text=True, capture_output=True, check=True).stdout
     lines = [l.split(':', 1)[1] for l in o.splitlines() if re.match(r'\s*[0-9a-f]+:', l)]
     assert len(lines) == len(ws)
     return [tokens(re.sub(r'<.*>', '', l).replace('#', '').replace('\t', ' ')) for l in lines]
@@ -101,7 +101,7 @@ def plain(t, read=False):
 
 def written(text, checked, env):
     """What each word should be, from the source alone: (line, instruction) or (line, number)."""
-    rows, names, start, arms, fits, cut = [], {}, 0, [], [], None
+    rows, names, start, arms, fits, cut = [], {}, 0, [], [], {}
     for n, line in enumerate(text.split('\n'), 1):
         if line[:1] == ('-' if checked else '+'):
             continue
@@ -109,7 +109,7 @@ def written(text, checked, env):
         if not t or t[0] == 'place':
             continue
         if t[0] == 'only':
-            cut = len(rows)
+            cut[t[1]] = len(rows)
         elif t[0] == 'const':
             names[t[1]] = t[2]
         elif t[0] in ('when', 'otherwise', 'end'):
@@ -133,7 +133,7 @@ def written(text, checked, env):
         else:
             rows.append((n, t))
     out = []
-    for n, t in rows if env['acts'] else rows[:cut]:
+    for n, t in rows[:next((cut[k] for k in ('acts', 'serves') if k in cut and not env[k]), None)]:
         if isinstance(t, int):
             out.append((n, t))
             continue
@@ -152,11 +152,13 @@ def compare(text, name):
     assert rc == 0, err
     seen = 0
     for checked in (False, True):
-        for takes, acts, is_bool in ((False, False, False), (False, False, True), (True, False, False), (False, True, False)):
-            env = {'takes': takes, 'acts': acts, 'is_bool': is_bool, 'entry': ENTRY, 'table': TABLE}
+        for takes, acts, is_bool, serves in ((False, False, False, False), (False, False, True, False), (True, False, False, False), (False, True, False, False), (False, True, False, True)):
+            env = {'takes': takes, 'acts': acts, 'is_bool': is_bool, 'serves': serves, 'entry': ENTRY, 'table': TABLE}
             got = words(out, 'runtime_checked' if checked else 'runtime_plain', env)
             if acts and '(fn acts_' in out:
                 got = words(out, 'acts_checked' if checked else 'acts_plain', {**env, 'out': got})
+            if serves and '(fn serves_' in out:
+                got = words(out, 'serves_checked' if checked else 'serves_plain', {**env, 'out': got})
             want = written(text, checked, env)
             assert len(got) == len(want), (len(got), len(want))
             for place, (w, back, (line, x)) in enumerate(zip(got, read_back(got), want)):

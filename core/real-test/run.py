@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Tests of programs that act on the real outside (docs/03-core-spec.md, section 12.8). Only 127.0.0.1 and a temporary folder.
 
-Usage: run.py [--seed N] [--kills N]     one line for each test, and exit code 1 when one fails
+Usage: run.py [--seed N] [--kills N] [--native COMPILER] [TEST ...]     TEST: a name without t_; one line for each test, and exit code 1 when one fails
+--native: each program is first made an executable by COMPILER, an executable that reads a program and writes one.
+The checks are the same, but an executable says only "stop" of a stop, and tests of core/real.py itself are left out.
 """
-import argparse, html, http.client, http.server, os, random, resource, shutil, signal, socket, subprocess, sys, tempfile, threading, time, traceback, urllib.parse
+import argparse, hashlib, html, http.client, http.server, os, random, resource, shutil, signal, socket, subprocess, sys, tempfile, threading, time, traceback, urllib.parse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CORE = os.path.dirname(HERE)
@@ -14,6 +16,8 @@ import real, ref   # the journal and the folder are also tested directly, for sp
 ARGS = argparse.ArgumentParser()
 ARGS.add_argument('--seed', type=int, default=1)
 ARGS.add_argument('--kills', type=int, default=120)
+ARGS.add_argument('--native', type=os.path.abspath)
+ARGS.add_argument('tests', nargs='*')
 ARGS = ARGS.parse_args()
 RND = random.Random(ARGS.seed)
 BOOK = open(os.path.join(HERE, 'book.mlt'), encoding='utf-8').read()
@@ -39,7 +43,29 @@ def files_main(body):
     return f'(fn main ((disk files) (by actor)) (res int) (ensures true) {body})\n'
 
 
+MADE = tempfile.TemporaryDirectory()
+
+
+def native(program):
+    """The executable that the compiler makes of a program, made once for each text."""
+    text = load(program)
+    exe = os.path.join(MADE.name, hashlib.sha256(text).hexdigest()[:20])
+    if not os.path.exists(exe):
+        r = subprocess.run([ARGS.native], input=text, capture_output=True, timeout=120)
+        expect((r.returncode, r.stderr), (0, b''))
+        save(exe, r.stdout)
+        os.chmod(exe, 0o755)
+    return exe
+
+
+def stops(said, what):
+    """How often the text says that a round stopped so."""
+    return said.count('stop\n') if ARGS.native else said.count('what: ' + what)
+
+
 def command(*args):
+    if ARGS.native and '--root' not in args and '--test' not in args:
+        return [native(args[-1]), *args[:-1]]
     return [sys.executable, os.path.join(CORE, 'ref.py'), *args]
 
 
@@ -172,7 +198,7 @@ def t_grants(d):
 
     before = ['box']
     full = ['--grant', f'disk={box}', '--grant', 'by=mali', '--log', d + '/log']
-    refused('direct-run-not-supported', '', copy)
+    refused('grant-missing' if ARGS.native else 'direct-run-not-supported', '', copy)
     for i, word in ((0, '--grant disk=DIR'), (2, '--grant by=WHO'), (4, '--log FILE')):
         refused('grant-missing', 'want: ' + word, *full[:i], *full[i + 2:], copy)
     refused('grant-missing', '--grant db=FILE', '--grant', 'g=gate', '--grant', 'out=0', note)
@@ -187,6 +213,8 @@ def t_grants(d):
     os.chmod(box, 0o700)
     expect((code, out, err.split('\n')[1]), (3, '', 'what: grant-bad'))
     os.unlink(d + '/log'), os.unlink(d + '/log.lock')
+    if ARGS.native:   # it has no net
+        return
     web = save(d + '/web.mlt', '(fn main ((web net) (by actor)) (res int) (ensures true) (try a (do web fetch by "http://a/" "" 1) (Ok 0)))')
     before = ['box', 'web.mlt']
     for bad in ('http://a', 'http://', 'http://u@a/', 'http://a/x/', 'ftp://a/', 'file:///', '*'):
@@ -201,10 +229,10 @@ def t_main_ends(d):
     expect(run(*grants, save(d + '/ok.mlt', head + write + '(Ok (- (do c now) 1700000000000))))')), (0, '', ''))
     expect(run(*grants, save(d + '/err.mlt', head + write + '(Err int (Fault (code 100) (what "no luck")))))')), (2, '', 'no luck'))
     code, out, err = run(*grants, save(d + '/stop.mlt', head + write + '(Ok (/ 1 (- a a)))))'))
-    expect((code, out, err.split('\n')[:2]), (1, '', ['stop', 'what: divide-by-zero']))
+    expect((code, out, stops(err, 'divide-by-zero')), (1, '', 1))
     code, out, err = run(*grants, save(d + '/wide.mlt', head + write + '(Err int (Fault (code 100) (what (push "" 256))))))'))
-    expect((code, out, err.split('\n')[:2]), (1, '', ['stop', 'what: not-a-byte']))
-    code, out, err = run(*grants, save(d + '/bad.mlt', head + '(Ok x)))'))
+    expect((code, out, stops(err, 'not-a-byte')), (1, '', 1))
+    code, out, err = (2, 'reject', '') if ARGS.native else run(*grants, save(d + '/bad.mlt', head + '(Ok x)))'))
     expect((code, out.split('\n')[0], err), (2, 'reject', ''))
     got = entries(d + '/j')
     expect((len(got), len(got[0][3])), (1, 20))
@@ -635,7 +663,7 @@ def t_limits(d):
         expect(s.ask(b'a1'), (200, b'112131'))
         c.settimeout(5)
         expect(c.recv(100), b'')
-    assert 'what: divide-by-zero' in s.said() and 'what: out-of-time' in s.said()
+    assert stops(s.said(), 'divide-by-zero') and stops(s.said(), 'out-of-time')
     got = []
     ts = [threading.Thread(target=lambda: got.append(s.ask(b'a2')[0])) for _ in range(20)]
     for t in ts:
@@ -648,7 +676,9 @@ def t_limits(d):
 
 def t_stopping(d):
     """service: SIGTERM lets the running round end and runs no other"""
-    s, got = Service(save(d + '/b.mlt', BOOK), '--grant', f'db={d}/j', '--wait', '30000'), {}
+    turns = 4000000000 if ARGS.native else 0   # for an executable the long text alone is no work
+    slow = BOOK.replace('append who "1" s', f'append who (if (< (loop i 1 (if (> (len s) 1000) {turns} 0) ((x 0)) (next (band (+ x i) 1023))) 0) "0" "1") s')
+    s, got = Service(save(d + '/b.mlt', slow), '--grant', f'db={d}/j', '--wait', '30000'), {}
     ts = [threading.Thread(target=lambda op=op: got.update({op[:2]: s.ask(op)[0]})) for op in (b'aR' + b'x' * 300000, b'a1', b'a2', b's3')]
     for t in ts:
         t.start()
@@ -761,7 +791,7 @@ def t_reply_form(d):
     for bad in (b'', b'saved', b'200 text', b'199 text\n', b'600 text\n', b'200  text\n', b'200 text\r\n', b'200 pdf\n', b'200 text;x\n', b'\n200 text\n', b'204 text\nx', b'304 text\n\n'):
         expect((bad, headers(b'r' + bad)), (bad, (500, kinds['text'], '6', b'failed')))
     expect(s.ask(model[0]), model[1])   # nothing of those rounds was kept
-    expect((s.said().count('what: requires-false'), s.end(), len(entries(d + '/j'))), (12, 0, 27))
+    expect((stops(s.said(), 'requires-false'), s.end(), len(entries(d + '/j'))), (12, 0, 27))
     other = ECHO.replace('(do out reply id (loop', '(if (= id 1) false (do out reply 1 (loop').replace('"200 text\\0a"', '""').replace('(at s i))))', '(at s i)))))')
     s, got = Service(save(d + '/o.mlt', other), '--wait', '5000', grants=('out=0',)), []
     t = threading.Thread(target=lambda: got.append(s.ask(b'')))
@@ -886,8 +916,12 @@ def t_net(d):
     server.shutdown(), other.shutdown()
 
 
+REF_ONLY = 't_files t_swapped t_log_refused t_layout t_every_byte t_net'.split()   # of core/real.py itself, or with net
+
+
 def main():
-    top, bad, tests = os.path.realpath(tempfile.mkdtemp()), 0, [(n, f) for n, f in globals().items() if n.startswith('t_')]
+    top, bad, tests = os.path.realpath(tempfile.mkdtemp()), 0, [(n, f) for n, f in globals().items() if n.startswith('t_') and (not ARGS.tests or n[2:] in ARGS.tests)]
+    tests = [(n, f) for n, f in tests if not ARGS.native or n not in REF_ONLY]
     try:
         for name, f in tests:
             d = os.path.join(top, name)
