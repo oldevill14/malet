@@ -3,7 +3,12 @@
 Usage: pe.py FILE ...   Exit 1 at the first file that is not as it should be."""
 import struct, sys
 
-WANTED = ['GetStdHandle', 'ReadFile', 'WriteFile', 'VirtualAlloc', 'ExitProcess', 'GetLastError']
+LAYER = ['GetStdHandle', 'ReadFile', 'WriteFile', 'VirtualAlloc', 'ExitProcess', 'GetLastError']   # what the layer itself calls
+WANTED = {'KERNEL32.dll': LAYER + ['VirtualFree', 'AddVectoredExceptionHandler', 'GetCommandLineW', 'WideCharToMultiByte', 'MultiByteToWideChar', 'GetConsoleMode',
+                                   'ReadConsoleW', 'WriteConsoleW', 'GetFileType', 'GetFileInformationByHandle', 'CloseHandle', 'DuplicateHandle', 'FlushFileBuffers',
+                                   'LockFile', 'SetFileInformationByHandle', 'GetFinalPathNameByHandleW', 'GetFullPathNameW', 'GetSystemTimePreciseAsFileTime', 'GetNamedPipeInfo'],
+          'ntdll.dll': ['NtCreateFile', 'NtQueryDirectoryFile', 'NtSetInformationFile', 'RtlDosPathNameToNtPathName_U', 'RtlNtStatusToDosError', 'NtQuerySecurityObject', 'NtSetSecurityObject'],
+          'bcrypt.dll': ['BCryptGenRandom']}
 
 
 def check(b):
@@ -42,33 +47,37 @@ def check(b):
         end, file_end = va + (vsize + 4095) // 4096 * 4096, at + raw
     assert end == image and file_end == len(b)
     assert (data, code, base_of_code) == (sections[0][3], sections[1][3], sections[1][2])
-    # imports: one library, two equal lists of names, the second of which is the table that the loader fills
+    # imports: for each library two equal lists of names, the second of which is its part of the table that the loader fills
     rva, size = directory[1]
-    names, stamp, chain, library, table = struct.unpack('<5I', text(rva, 20))
-    assert size == 40 and text(rva + 20, 20) == bytes(20) and (stamp, chain) == (0, 0)
-    assert text(library).split(b'\0')[0] == b'KERNEL32.dll'
-    n = 8 * (len(WANTED) + 1)
-    assert directory[12] == (table, n) and text(names, n) == text(table, n) and table % 8 == 0
-    places = struct.unpack(f'<{len(WANTED) + 1}Q', text(table, n))
-    assert places[-1] == 0 and all(p % 2 == 0 for p in places)
-    assert [text(p + 2).split(b'\0')[0].decode() for p in places[:-1]] == WANTED and all(text(p, 2) == b'\0\0' for p in places[:-1])
-    # the section of code: n words, the table, then the layer, which begins with five jumps and where the program starts
+    table, whole = directory[12]
+    assert size == 20 * (len(WANTED) + 1) and text(rva + size - 20, 20) == bytes(20) and table % 8 == 0
+    first = table
+    for i, (library, functions) in enumerate(WANTED.items()):
+        names, stamp, chain, called, part = struct.unpack('<5I', text(rva + 20 * i, 20))
+        n = 8 * (len(functions) + 1)
+        assert (stamp, chain, part) == (0, 0, first) and text(called).split(b'\0')[0].decode() == library and text(names, n) == text(part, n)
+        places = struct.unpack(f'<{len(functions) + 1}Q', text(part, n))
+        assert places[-1] == 0 and all(p % 2 == 0 and text(p, 2) == b'\0\0' for p in places[:-1])
+        assert [text(p + 2).split(b'\0')[0].decode() for p in places[:-1]] == functions
+        first += n
+    assert first == table + whole
+    # the section of code: n words, the table, then the layer, which begins with six jumps and where the program starts
     _, vsize, va, _, at = sections[1]
     n = (entry - va) // 8
     assert (entry - va) % 16 == 0 and 0 < n and entry < va + vsize
     s = b[at:at + vsize]
-    assert all(s[8 * n + 5 * i] == 0xe9 and 0 < struct.unpack_from('<i', s, 8 * n + 5 * i + 1)[0] < 2048 for i in range(5)) and s[8 * n + 25] == 0xcc
+    assert all(s[8 * n + 5 * i] == 0xe9 and 0 < struct.unpack_from('<i', s, 8 * n + 5 * i + 1)[0] < 2048 for i in range(6)) and s[8 * n + 30] == 0xcc
     for i in range(n):
         to = 4 * i + struct.unpack_from('<i', s, 4 * n + 4 * i)[0]
-        assert 8 * n + 25 <= to < vsize, f'word {i} leads outside'
+        assert 8 * n + 30 <= to < vsize, f'word {i} leads outside'
     calls = {}   # each call through the table of the system goes to one of the functions
     layer = s[8 * n:struct.unpack_from('<i', s, 8 * n + 1)[0] + 8 * n + 512]
     for i in range(len(layer) - 5):
         if layer[i:i + 2] == b'\xff\x15':
             to = entry + i + 6 + struct.unpack_from('<i', layer, i + 2)[0]
-            if table <= to < table + 8 * len(WANTED) and (to - table) % 8 == 0:
+            if table <= to < table + 8 * len(WANTED['KERNEL32.dll']) and (to - table) % 8 == 0:
                 calls[(to - table) // 8] = calls.get((to - table) // 8, 0) + 1
-    assert sorted(calls) == list(range(len(WANTED))), calls
+    assert sorted(calls) == sorted(WANTED['KERNEL32.dll'].index(n) for n in LAYER + ['WideCharToMultiByte', 'MultiByteToWideChar', 'GetConsoleMode', 'ReadConsoleW', 'WriteConsoleW', 'GetNamedPipeInfo']), calls
     return n
 
 

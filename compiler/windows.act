@@ -1,0 +1,407 @@
+; What the actions of compiler.mlt call on Windows. They speak to macOS through ($sys a b c d e f n), n being the number of the call;
+; compiler/x86.mlt puts these functions in front of them and lets them call $os, which has the same answers: a number, or 0 less the
+; number that macOS gives the error. Everything above $os is thus one source. Lines that begin with ; are left out by build.sh.
+; Here ($sys f a 0 0 0 0 0) calls function f of the table FUNCTIONS of x86.mlt with the twelve numbers at a and gives its answer;
+; at a + 96 it leaves the last error, at a + 104 the address of the code that gives memory when it is first touched.
+;
+; A file is opened by NtCreateFile from the handle of its folder, one part of a path at a time, and never through a link: such a name is
+; taken as it is written, so nothing of what CreateFile does to names (devices, dots, 260 units) happens. Only names of a journal and of a
+; granted folder, which come from the command line, go through the rules of the system, once, in $w_whole.
+;
+; 56 KB of storage below the registers are free. What stands there: 0 the twelve numbers and two answers, 128 what NtCreateFile did,
+; 144 one number that a function gives, 160 the attributes of an object, 208 a name for NtCreateFile, 224 the place in a file, 256 what is
+; known of a file, 384 who may open a new journal, 448 whether memory comes when touched, 456 whether a listing starts again,
+; 464 the count of arguments and 472 where they are, 480 to 511 what a console still owes, 1024 and 17408 16 KB each for names and texts in UTF-16, 33792 24 KB for bytes.
+(fn $w_at ((o int)) int (ensures true) (+ (- ($p_base 0) 65536) o))
+(fn $w_put ((o int) (v int)) int (ensures true) ($p_store ($w_at o) v))
+(fn $w_got ((o int)) int (ensures true) ($load ($w_at o) 0))
+(fn $w_low ((v int)) int (ensures true) (band v 0xffffffff))
+; The arguments from the sixth on, for the next $w_call.
+(fn $w_more ((f int) (g int) (h int) (i int) (j int) (k int)) int (ensures true)
+  (let z5 ($w_put 40 f)) (let z6 ($w_put 48 g)) (let z7 ($w_put 56 h)) (let z8 ($w_put 64 i)) (let z9 ($w_put 72 j)) ($w_put 80 k))
+(fn $w_call ((f int) (a int) (b int) (c int) (d int) (e int)) int (ensures true)
+  (let z0 ($w_put 0 a)) (let z1 ($w_put 8 b)) (let z2 ($w_put 16 c)) (let z3 ($w_put 24 d)) (let z4 ($w_put 32 e))
+  ($sys f ($w_at 0) 0 0 0 0 0))
+; Error e of the system as the number of macOS below 0. 92 is a name that is none here.
+(fn $w_wrong ((e int)) int (ensures true)
+  (if (or (= e 2) (= e 3)) -2
+      (or (= e 5) (or (= e 32) (= e 1314))) -13
+      (or (= e 80) (= e 183)) -17
+      (or (= e 112) (= e 39)) -28
+      (= e 1295) -69
+      (= e 223) -27
+      (= e 19) -30
+      (= e 33) -35
+      (= e 6) -9
+      (or (= e 123) (= e 161)) -92
+      (= e 206) -63
+      (= e 267) -20
+      (= e 4) -24
+      (or (= e 8) (or (= e 14) (= e 1455))) -12
+      (or (= e 1920) (or (= e 681) (= e 4390))) -62
+      -5))
+(fn $w_last () int (ensures true) ($w_wrong ($w_low ($w_got 96))))
+(fn $w_did ((r int)) int (ensures true) (if (= ($w_low r) 0) ($w_last) 0))
+; The same for the functions of ntdll, whose answer is the error itself.
+(fn $w_status ((r int)) int (ensures true)
+  (if (< ($w_low r) 0x80000000) 0 ($w_wrong ($w_low ($w_call 30 ($w_low r) 0 0 0 0)))))
+(fn $w_close ((h int) (r int)) int (ensures true) (let z ($w_call 16 h 0 0 0 0)) r)
+(fn $w_byte ((a int)) int (ensures true) (band ($load a 0) 255))
+(fn $w_length ((a int)) int (ensures true) (loop i 0 1000000000 ((r 0)) (done (= ($w_byte (+ a i)) 0) i) (next r)))
+; Whether the n bytes at a are the text w, its letters being capitals.
+(fn $w_is ((a int) (n int) (w seq)) bool (ensures true)
+  (if (!= n (len w)) false
+    (loop i 0 (- n 1) ((ok true))
+      (let c ($w_byte (+ a i)))
+      (done (!= (if (and (>= c 97) (<= c 122)) (- c 32) c) (at w i)) false)
+      (next ok))))
+; Whether the name at a, n bytes, means a device: CON, PRN, AUX, NUL, COM and LPT with a digit (also a raised 1, 2 or 3), CONIN$, CONOUT$.
+(fn $w_device_of ((a int) (n int)) bool (ensures true)
+  (let last ($w_byte (- (+ a n) 1)))
+  (let digit (if (= n 4) (and (>= last 48) (<= last 57)) (and (= n 5) (and (= ($w_byte (+ a 3)) 194) (or (= last 185) (or (= last 178) (= last 179)))))))
+  (if digit (or ($w_is a 3 "COM") ($w_is a 3 "LPT"))
+    (or (or ($w_is a n "CON") (or ($w_is a n "PRN") (or ($w_is a n "AUX") ($w_is a n "NUL")))) (or ($w_is a n "CONIN$") ($w_is a n "CONOUT$")))))
+(fn $w_device ((a int) (n int)) bool (ensures true)
+  (if (= n 0) false ($w_device_of a n)))
+; 0, or -92 when the one part of a path at a is a name that programs here read as another: section 12.8.
+(fn $w_plain ((a int)) int (ensures true)
+  (let n ($w_length a))
+  (let last (if (= n 0) 46 ($w_byte (+ a (- n 1)))))
+  (let strange (loop i 0 (- n 1) ((r false))
+    (let c ($w_byte (+ a i)))
+    (done (or (or (< c 32) (or (= c 34) (= c 42))) (or (or (= c 47) (= c 58)) (or (or (= c 60) (= c 62)) (or (= c 63) (or (= c 92) (= c 124)))))) true)
+    (next r)))
+  (let dot (loop i 0 n ((r n)) (done (or (= i n) (= ($w_byte (+ a i)) 46)) i) (next r)))
+  (let base (loop i 0 dot ((r dot)) (done (= r 0) r) (done (!= ($w_byte (+ a (- r 1))) 32) r) (next (- r 1))))
+  (if (or strange (or (= last 46) (or (= last 32) ($w_device a base)))) -92 0))
+; The text at a in UTF-16 at 1024: how many units it has, without the 0 at its end, or an error.
+(fn $w_wide ((a int)) int (ensures true)
+  (if (>= ($w_length a) 2000) -63
+    (let z ($w_more 8000 0 0 0 0 0)
+      (let n ($w_low ($w_call 10 65001 8 a -1 ($w_at 1024)))
+        (if (= n 0) -92 (- n 1))))))
+; Lets 208 name the one part of a path at a, or what the path at a means to the system.
+(fn $w_part ((a int)) int (ensures true)
+  (let fine ($w_plain a))
+  (let n (if (< fine 0) fine ($w_wide a)))
+  (if (< n 0) n
+    (let z ($w_put 208 (bor (* 2 n) (shl (+ (* 2 n) 2) 16)))
+      (let y ($w_put 216 ($w_at 1024)) 0))))
+; The text at 1024, n units, as the system names it, for 208. A name that begins with //?/ came from $w_real: its last part is judged as
+; it stands, so a journal cannot be called CON where the system would allow that.
+(fn $w_turned ((a int) (n int) (ours bool)) int (ensures true)
+  (let w ($w_at 1024)
+    (let turned (loop i 0 (- n 1) ((r 0)) (next (if (= (band ($load (+ w (* 2 i)) 0) 0xffff) 47) ($put (+ w (* 2 i)) 92) r)))
+      (let drive (if (= n 0) false (= (band ($load (+ w (* 2 (- n 1))) 0) 0xffff) 58))
+        (let end (if (and ours drive) ($p_store (+ w (* 2 n)) 92) 0)
+          (if (= (band ($w_call 29 w ($w_at 208) 0 0 0) 255) 0) -2 0))))))
+(fn $w_whole ((a int)) int (ensures true)
+  (let n ($w_wide a))
+  (let ours (and (= (band ($load a 0) 0xffffffff) 0x2f3f2f2f) (>= n 4)))
+  (let stream (if ours (loop i 6 (- ($w_length a) 1) ((r false)) (done (= ($w_byte (+ a i)) 58) true) (next r)) false))
+  (let last (if ours (loop i 4 (- ($w_length a) 1) ((r 0)) (next (if (= ($w_byte (+ a i)) 47) (+ i 1) r))) 0))
+  (if (< n 0) n
+      stream -92
+      (and (> last 6) (< last ($w_length a))) (if (< ($w_plain (+ a last)) 0) -92 ($w_turned a n ours))
+      ($w_turned a n ours)))
+; Opens what 208 names in the folder root, or by itself when root is 0. how: 1 there, 2 new, 3 either.
+(fn $w_create ((root int) (access int) (options int) (how int) (rights int)) int (ensures true)
+  (let a0 ($w_put 160 48)) (let a1 ($w_put 168 root)) (let a2 ($w_put 176 ($w_at 208))) (let a3 ($w_put 184 0x40)) (let a4 ($w_put 192 rights)) (let a5 ($w_put 200 0))
+  (let h0 ($w_put 144 0))
+  (let m ($w_more 0x80 7 how (bor options 0x20) 0 0))
+  (let r ($w_status ($w_call 26 ($w_at 144) (bor access 0x100000) ($w_at 160) ($w_at 128) 0)))
+  (if (< r 0) r ($w_got 144)))
+(fn $w_open ((root int) (a int) (access int) (options int) (how int) (rights int)) int (ensures true)
+  (let named (if (= root 0) ($w_whole a) ($w_part a)))
+  (if (< named 0) named ($w_create root access options how rights)))
+; What macOS tells of a file, at out, from what is open as h: its volume, kind and count of names, its number, its size.
+(fn $w_stat ((h int) (out int)) int (ensures true)
+  (let sort ($w_low ($w_call 14 h 0 0 0 0)))
+  (if (= sort 0) (if (= ($w_low ($w_got 96)) 0) -5 ($w_last))
+      (!= sort 1) (let z ($p_store out (shl 4096 32)) 0)
+      (let r ($w_did ($w_call 15 h ($w_at 256) 0 0 0))
+        (if (< r 0) r
+          (let kinds ($w_low ($w_got 256))
+            (let mode (if (!= (band kinds 0x400) 0) 40960 (!= (band kinds 0x10) 0) 16384 32768)
+              (let z0 ($p_store out (bor (bor ($w_low ($w_got 284)) (shl (bor mode 511) 32)) (shl (band ($w_got 296) 0xffff) 48)))
+                (let z1 ($p_store (+ out 8) (bor (shl ($w_low ($w_got 300)) 32) ($w_low ($w_got 304))))
+                  (let z2 ($p_store (+ out 96) (bor (shl ($w_low ($w_got 288)) 32) ($w_low ($w_got 292)))) 0)))))))))
+(fn $w_stat_of ((root int) (a int) (out int) (options int)) int (ensures true)
+  (let h ($w_open root a 0x80 options 1 0))
+  (if (< h 0) h ($w_close h ($w_stat h out))))
+; h, unless it is a link of any sort, which macOS says as error 62.
+(fn $w_no_link ((h int)) int (ensures true)
+  (if (< h 0) h
+    (let r ($w_stat h ($w_at 33792))
+      (if (< r 0) ($w_close h r)
+          (= (band (shr ($w_got 33792) 32) 61440) 40960) ($w_close h -62)
+          h))))
+; Only the owner may open a journal: the number 0600 as a list of rights of one entry, OWNER RIGHTS.
+(fn $w_rights () int (ensures true)
+  (let a0 ($w_put 384 0x90040001)) (let a1 ($w_put 392 0)) (let a2 ($w_put 400 0x1c000200000014)) (let a3 ($w_put 408 0x14000000000001)) (let a4 ($w_put 416 0x101001f01ff))
+  ($w_put 424 0x403000000))
+; open and openat with the flags of macOS. Who opens a folder to read may be one who may not write there. Only the files of a journal are made
+; with 0600, its lock before all others: -93 when it stands on a network share, //?/UNC/, where no file takes the place of one that is open.
+(fn $w_file ((root int) (a int) (flags int) (mode int)) int (ensures true)
+  (let how (if (= (band flags 0x200) 0) 1 (= (band flags 0x800) 0) 3 2))
+  (let options (if (= (band flags 0x100) 0) 0 0x200000))
+  (let h (if (and (= root 0) (and (= mode 384) (= ($load a 0) 0x2f434e552f3f2f2f))) -93
+      (!= (band flags 0x100000) 0)
+        (let wide ($w_open root a 0xa7 (bor options 1) 1 0) (if (or (= wide -13) (= wide -30)) ($w_open root a 0xa1 (bor options 1) 1 0) wide))
+      (= (band flags 3) 0) ($w_open root a 0x81 options 1 0)
+      ($w_open root a (if (= how 2) 0x70187 0x187) options how (if (= mode 384) (let z ($w_rights) ($w_at 384)) 0))))
+  (if (= options 0) h ($w_no_link h)))
+; Lets h have these marks: 1 read-only, 2 hidden, 4 system, 0x80 none.
+(fn $w_marked ((h int) (marks int)) int (ensures true)
+  (let c (loop i 0 4 ((r 0)) (next ($w_put (+ 256 (* 8 i)) 0))))
+  (let m ($w_put 288 marks))
+  ($w_status ($w_call 28 h ($w_at 128) ($w_at 256) 40 4)))
+; Gives the new file h the rights and the marks (read-only, hidden, system) of the old one at a. A list of rights has up to 64 KB, more than
+; the storage below the registers; a network share refuses to be asked for more than 65536 at once, and with its head the longest list is
+; longer than that by 16. Only errors 1 and 50 say that the disk knows no rights.
+(fn $w_same_rights ((h int) (root int) (a int)) int (ensures true)
+  (let old ($w_open root a 0x20080 0x200000 1 0))
+  (if (< old 0) old
+    (let room ($w_call 3 0 131072 0x3000 4 0)
+      (let known (if (= room 0) -12 ($w_stat old ($w_at 33792)))
+        (let marks (band ($w_got 256) 7)
+          (let e (if (< known 0) 0 ($w_low ($w_call 30 (loop i 1 2 ((r 0))
+              (let q ($w_low ($w_call 31 old 4 room (* i 65536) ($w_at 144)))) (done (!= q 0xc0000023) q) (next q)) 0 0 0 0)))
+            (let given (if (< known 0) known (or (= e 1) (= e 50)) 0 (!= e 0) ($w_wrong e) ($w_status ($w_call 32 h 4 room 0 0)))
+              (let y (if (= room 0) 0 ($w_call 6 room 0 0x8000 0 0))
+                (let z ($w_close old 0)
+                  (if (or (< given 0) (= marks 0)) given ($w_marked h marks)))))))))))
+; Gives the file h the name that 208 holds, in the folder root; over a file of that name only when over is 1. The first way changes a
+; file that is open elsewhere too; a disk that does not know it gets the second. Then h is closed.
+(fn $w_rename ((h int) (root int) (over int)) int (ensures true)
+  (let n (band ($w_got 208) 0xffff))
+  (let to ($w_at 33792))
+  (let z0 ($p_store to (if (= over 1) 0x43 0x42))) (let z1 ($p_store (+ to 8) root)) (let z2 ($p_store (+ to 16) n))
+  (let size (if (< n 4) 24 (+ 20 n)))
+  (let from ($w_got 216))
+  (let c (loop i 0 (- n 1) ((r 0)) (next ($put (+ (+ to 20) i) ($w_byte (+ from i))))))
+  (let r ($w_status ($w_call 28 h ($w_at 128) to size 65)))
+  ($w_close h (if (!= r -5) r (let z3 ($p_store to over) ($w_status ($w_call 28 h ($w_at 128) to size 10))))))
+(fn $w_renamed ((root int) (a int) (b int) (over int)) int (ensures true)
+  (let h ($w_open root a 0x10080 0x200000 1 0))
+  (let named (if (< h 0) h (= root 0) ($w_whole b) ($w_part b)))
+  (if (< h 0) h (< named 0) ($w_close h named) ($w_rename h root over)))
+; Never a folder, not even an empty one: 0x40. The second way, for what does not know the first, refuses a read-only file: that mark goes.
+(fn $w_removed ((root int) (a int)) int (ensures true)
+  (let h ($w_open root a 0x10080 0x200040 1 0))
+  (if (< h 0) h
+    (let z ($w_put 256 0x13)
+      (let r ($w_status ($w_call 28 h ($w_at 128) ($w_at 256) 4 64))
+        ($w_close h (if (!= r -5) r 
+          (let w ($w_open root a 0x100 0x200040 1 0)
+            (let x (if (< w 0) w ($w_close w ($w_marked w 0x80)))
+              (let y ($w_put 256 1) ($w_status ($w_call 28 h ($w_at 128) ($w_at 256) 1 13)))))))))))
+; n units at a as UTF-8 at to, which has room bytes: how many.
+(fn $w_utf8 ((a int) (n int) (to int) (room int)) int (ensures true)
+  (let z ($w_more room 0 0 0 0 0)) ($w_low ($w_call 9 65001 0 a n to)))
+; The next names of the folder h as getdirentries of macOS gives them, each with its kind (4 folder, 8 file, 10 link of any sort), at out,
+; which has 65536 bytes: a name of n units takes less than three times the room that it takes here, so 16000 bytes are asked for.
+(fn $w_names ((h int) (out int)) int (ensures true)
+  (let again ($w_got 456)) (let z0 ($w_put 456 0))
+  (let z1 ($w_more ($w_at 17408) 16000 1 0 0 again))
+  (let r ($w_call 27 h 0 0 0 ($w_at 128)))
+  (if (= ($w_low r) 0x80000006) 0
+      (< ($w_status r) 0) ($w_status r)
+      (loop k 0 16000 ((from ($w_at 17408)) (e out))
+        (let marks ($load (+ from 56) 0))
+        (let sort (if (!= (band marks 0x400) 0) 10 (!= (band marks 0x10) 0) 4 8))
+        (let size (* 2 (/ (shr marks 32) 2)))
+        (let n ($w_utf8 (+ from 64) (/ size 2) (+ e 21) 1000))
+        (let long (band (+ n 29) -8))
+        (let z2 ($p_store e 1)) (let z4 ($put (+ (+ e 21) n) 0))
+        (let z3 (loop i 0 4 ((x 0)) (next ($put (+ (+ e 16) i) (shr (bor (bor long (shl n 16)) (shl sort 32)) (* 8 i))))))
+        (let next_one ($w_low ($load from 0)))
+        (done (= next_one 0) (- (+ e long) out))
+        (next (+ from next_one) (+ e long))
+        -5)))
+; A console: what a person types comes in UTF-16 with CR LF for Enter, and Ctrl-Z in front of a line ends the input. A line is given
+; with LF alone, as on macOS. Ctrl-C ends the program from outside; -4 lets $typed ask again until then. A long line comes in pieces:
+; the first half of a letter of two units at the end of one waits at 480, and 488 says that the next piece does not begin a line.
+(fn $w_typed ((h int) (to int)) int (ensures true)
+  (let w ($w_at 1024))
+  (let held ($w_got 480))
+  (let first (if (= held 0) 0 1))
+  (let y0 (if (= held 0) 0 ($p_store w held)))
+  (let r ($w_did ($w_call 12 h (+ w (* 2 first)) 8000 ($w_at 144) 0)))
+  (let n (+ ($w_low ($w_got 144)) first))
+  (if (< r 0) (if (= ($w_low ($w_got 96)) 995) -4 r)
+      (= n first) -4
+      (and (= ($w_got 488) 0) (= (band ($load w 0) 0xffff) 26)) 0
+      (let last (band ($load (+ w (* 2 (- n 1))) 0) 0xffff)
+        (let half (= (band last 0xfc00) 0xd800)
+          (let z0 ($w_put 480 (if half last 0))
+            (let z1 ($w_put 488 (if (= last 10) 0 1))
+              (let m (loop i 0 (- n (if half 2 1)) ((o 0))
+                  (let c (band ($load (+ w (* 2 i)) 0) 0xffff))
+                  (let z (if (= c 13) 0 ($put (+ (+ w (* 2 o)) 1) (shr c 8))))
+                  (let y (if (= c 13) 0 ($put (+ w (* 2 o)) c)))
+                  (next (if (= c 13) o (+ o 1))))
+                (if (= m 0) -4 (let made ($w_utf8 w m to 65536) (if (= made 0) -5 made))))))))))
+; Text for a console: UTF-8 whatever its code page is. A letter that is not whole at the end waits for the next call, at 496 for output 1
+; and at 504 for 2: its bytes, and how many they are from bit 32 on.
+(fn $w_shown ((fd int) (h int) (a int) (n int)) int (ensures true)
+  (let from ($w_at 33792))
+  (let place (+ 488 (* 8 fd)))
+  (let had (shr ($w_got place) 32))
+  (let most (if (> n 8000) 8000 n))
+  (let y ($p_store from ($w_got place)))
+  (let x (loop i 0 (- most 1) ((r 0)) (next ($put (+ (+ from had) i) ($w_byte (+ a i))))))
+  (let all (+ had most))
+  (let cut (loop k 1 3 ((r all))
+    (done (> k all) r)
+    (let c ($w_byte (+ from (- all k))))
+    (done (>= c 192) (if (> (if (>= c 240) 4 (>= c 224) 3 2) k) (- all k) r))
+    (done (< c 128) r)
+    (next r)))
+  (let rest (loop i cut (- all 1) ((r 0)) (next (bor r (shl ($w_byte (+ from i)) (* 8 (- i cut)))))))
+  (let z ($w_put place (bor rest (shl (- all cut) 32))))
+  (if (= cut 0) most
+    (let z1 ($w_more 8192 0 0 0 0 0)
+      (let units ($w_low ($w_call 10 65001 0 from cut ($w_at 1024)))
+        (let r (if (= units 0) -5 ($w_did ($w_call 13 h ($w_at 1024) units ($w_at 144) 0)))
+          (if (< r 0) r (!= ($w_low ($w_got 144)) units) -5 most))))))
+(fn $w_console ((h int)) bool (ensures true) (!= ($w_low ($w_call 11 h ($w_at 144) 0 0 0)) 0))
+; 0, 1 and 2 stand below the registers, where the start of the program put them.
+(fn $w_handle ((fd int)) int (ensures true) (if (and (>= fd 0) (< fd 3)) ($load (- ($p_base 0) (+ 168 (* 8 fd))) 0) fd))
+; The system writes into memory only where it is there already, so read asks for it first. Somebody can write nothing into a pipe: such a
+; message is no end. Its end is error 109. Function 24 fails for whatever is no pipe, a socket too: there nothing is the end.
+(fn $w_read ((fd int) (a int) (n int)) int (ensures true)
+  (let h ($w_handle fd))
+  (let most (if (> n 16777216) 16777216 n))
+  (if (= most 0) 0
+      (and (= fd 0) ($w_console h)) ($w_typed h a)
+      (let z ($w_call 3 a most 0x1000 4 0)
+        (loop k 0 1000000000000 ((r 0))
+          (let ok ($w_did ($w_call 1 h a most ($w_at 144) 0)))
+          (let e ($w_low ($w_got 96)))
+          (let got ($w_low ($w_got 144)))
+          (done (< ok 0) (if (or (= e 109) (= e 38)) 0 ok))
+          (done (or (> got 0) (= ($w_low ($w_call 24 h 0 0 0 0)) 0)) got)
+          (next 0)))))
+(fn $w_write ((fd int) (a int) (n int)) int (ensures true)
+  (let h ($w_handle fd))
+  (if (= n 0) 0
+      (and (< fd 3) ($w_console h)) ($w_shown fd h a n)
+      (let r ($w_did ($w_call 2 h a n ($w_at 144) 0))
+        (let m ($w_low ($w_got 144)) (if (< r 0) r (= m 0) -5 m)))))
+; Error 1 from a folder: it stands on a network share, which cannot do that for folders. A file must be on the disk, or it is an error.
+(fn $w_flushed ((h int)) int (ensures true)
+  (let r ($w_did ($w_call 18 h 0 0 0 0)))
+  (if (or (= r 0) (!= ($w_low ($w_got 96)) 1)) r
+    (let known ($w_did ($w_call 15 h ($w_at 256) 0 0 0))
+      (if (and (= known 0) (!= (band ($w_got 256) 0x10) 0)) 0 r))))
+(fn $w_write_at ((h int) (a int) (n int) (from int)) int (ensures true)
+  (let z0 ($w_put 224 0)) (let z1 ($w_put 232 0)) (let z2 ($w_put 240 from)) (let z3 ($w_put 248 0))
+  (let r ($w_did ($w_call 2 h a n ($w_at 144) ($w_at 224))))
+  (if (< r 0) r ($w_low ($w_got 144))))
+; Memory that is there when it is first touched, as on macOS, and whole pieces of 64 KB, which is what that gives.
+(fn $w_space ((n int)) int (ensures true)
+  (let first (if (!= ($w_got 448) 0) 0 (let z ($w_call 5 0 0 0 0 0) (let y ($w_call 7 1 ($w_got 104) 0 0 0) ($w_put 448 1)))))
+  (let a ($w_call 3 0 (band (+ n 65535) -65536) 0x2000 4 0))
+  (if (= a 0) -12 a))
+; Before anything is opened: a closed 0, 1 or 2 becomes 0, which is no file, so no journal can get its number.
+(fn $w_plugged ((b int)) int (ensures true)
+  (loop fd 0 2 ((r b))
+    (let sort ($w_low ($w_call 14 ($w_handle fd) 0 0 0 0)))
+    (let z (if (and (= sort 0) (!= ($w_low ($w_got 96)) 0)) ($p_store (- ($p_base 0) (+ 168 (* 8 fd))) 0) 0))
+    (next r)))
+; n units at a as a text, with / between the parts of a path.
+(fn $w_path ((a int) (n int)) seq (ensures true)
+  (let m ($w_utf8 a n ($w_at 33792) 24000))
+  (loop i 0 (- m 1) ((o "")) (let c ($w_byte ($w_at (+ 33792 i)))) (next (push o (if (= c 92) 47 c)))))
+(fn $w_joined ((a seq) (b seq) (from int)) seq (ensures true) (loop i from (- (len b) 1) ((o a)) (next (push o (at b i)))))
+; The whole name of what the first n bytes of the path s lead to, through every link, as //?/C:/folder/file, or "".
+(fn $w_final ((b int) (s seq) (n int)) seq (ensures true)
+  (if (> n 1999) ""
+    (let z (loop i 0 (- n 1) ((r 0)) (next ($put (+ (+ b 2048) i) (at s i))))
+      (let y ($put (+ (+ b 2048) n) 0)
+        (let h ($w_open 0 (+ b 2048) 0x80 0 1 0)
+          (if (< h 0) ""
+            (let m ($w_low ($w_call 21 h ($w_at 17408) 8000 0 0))
+              (let x ($w_close h 0)
+                (if (or (= m 0) (> m 7999)) "" ($w_path ($w_at 17408) m))))))))))
+(fn $w_unslashed ((s seq)) seq (ensures true)
+  (let n (loop i 0 (len s) ((n (len s))) (done (or (< n 2) (!= (at s (- n 1)) 47)) n) (next (- n 1))))
+  (loop i 0 (- n 1) ((o "")) (next (push o (at s i)))))
+; The same for a file that may not be there: then its folder is followed, and the name put behind.
+; shortcut: a link that leads to nothing keeps its own name and is then refused, not made into the file it names, until somebody needs that.
+(fn $w_real ((b int) (s seq)) seq (ensures true)
+  (let there ($w_final b s (len s)))
+  (if (> (len there) 0) there
+    (let n (if (> (len s) 1999) -1 ($w_wide (+ b 2048)))
+      (let m (if (< n 0) 0 ($w_low ($w_call 22 ($w_at 1024) 8000 ($w_at 17408) 0 0)))
+        (if (or (= m 0) (> m 7999)) s
+          (let full ($w_unslashed ($w_path ($w_at 17408) m))
+            (let cut (loop i 0 (- (len full) 1) ((r 0)) (next (if (= (at full i) 47) (+ i 1) r)))
+              (let folder ($w_final b full cut)
+                (if (= (len folder) 0) full
+                  ($w_joined (if (= (at folder (- (len folder) 1)) 47) folder (push folder 47)) full cut))))))))))
+; The arguments, by the rules that programs on Windows share: blanks part them, quotes keep blanks; backslashes count only in front of
+; a quote, where two mean one and an odd one makes the quote a letter; two quotes inside quotes are one. The first has no backslashes.
+(fn $w_fill ((o int) (c int) (n int)) int (ensures true) (loop i 0 (- n 1) ((r o)) (next (+ ($put r c) 1))))
+(fn $w_argc ((x int)) int (ensures true)
+  (let a ($w_call 3 0 1048576 0x3000 4 0))
+  (let line ($w_call 8 0 0 0 0 0))
+  (let n ($w_utf8 line -1 a 131072))
+  (let z ($w_put 472 (+ a 131072)))
+  (loop i 0 (- n 1) ((o (+ a 524288)) (count 0) (quoted false) (on true) (slashes 0) (skip false))
+    (let c ($w_byte (+ a i)))
+    (let table ($p_store (+ (+ a 131072) (* 8 count)) (if on ($load (+ (+ a 131072) (* 8 count)) 0) o)))
+    (let first (if (= i 0) ($p_store table o) 0))
+    (let blank (or (= c 0) (and (or (= c 32) (= c 9)) (not quoted))))
+    (let quote (= c 34))
+    (let back (and (= c 92) (> count 0)))
+    (let odd (and quote (= (band slashes 1) 1)))
+    (let twice (and (and quote quoted) (and (> count 0) (and (not odd) (= ($w_byte (+ a (+ i 1))) 34)))))
+    (let p (if skip o back o ($w_fill o 92 (if quote (/ slashes 2) slashes))))
+    (let q (if skip p (or odd twice) ($w_fill p 34 1) (or quote (or back (and blank (not on)))) p ($w_fill p (if blank 0 c) 1)))
+    (next q
+      (if (and blank on) (+ count 1) count)
+      (if (or skip (or odd twice)) quoted quote (not quoted) quoted)
+      (if skip on (not blank))
+      (if (and back (not skip)) (+ slashes 1) 0)
+      (and twice (not skip)))
+    count))
+(fn $w_argv ((x int)) int (ensures true) ($w_got 472))
+; gettimeofday: the seconds since 1970, then the rest in millionths; Windows counts tenths of those since 1601.
+(fn $w_time ((to int)) int (ensures true)
+  (let z ($w_call 23 ($w_at 144) 0 0 0 0))
+  (let us (- (/ ($w_got 144) 10) 11644473600000000))
+  (let y ($p_store to (/ us 1000000)))
+  (let x ($p_store (+ to 8) (% us 1000000)) 0))
+(fn $os ((a int) (b int) (c int) (d int) (e int) (f int) (n int)) int (ensures true)
+  (if (= n 4) ($w_write a b c)
+      (= n 3) ($w_read a b c)
+      (= n 463) ($w_file a b c d)
+      (= n 5) ($w_file 0 a b c)
+      (= n 6) ($w_close a 0)
+      (= n 470) ($w_stat_of a b c 0x200000)
+      (= n 338) ($w_stat_of 0 a b 0)
+      (= n 340) ($w_stat_of 0 a b 0x200000)
+      (= n 339) ($w_stat ($w_handle a) b)
+      (= n 344) ($w_names a b)
+      (= n 199) (let z ($w_put 456 1) 0)
+      (= n 41) (let z ($w_more 0 2 0 0 0 0) (let r ($w_did ($w_call 17 -1 a -1 ($w_at 144) 0)) (if (< r 0) r ($w_got 144))))
+      (= n 475) (let h ($w_open a b 0x80 1 2 0) (if (< h 0) h ($w_close h 0)))
+      (= n 92) ($w_flushed a)
+      (= n 154) ($w_write_at a b c d)
+      (= n 201) (let z ($w_put 256 b) ($w_did ($w_call 20 a 6 ($w_at 256) 8 0)))
+      (= n 131) ($w_did ($w_call 19 a 0 0 1 0))
+      (= n 124) ($w_same_rights a b c)
+      (= n 465) ($w_renamed a b d 1)
+      (= n 471) ($w_renamed a b d 0)
+      (= n 128) ($w_renamed 0 a b 1)
+      (= n 472) ($w_removed a b)
+      (= n 10) ($w_removed 0 a)
+      (= n 197) ($w_space b)
+      (= n 73) ($w_did ($w_call 6 a 0 0x8000 0 0))
+      (= n 116) ($w_time a)
+      (= n 500) (if (= ($w_low ($w_call 34 0 a b 2 0)) 0) 0 -5)
+      (= n 46) 0
+      (= n 1) ($w_call 4 a 0 0 0 0)
+      -78))

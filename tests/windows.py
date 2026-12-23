@@ -46,13 +46,14 @@ def main(mw, host, folder, *dirs):
                     if os.path.basename(d.rstrip('/')) == 'conformance-act' or want.split()[0] in ('pass', 'fail'):
                         want, *more = suite.outcome(source)
                     code, out, err = suite.run([mw], source)
-                    if want in ('reject', 'limit') or suite.has_par(source) and code:
+                    granted = want == 'limit' and code == 0 and suite.takes_granted(source)   # nothing is granted here; tests/windows-act.py grants
+                    if want in ('reject', 'limit') and not granted or suite.has_par(source) and code:
                         assert code == 2 and not out, (name, code, err)
                         continue
                     assert code == 0, (name, code, err)
                     pe.check(out)
                     n = f'{len(wanted):05}'
-                    right = suite.expected(source, want, base, more[0] if more else suite.contents(base + '.out'))[0]
+                    right = (3, b'', b'limit\nwhat: grant-missing') if granted else suite.expected(source, want, base, more[0] if more else suite.contents(base + '.out'))[0]
                     wanted.append((os.path.basename(d.rstrip('/')), name, *right))
                     for end, data in (('.exe', out), ('.in', suite.contents(base + '.in'))):
                         with open(f'{tmp}/run/{n}{end}', 'wb') as f:
@@ -72,6 +73,7 @@ def main(mw, host, folder, *dirs):
             n = f'{i:05}'
             got = [codes.get(n), suite.contents(f'{tmp}/back/{n}.out'), suite.contents(f'{tmp}/back/{n}.err')]
             right[0] = str(right[0])
+            if right[2] == b'limit\nwhat: grant-missing': got[2] = b'\n'.join(got[2].split(b'\n')[:2])
             all_of[suite_name] = all_of.get(suite_name, 0) + 1
             good[suite_name] = good.get(suite_name, 0) + (got == right)
             if got != right:

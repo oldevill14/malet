@@ -1,4 +1,4 @@
-(export made told)
+(export made told adapted)
 (note "What compiler/build.sh joins into the compiler mw, and nothing else: a finished program, its ARM64 words with the run-time and the records of its stops, becomes a program for Windows on x86-64. Each word that can be reached is translated by itself; what the words mean is thus decided in one place for both processors, runtime.asm included. A word without a translation here makes the program a limit, never a wrong file.")
 (note "shortcut: the registers were chosen for ARM64, so 12 of 32 have a register here and the rest a place in memory; until speed on x86-64 matters, then code from the rows themselves.")
 (note "What the section of code holds, n being the count of words, made even: the words themselves, 4 bytes each, read as data; for each word 4 bytes, from the place of the word to its translation; the system layer; the translation. A place in the program is always the place of its word: so the records behind a call of stop and the list of calls are found as on ARM64. ret goes through the table.")
@@ -8,7 +8,7 @@
 (const ROOM -160)
 (note "The conditions of ARM64 as those of x86. A subtraction sets the carry the other way round on x86, and its names for the conditions follow that.")
 (const CONDITIONS (seq int 4 5 3 2 8 9 0 1 7 6 13 12 15 14))
-(const TRAP 25)
+(const TRAP 30)
 (fn home ((r int)) int (ensures true) (at HOMES (band r 31)))
 (note "Bytes written in hexadecimal, two digits each, with spaces.")
 (fn hex ((o seq) (s seq)) seq (ensures true)
@@ -311,9 +311,9 @@
 (fn returned ((o seq) (w int) (n int)) seq (ensures true)
   (let p (rm (mem (load o 0 (home (shr w 5))) 1 0x63 1 0 -1 0 (* 4 n)) 1 0x3 0 1))
   (hex p (if (is w 0xfffffc1f 0xd65f0000) "50 c3" "ff e0")))
-(note "A system call: its number stands in the word before. They are entries of the layer, below the bytes that say_number of runtime.asm leaves under sp. Memory is there already, signals are not.")
-(fn system ((o seq) (before int)) seq (ensures true)
-  (let entry (if (= before 0xd2800030) 5 (= before 0xd2800070) 10 (= before 0xd2800090) 15 0))
+(note "A system call: its number stands in the word before. They are entries of the layer, below the bytes that say_number of runtime.asm leaves under sp. Memory is there already, signals are not. The routine sys, whose number stands in x6, calls any function of Windows for compiler/windows.act.")
+(fn system ((o seq) (before int) (windows bool)) seq (ensures true)
+  (let entry (if (= before 0xd2800030) 5 (= before 0xd2800070) 10 (= before 0xd2800090) 15 (and windows (= before 0xaa0603f0)) 25 0))
   (if (= before 0xd28018b0) (hex o "4c 89 fb f9")
       (= before 0xd2800610) (push o 0xf9)
       (= entry 0) o
@@ -347,23 +347,42 @@
       (if (and real falls) (+ depth 1) falls depth real depth (if (> depth 0) (- depth 1) 0))
       (if falls (+ i 1) real to (> depth 0) (at wait (- depth 1)) -1))
     ""))
-(note "The layer between a program and Windows, in the machine code of x86-64. Two digits: a byte. :a is the place a, =a how far it is from behind the four bytes that =a makes; @n the same for word n of the table of the system's functions: 0 GetStdHandle, 1 ReadFile, 2 WriteFile, 3 VirtualAlloc, 4 ExitProcess, 5 GetLastError. First the entries, 5 bytes each: e start, x exit, r read, p write, q more memory, and a trap. Each keeps every register but rax rcx rdx, and x0, which is rbx, holds the answer. The carry is as after a subtraction: 0 is a failure.")
-(note "The stack: 32 bytes for the function called, its fifth argument, a number of our own, then r8 to r11. Storage is reserved whole, 4 GB with 64 KB for the registers below it, and committed in steps of 4 MB, 64 KB ahead of x27. The input is read behind x27 and then widened eight times, so read commits for that first. Error 109 is the end of a pipe, 38 the end of a file.")
+(note "The layer between a program and Windows, in the machine code of x86-64. Two digits: a byte. :a is the place a, =a how far it is from behind the four bytes that =a makes; @n the same for word n of the table of FUNCTIONS. First the entries, 5 bytes each: e start, x exit, r read, p write, q more memory, s any function, and a trap. Each keeps every register but rax rcx rdx, and x0, which is rbx, holds the answer. The carry is as after a subtraction: 0 is a failure.")
+(note "The stack: 32 bytes for the function called, its fifth argument, a number of our own, then r8 to r11. Storage is reserved whole, 4 GB with 64 KB for the registers below it, and committed in steps of 4 MB, 64 KB ahead of x27. The input is read behind x27 and then widened eight times, so read commits for that first. Error 109 is the end of a pipe, 38 the end of a file; a pipe that gives nothing only had an empty message, so b asks again; GetNamedPipeInfo fails for whatever is no pipe, a socket too.")
+(note "A console speaks UTF-16, so p shows and y reads it as such, whatever its code page is, in the free storage 64512 below the registers. p gives at most 8000 bytes at once, cut in front of a letter (i), and answers how many; nothing made or shown of something is a failure. y takes up to 8000 units of a line, and one more when the last is the first half of a letter; Ctrl-Z ends the input where a line begins, which is where the byte in front of the place is 10, or 0 for the first; k drops each CR.")
+(note "s: x0 is the number of a function in the table, x1 the address of its twelve arguments, whether it takes so many or not; behind them it leaves the last error and the place h. h is called by Windows when the program touches memory that is not there: it is given if it was reserved, 64 KB at a time.")
 (const WINDOWS (seq seq
-  "e9=e e9=x e9=r e9=p e9=q cc cccccccccccc "
+  "e9=e e9=x e9=r e9=p e9=q e9=s cccc "
   ":x 4883ec28 4889d9 ff15@4 cc "
-  ":p 4883ec58 4c89442430 4c894c2438 4c89542440 4c895c2448 498b8f50ffffff 4883fb02 7507 498b8f48ffffff 498b57f8 4d8b47f0 4d8d8f40ffffff 48c744242000000000 ff15@2 85c0 0f84=w "
+  ":p 4883ec58 4c89442430 4c894c2438 4c89542440 4c895c2448 498b8f50ffffff 4883fb02 7507 498b8f48ffffff "
+  "49898f40ffffff 498d970004ffff ff15@b 85c0 0f84=o 4d8b47f8 4d8b4ff0 b8401f0000 4939c1 761a 4989c1 "
+  ":i 430fb60408 24c0 3c80 750c 49ffc9 4181f93d1f0000 77e9 "
+  "4c89cb b9e9fd0000 31d2 498d870004ffff 4889442420 c7442428401f0000 ff15@a 85c0 7508 85db 0f85=w "
+  "4189c0 498b8f40ffffff 498d970004ffff 4d8d8f40ffffff 48c744242000000000 ff15@d 85c0 0f84=w 4183bf40ffffff00 7508 85db 0f85=w e9=g "
+  ":o 498b8f40ffffff 498b57f8 4d8b47f0 4d8d8f40ffffff 48c744242000000000 ff15@2 85c0 0f84=w "
   ":n 418b9f40ffffff "
   ":g 4c8b442430 4c8b4c2438 4c8b542440 4c8b5c2448 4883c458 f9 c3 "
   ":w 4c8b442430 4c8b4c2438 4c8b542440 4c8b5c2448 4883c458 f8 c3 "
-  ":r 4883ec58 4c89442430 4c894c2438 4c89542440 4c895c2448 4889e8 4c29f8 48c1e803 490347b8 490347f0 4883c003 493b8760ffffff 7605 e8=q 498b8f58ffffff 498b57f8 4d8b47f0 4d8d8f40ffffff 48c744242000000000 ff15@1 85c0 0f85=n ff15@5 83f86d 7409 83f826 0f85=w 31db e9=g "
+  ":r 4883ec58 4c89442430 4c894c2438 4c89542440 4c895c2448 4889e8 4c29f8 48c1e803 490347b8 490347f0 4883c003 493b8760ffffff 7605 e8=q 498b8f58ffffff 498d970004ffff ff15@b 85c0 0f85=y "
+  ":b 498b8f58ffffff 498b57f8 4d8b47f0 4d8d8f40ffffff 48c744242000000000 ff15@1 85c0 0f84=z "
+  "4183bf40ffffff00 0f85=n 498b8f58ffffff 31d2 4531c0 4531c9 48c744242000000000 ff15@o 85c0 0f85=b e9=n :z ff15@5 83f86d 7409 83f826 0f85=w 31db e9=g "
+  ":y 498b8f58ffffff 498d970004ffff 41b8401f0000 4d8d8f40ffffff 48c744242000000000 ff15@c 85c0 0f84=w 418b9f40ffffff 85db 0f84=y "
+  "410fb7845ffe03ffff 2500fc0000 3d00d80000 0f85=c 498b8f58ffffff 498d945f0004ffff 41b801000000 4d8d8f40ffffff 48c744242000000000 ff15@c 85c0 0f84=w 41039f40ffffff "
+  ":c 498b57f8 0fb642ff 84c0 7404 3c0a 7512 664183bf0004ffff1a 7507 31db e9=g 31c9 31d2 "
+  ":k 39d9 731d 410fb7844f0004ffff ffc1 83f80d 74ec 66418984570004ffff ffc2 ebdf "
+  "85d2 0f84=y 4883ec40 4189d1 b9e9fd0000 31d2 4d8d870004ffff 498b47f8 4889442420 c744242800000100 4889542430 4889542438 ff15@9 4883c440 89c3 85c0 0f84=w e9=g "
   ":q 4883ec58 4c89442430 4c894c2438 4c89542440 4c895c2448 4889c1 48c1e91d 0f85=g 488d14c500004100 6631d2 48b80000000001000000 4839c2 480f47d0 498b8f60ffffff 488d0ccd00000100 4889542428 4829ca 0f86=g 4c01f9 41b800100000 41b904000000 ff15@3 4885c0 0f84=f 488b442428 48c1e803 482d00200000 49898760ffffff e9=g "
   ":f b9f4ffffff ff15@0 4889c1 488d15=t 41b806000000 4c8d4c2428 48c744242000000000 ff15@2 b903000000 ff15@4 "
+  ":s 4881ec98000000 4c89442460 4c894c2468 4c89542470 4c895c2478 498b47f8 4889842480000000 "
+  "488b5020 4889542420 488b5028 4889542428 488b5030 4889542430 488b5038 4889542438 488b5040 4889542440 488b5048 4889542448 488b5050 4889542450 488b5058 4889542458 "
+  "488b08 488b5008 4c8b4010 4c8b4818 4c8d15@0 41ff14da 4889c3 ff15@5 488b8c2480000000 48894160 488d05=h 48894168 "
+  "4c8b442460 4c8b4c2468 4c8b542470 4c8b5c2478 4881c498000000 f9 c3 "
+  ":h 4883ec28 488b01 8138050000c0 7528 488b4828 6631c9 ba00000100 41b800100000 41b904000000 ff15@3 4885c0 7405 83c8ff eb02 31c0 4883c428 c3 "
   ":t 6c696d69740a "
   ":e 4883ec38 31c9 48ba0000010001000000 41b800200000 41b904000000 ff15@3 4885c0 0f84=f 4c8db800000100 4889c1 ba00004100 41b800100000 41b904000000 ff15@3 4885c0 0f84=f 49c78760ffffff00e00700 b9f6ffffff ff15@0 49898758ffffff b9f5ffffff ff15@0 49898750ffffff b9f4ffffff ff15@0 49898748ffffff 4883c430 "))
 (note "The same layer for the system this compiler itself runs on, only to test the translation there: it leaves rubbish in rax rcx rdx, and storage that was not asked for cannot be touched, as on Windows.")
 (const HERE (seq seq
-  "e9=e e9=x e9=r e9=p e9=q cc cccccccccccc "
+  "e9=e e9=x e9=r e9=p e9=q cccccccccc cccc "
   ":x 4889df b801000002 0f05 cc "
   ":p 57 56 4150 4151 4152 4153 4889df 498b77f8 498b57f0 b804000002 0f05 0f82=w 4889c3 "
   ":g 415b 415a 4159 4158 5e 5f b877777777 b977777777 ba77777777 f9 c3 "
@@ -373,8 +392,8 @@
   ":f bf02000000 488d35=t ba06000000 b804000002 0f05 bf03000000 b801000002 0f05 "
   ":t 6c696d69740a "
   ":e 4883ec08 31ff 48be0000010001000000 31d2 41ba42100000 4983c8ff 4531c9 b8c5000002 0f05 0f82=f 4c8db800000100 4889c7 be00004100 ba03000000 b84a000002 0f05 0f82=f 49c78760ffffff00e00700 "))
-(note "Where the names stand in the file: the functions of the system from here on, 8 bytes each, counted from the start of the program in memory; and the section of code.")
-(const TABLE 0x1060)
+(note "Where the table of the functions of the system and the section of code stand, counted from the start of the program in memory.")
+(const TABLE 0x1080)
 (const CODE 0x2000)
 (note "The place of label c in the text of a layer.")
 (fn labelled ((s seq) (c int)) int (ensures (>= result 0))
@@ -412,7 +431,7 @@
     (let jumps (is_branch w))
     (let o (if (= mark 0) begun
                jumps (branch begun code i mode n)
-               (= w 0xd4001001) (system begun (if (= i 0) 0 (at code (- i 1))))
+               (= w 0xd4001001) (system begun (if (= i 0) 0 (at code (- i 1))) windows)
                (is w 0xff9ffc1f 0xd61f0000) (returned begun w n)
                (any begun code i mode n)))
     (let grows (and (> mark 0) (and (= (band w 31) 27) (or (is w 0x3f000000 0xb000000) (is w 0x3f000000 0x11000000)))))
@@ -439,27 +458,39 @@
 (fn up_to ((v int) (step int)) int (ensures true) (* step (/ (+ v (- step 1)) step)))
 (fn numbers ((o seq) (all seq)) seq (ensures true) (loop i 0 (- (len all) 1) ((r o)) (next (le4 r (at all i)))))
 (fn up_even ((o seq)) seq (ensures (= (% (len result) 2) 0)) (if (= (% (len o) 2) 0) o (push o 0)))
-(note "What the system must give the program: the list of libraries, of which there is one, then twice the places of the names of the functions, then the names.")
-(const FUNCTIONS (seq seq "GetStdHandle" "ReadFile" "WriteFile" "VirtualAlloc" "ExitProcess" "GetLastError"))
-(fn wanted () seq (ensures (= (len result) 512))
+(note "What the system must give the program: the list of libraries, then twice the places of the names of the functions, with a 0 behind those of each library, then the names. A function has the same number here, in the table and in compiler/windows.act; the empty names are those zeros.")
+(const FUNCTIONS (seq seq "GetStdHandle" "ReadFile" "WriteFile" "VirtualAlloc" "ExitProcess" "GetLastError" "VirtualFree" "AddVectoredExceptionHandler"
+  "GetCommandLineW" "WideCharToMultiByte" "MultiByteToWideChar" "GetConsoleMode" "ReadConsoleW" "WriteConsoleW" "GetFileType" "GetFileInformationByHandle"
+  "CloseHandle" "DuplicateHandle" "FlushFileBuffers" "LockFile" "SetFileInformationByHandle" "GetFinalPathNameByHandleW" "GetFullPathNameW" "GetSystemTimePreciseAsFileTime" "GetNamedPipeInfo" ""
+  "NtCreateFile" "NtQueryDirectoryFile" "NtSetInformationFile" "RtlDosPathNameToNtPathName_U" "RtlNtStatusToDosError" "NtQuerySecurityObject" "NtSetSecurityObject" ""
+  "BCryptGenRandom" ""))
+(const LIBRARIES (seq seq "KERNEL32.dll" "ntdll.dll" "bcrypt.dll"))
+(const STARTS (seq int 0 26 34))
+(note "In memory: the list from 0x1000, 20 bytes for each library and 20 empty ones, the names of libraries from 0x1050, the table from TABLE, the same again, the names.")
+(fn wanted () seq (ensures (= (len result) 2048))
+  (let size (* 8 (len FUNCTIONS)))
+  (let texts (+ TABLE (* 2 size)))
   (let names (loop i 0 (- (len FUNCTIONS) 1) ((o "") (places ""))
-    (next (up_even (push (append (push (push o 0) 0) (at FUNCTIONS i)) 0)) (push (push places (+ 0x1098 (len o))) 0))
+    (let name (at FUNCTIONS i))
+    (next (if (= (len name) 0) o (up_even (push (append (push (push o 0) 0) name) 0))) (push (push places (if (= (len name) 0) 0 (+ texts (len o)))) 0))
     (seq seq o places)))
-  (let places (push (push (at names 1) 0) 0))
-  (let head (numbers "" (seq int 0x1028 0 0 (+ 0x1098 (len (at names 0))) TABLE 0 0 0 0 0)))
-  (filled (append (append (numbers (numbers head places) places) (at names 0)) "KERNEL32.dll") 512))
+  (let head (loop k 0 (- (len LIBRARIES) 1) ((o "") (n ""))
+    (let from (* 8 (at STARTS k)))
+    (next (numbers o (seq int (+ (+ TABLE size) from) 0 0 (+ 0x1050 (len n)) (+ TABLE from))) (push (append n (at LIBRARIES k)) 0))
+    (append (filled o 80) n)))
+  (filled (append (numbers (numbers (filled head (- TABLE 0x1000)) (at names 1)) (at names 1)) (at names 0)) 2048))
 (note "The file for Windows. It stands at a fixed place in memory, so it needs no list of places to correct. The whole stack is committed at the start: then a function may step over any part of it.")
 (note "shortcut: a fixed place in memory and 8 MB of stack, until a program must be harder to attack or needs more.")
 (fn program ((text seq) (n int)) seq (ensures (= (% (len result) 512) 0))
   (let raw (up_to (len text) 512))
   (let a (hex (numbers (filled "MZ" 60) (seq int 0x40)) "50450000 6486 0200 00000000 00000000 00000000 f000 2300 0b02 0e00"))
-  (let b (numbers a (seq int raw 512 0 (+ CODE (* 8 n)) CODE 0x40000000 1 0x1000 512 6 0 6 0 (+ CODE (up_to (len text) 0x1000)) 512 0)))
-  (let c (numbers (hex b "0300 0081") (seq int 0x800000 0 0x800000 0 0x100000 0 0x1000 0 0 16 0 0 0x1000 40)))
-  (let d (numbers (filled c (+ (len c) 80)) (seq int TABLE 56 0 0 0 0 0 0)))
-  (let e (numbers (append d ".rdata\00\00") (seq int 512 0x1000 512 512 0 0 0 0x40000040)))
-  (let f (numbers (append e ".text\00\00\00") (seq int (len text) CODE raw 1024 0 0 0 0x60000020)))
+  (let b (numbers a (seq int raw 2048 0 (+ CODE (* 8 n)) CODE 0x40000000 1 0x1000 512 6 0 6 0 (+ CODE (up_to (len text) 0x1000)) 512 0)))
+  (let c (numbers (hex b "0300 0081") (seq int 0x800000 0 0x800000 0 0x100000 0 0x1000 0 0 16 0 0 0x1000 80)))
+  (let d (numbers (filled c (+ (len c) 80)) (seq int TABLE (* 8 (len FUNCTIONS)) 0 0 0 0 0 0)))
+  (let e (numbers (append d ".rdata\00\00") (seq int 2048 0x1000 2048 512 0 0 0 0x40000040)))
+  (let f (numbers (append e ".text\00\00\00") (seq int (len text) CODE raw 2560 0 0 0 0x60000020)))
   (let g (append (append (filled f 512) (wanted)) text))
-  (filled g (+ 1024 raw)))
+  (filled g (+ 2560 raw)))
 (note "The file for the system this compiler itself runs on, only for tests.")
 (fn test_program ((text seq) (n int)) seq (ensures true)
   (let all (up_to (+ 4096 (len text)) 16384))
@@ -472,7 +503,28 @@
   (let g (hex f "0c000000 38000000 18000000 02000000 00000100 00000100 2f7573722f6c69622f6c696253797374656d2e422e64796c696200000000000000"))
   (filled (append (filled g 4096) text) all))
 (note "What the compiler says instead of a program that it cannot make.")
-(fn told () seq (ensures true) "limit\0awhy: this program is too large, or it uses par, a capability in main, or start and turn, which are not made for Windows yet\0a")
+(fn told () seq (ensures true) "limit\0awhy: this program is too large, or it uses par, net, or start and turn, which are not made for Windows yet\0a")
+(fn is_here ((s seq) (i int) (w seq)) bool (ensures true)
+  (loop k 0 (- (len w) 1) ((r true)) (done (if (< (+ i k) (len s)) (!= (at s (+ i k)) (at w k)) true) false) (next r)))
+(note "s with every pair of pairs done: where the first stands, the second.")
+(fn exchanged ((s seq) (pairs (seq seq))) seq (ensures true)
+  (loop i 0 (- (len s) 1) ((o "") (skip 0))
+    (let hit (if (or (> skip 0) (and (!= (at s i) 40) (!= (at s i) 32))) -1
+      (loop k 0 (- (/ (len pairs) 2) 1) ((r -1)) (done (is_here s i (at pairs (* 2 k))) (* 2 k)) (next r))))
+    (next (if (> skip 0) o (>= hit 0) (append o (at pairs (+ hit 1))) (push o (at s i)))
+      (if (> skip 0) (- skip 1) (>= hit 0) (- (len (at pairs hit)) 1) 0))))
+(note "compiler/windows.act; build.sh puts it here.")
+(fn system_text () seq (ensures true) "")
+(note "The helpers of a program whose main has capabilities, behind those of Windows, or its start: they call $os, and the few functions that know how macOS names files, or that begin the program, give way to others of the same name. All pairs begin with a bracket or a blank.")
+(fn adapted ((text seq) (front bool)) seq (ensures true)
+  (append (if front (system_text) "") (exchanged text (seq seq
+    "($sys fd mode 0 0 0 0 124)" "($os fd f b 0 0 0 124)"
+    "($stat b fd (+ e 21))" "(shl ($byte (+ e 20)) 12)"
+    "($sys " "($os "
+    " argc argv \22" " ($w_argc 0) ($w_argv 0) \22"
+    "(fn $real (" "(fn $real ((b int) (s seq)) seq (ensures true) ($w_real b s)) (fn $real_there ("
+    "(fn $plugged (" "(fn $plugged ((b int)) int (ensures true) ($w_plugged b)) (fn $plugged_there ("
+    "($join \22error \22 ($digits n))" "(if (= n 92) \22Not a name for a file on this system\22 (if (= n 93) \22it is on a network share, and a journal needs a disk of this machine\22 ($join \22error \22 ($digits n))))"))))
 (note "The program whose words are code; stop and stop_inside are the places in it that a stop calls. Not for windows: the same translation as a program for the system this compiler itself runs on.")
 (fn made ((code seq) (stop int) (stop_inside int) (windows bool)) seq (ensures true)
   (let text (section code stop stop_inside windows))

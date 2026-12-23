@@ -7,7 +7,7 @@
 ```sh
 python3 core/ref.py app.mlt   # tests: ref.py --test app.mlt
 python3 core/ref.py --root . app > all.mlt   # if `use`; then all.mlt
-compiler/build.sh   # makes ./mc ./mt
+compiler/build.sh   # makes ./mc ./mt, and ./mw: the same as ./mc for a Windows .exe
 ./mc < all.mlt > app && chmod +x app && ./app
 ./mt < all.mlt > t && chmod +x t && ./t   # tests
 ```
