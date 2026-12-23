@@ -1080,6 +1080,8 @@ python3 core/ref.py --in compiler/compiler.mlt compiler/compiler.mlt > mc && chm
   Such an executable takes `--grant NAME=VALUE` and `--log FILE` as in section 13, with the same reports and exit codes, and no other option. Its journals (`store` and `--log`) are those of `ref.py`: either can open what the other wrote. After a stop it prints only `stop`, to stderr.
 - **Seed** (`seed/`, the hand-written first compiler): only the core of numbers and, from seed06, text, rows and input/output; no `data`, `match`, `const`, several files or anything later.
 
+After a bare `reject` of the native compiler: `./explain < joined.mlt` (built from `tools/explain.mlt` with `mc`) prints the report of section 14 to stderr, exit 2, the same bytes as `ref.py`. A right program gives `accepted`, exit 0. It judges the whole language and runs nothing: a `stop` or a failing test is not its business. Fix the first fault, then run it again: it reports one fault at a time.
+
 Programs that must compile natively have a `main` without capabilities, or with only `files`, `store`, `clock`, `random` and actors.
 
 ## 18. Parallel work: par

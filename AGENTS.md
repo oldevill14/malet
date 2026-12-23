@@ -57,6 +57,7 @@ python3 tests/std/run.py                       # ไลบรารีพื้�
 python3 tests/fuzz-data.py EXE --seed 1 --count 1500   # สุ่มโปรแกรมที่มี data opt res แถว compare muldiv และหลายไฟล์ เทียบตัวแปลที่แปลแล้ว (EXE) กับตัวรันอ้างอิง
 python3 core/ref.py --in FILE.mlt tools/format.mlt   # จัดหน้าโปรแกรมเป็นรูปเดียว (กฎในข้อ 19 ของคู่มือ) ไฟล์เดิมใน std/ และ compiler/ ยังไม่ได้จัด
 python3 tests/format.py                        # ตัวจัดหน้ากับ .mlt ทุกไฟล์: คำเดิม ผลเดิม รูปเดียว ปฏิเสธถูกที่ ราวหนึ่งนาที แก้ tools/format.mlt เมื่อใดให้รัน
+python3 tests/explain.py EXE [รอบ [เมล็ดสุ่ม]]   # ตัวบอกเหตุผล (tools/explain.mlt ที่แปลแล้ว) กับ ref.py: ทุกกรณีทดสอบ โปรแกรมเรื่องสิทธิ์ที่สร้างขึ้นแบบสุ่ม และโปรแกรมที่ทำให้เสียแบบสุ่ม ต้อง 0 wrong แก้กฎการตรวจหรือคำในรายงานของ ref.py ต้องแก้ tools/explain.mlt ด้วย
 python3 tests/par.py EXE                       # ผู้ช่วยคำนวณของ par: ไม่เหลือโปรเซส ไฟล์ หรือหน่วยความจำ เมื่อตัวใดตัวหนึ่งถูกฆ่า ผลใหญ่ ช่วงใหญ่ และเหตุหยุดของ NAME ที่น้อยที่สุด
 tests/self.sh                                 # ตัวแปลใน compiler/ แปลตัวเอง (จากเมล็ดและจากตัวรันอ้างอิง) แล้วรันทุกชุด
 tests/runtime.sh                              # รูทีนตอนรันจาก compiler/runtime.asm ตรงกับที่อยู่ในตัวแปล และทุกคำสั่งอ่านกลับได้ตรง
