@@ -1,0 +1,4 @@
+(fn main () int (ensures true)
+  (+ 1 (if true 1
+    true (match (Some 1) ((Some n) (done (= n 1) 2) 3) ((None) 4))
+    3)))

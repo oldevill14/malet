@@ -51,8 +51,8 @@ r-if-branch-block.mlt
 what: wrong-count
 where: 3:3 main body
 why: if has 4 parts after it
-want: 3 parts after if: (if C A B), each one expression
-fix: the text at 3:3
+want: an odd number of parts after if, at least 3: (if C A ... ELSE), each one expression; the final ELSE is missing
+fix: add the final ELSE, the value when no condition is true, as the last part of the if at 3:3
 
 r-let-rest-inside-then-more.mlt
 what: bad-form
@@ -1104,3 +1104,157 @@ where: 1:10 A
 why: the first part of seq is (seq int 1), which is not a type
 want: (seq TYPE E ...): the type of one value, then the values
 fix: put the type of the values before (seq int 1) at 1:15, as in (seq int 1 2 3)
+
+s-if-ways-second-value.mlt
+what: divide-by-zero
+where: 4:13 main body
+why: (/ 2 0); z = 0
+want: a divisor that is not 0
+fix: the expression at 4:13
+
+s-if-ways-second-condition.mlt
+what: divide-by-zero
+where: 4:8 main body
+why: (/ 2 0); z = 0
+want: a divisor that is not 0
+fix: the expression at 4:8
+
+s-if-ways-else.mlt
+what: divide-by-zero
+where: 5:5 main body
+why: (/ 3 0); z = 0
+want: a divisor that is not 0
+fix: the expression at 5:5
+
+r-if-ways-four.mlt
+what: wrong-count
+where: 2:3 main body
+why: if has 4 parts after it
+want: an odd number of parts after if, at least 3: (if C A ... ELSE), each one expression; the final ELSE is missing
+fix: add the final ELSE, the value when no condition is true, as the last part of the if at 2:3
+
+r-if-ways-six.mlt
+what: wrong-count
+where: 3:5 main body
+why: if has 6 parts after it
+want: an odd number of parts after if, at least 3: (if C A ... ELSE), each one expression; the final ELSE is missing
+fix: add the final ELSE, the value when no condition is true, as the last part of the if at 3:5
+
+r-if-one-part.mlt
+what: wrong-count
+where: 2:3 main body
+why: if has 1 parts after it
+want: an odd number of parts after if, at least 3: (if C A ... ELSE), each one expression
+fix: the text at 2:3
+
+r-if-no-parts.mlt
+what: wrong-count
+where: 2:3 main body
+why: if has 0 parts after it
+want: an odd number of parts after if, at least 3: (if C A ... ELSE), each one expression; the final ELSE is missing
+fix: add the final ELSE, the value when no condition is true, as the last part of the if at 2:3
+
+r-if-ways-count-before-types.mlt
+what: wrong-count
+where: 2:3 main body
+why: if has 4 parts after it
+want: an odd number of parts after if, at least 3: (if C A ... ELSE), each one expression; the final ELSE is missing
+fix: add the final ELSE, the value when no condition is true, as the last part of the if at 2:3
+
+r-if-ways-second-value-type.mlt
+what: wrong-type
+where: 3:10 main body
+why: "two" is seq
+want: int, the same type as the other branch of if
+fix: the text at 3:10
+
+r-if-ways-second-condition-type.mlt
+what: wrong-type
+where: 3:5 main body
+why: 2 is int
+want: bool for the condition of if
+fix: the text at 3:5
+
+r-if-ways-else-type.mlt
+what: wrong-type
+where: 4:5 main body
+why: false is bool
+want: int, the same type as the other branch of if
+fix: the text at 4:5
+
+r-if-ways-raw-condition.mlt
+what: wrong-type
+where: 3:5 main body
+why: in is raw
+want: bool for the condition of if
+fix: the text at 3:5
+
+r-if-ways-raw-value.mlt
+what: wrong-type
+where: 3:10 main body
+why: in is raw
+want: seq, the same type as the other branch of if
+fix: the text at 3:10
+
+r-if-ways-done-in-condition.mlt
+what: bad-form
+where: 3:31 main body
+why: done ends a function, a test or a loop, and this block gives its value to the form around it
+want: here (if C E REST)
+fix: write (if C E REST) at 3:31, where REST is what follows it in this block
+
+r-if-ways-step-as-value.mlt
+what: bad-form
+where: 3:10 main body
+why: (let x 2) is a step, and here one expression must be
+want: (let NAME E) only in a block; as one expression (let NAME E REST)
+fix: write (let NAME E REST) at 3:10
+
+r-if-ways-done-in-argument.mlt
+what: bad-form
+where: 3:36 main body
+why: done ends a function, a test or a loop, and this block gives its value to the form around it
+want: here (if C E REST)
+fix: write (if C E REST) at 3:36, where REST is what follows it in this block
+
+r-if-ways-refuse-in-condition.mlt
+what: bad-form
+where: 3:13 main body
+why: refuse is not in the last place of the body of a main that takes raw
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, done, check or match
+fix: the text at 3:13
+
+r-if-ways-refuse-in-argument.mlt
+what: bad-form
+where: 3:10 main body
+why: refuse is not in the last place of the body of a main that takes raw
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, done, check or match
+fix: the text at 3:10
+
+r-if-ways-next-in-second.mlt
+what: bad-form
+where: 3:5 main body
+why: (if (= i 1) (next 1) (= i 2) (next 2) (n
+want: the steps of a loop: (let NAME E), (done C E), (try NAME E) or (check NAME RAW COND ELSE), then (next E)
+fix: put the if inside (next E) as the value of one E, or leave the loop with (done C E) before next
+
+r-if-ways-name-of-other-way.mlt
+what: unknown-name
+where: 3:10 main body
+why: a is not visible here
+want: a parameter of this function, a constant declared earlier, or a name made before this place by let, try, check, match, loop or par, inside its block
+fix: the text at 3:10
+
+r-if-ways-capability.mlt
+what: capability-escape
+where: 3:10 main body
+why: now is clock, a capability, and here it would be kept, returned or chosen
+want: a capability only after do, or handed to a parameter of the same type
+fix: the text at 3:10
+
+r-if-ways-capability-first.mlt
+what: capability-escape
+where: 2:20 main body
+why: now is clock, a capability, and here it would be kept, returned or chosen
+want: a capability only after do, or handed to a parameter of the same type
+fix: the text at 2:20

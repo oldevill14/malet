@@ -1,0 +1,4 @@
+(fn main ((in raw)) seq (ensures true)
+  (push (if true "a"
+    true (refuse "no")
+    "c") 1))

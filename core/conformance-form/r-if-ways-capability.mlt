@@ -1,0 +1,5 @@
+(fn main ((now clock) (then clock)) (res int) (ensures true)
+  (let k (if false 1
+    true now
+    3))
+  (Ok 1))

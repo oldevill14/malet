@@ -119,7 +119,7 @@ Strings: printable ASCII and any non-ASCII such as Thai, directly. Escapes are o
 | `(not a)` | bool | bool |
 | `(band a b)` `bor` `bxor` `(shl a n)` `(shr a n)` | int; n in 0..63 | int; `shr` fills with zeros |
 | `(muldiv a b c ROUND)` | int; ROUND is `down` `up` `half_up` `half_even` | a*b/c, rounded once |
-| `(if c a b)` | c bool; a, b same type | else branch is required |
+| `(if c a b)` `(if c1 a1 c2 a2 ... b)` | every c bool; every a and b same type | the a behind the first c that is true, else b; later conditions and other values are not computed. b is required, so the number of parts is odd. Same as `(if c1 a1 (if c2 a2 ... b))` |
 | `(let NAME e)` | step | NAME for the rest of the block |
 | `(done c e)` | step; c bool, e of the block's type | ends the block with e when c |
 | `(try NAME e)` | step; e `(res A)`, the block is `(res B)` | NAME = the Ok value, or ends the block with e's Err |
@@ -924,8 +924,8 @@ reject
 what: wrong-count
 where: 1:32 main body
 why: if has 2 parts after it
-want: 3 parts after if: (if C A B), each one expression
-fix: the text at 1:32
+want: an odd number of parts after if, at least 3: (if C A ... ELSE), each one expression; the final ELSE is missing
+fix: add the final ELSE, the value when no condition is true, as the last part of the if at 1:32
 ```
 Right:
 ```mlt
@@ -1169,7 +1169,7 @@ value 1
 | floats, decimals | int in the smallest unit, `muldiv` |
 | mutation, assignment | new value: `set`, `with`, `mput`, loop accumulators |
 | statement sequence | steps in a row |
-| `else if` chains, `switch`, default arm | `(done c e)` steps, or nested `if`; `match` with every case |
+| `else if` chains, `switch`, default arm | `(if c1 a1 c2 a2 ... b)`, or `(done c e)` steps; `match` with every case |
 | `null` | `(opt T)` |
 | comments | `(note "...")` before a declaration |
 | string `+`, formatting, interpolation | `push` loop, `std/text` |
@@ -1182,15 +1182,15 @@ value 1
 - **Reference runner** (`core/ref.py`): everything in this manual; `par` runs one element after another.
 - **Native compiler** (`compiler/compiler.mlt`, macOS ARM64): data types, rows, `map`, text and several files (join first), including all of `std`. Storage is given back while the program runs. It checks capabilities, `test` and services by all rules and leaves the tests out of the executable. A `main` that takes `files`, `store`, `clock`, `random`, `net`, `term` and actors compiles, and so does a service (`start` and `turn`). For `fetch` and `ask` the executable starts `/usr/bin/curl` of the system, one process for each call, so DEST can be seen in the list of processes: put a secret in BYTES, not in DEST. Ctrl-C, SIGTERM and SIGHUP end that process with the program; after SIGKILL it can go on until WAIT is over. At most 64 `ask` are under way at once, the rest waits in line and its WAIT starts when it is sent. A `main` that takes `gate` gets `limit`, exit 2; run it with `core/ref.py`. `par` uses the cores of the machine when the work is big enough (section 18), also in a service. Build it once, then feed it a program; it writes the executable to stdout:
 ```sh
-(cd seed && ./build.sh seed06) && seed/seed06 < compiler/boot.mlt && ./out < compiler/compiler.mlt > mc1 && chmod +x mc1 && ./mc1 < compiler/compiler.mlt > mc && chmod +x mc
-./mc < joined.mlt > app && chmod +x app && ./app
+compiler/build.sh      # makes ./mc from the seed, in a few seconds
+./mc < joined.mlt > app && chmod +x app && ./app   # a reject: the reason on stderr, exit 2
 ./app --grant disk=/tmp/box --grant by=mali --log /tmp/box.log   # when main has capabilities; --log only if it can create or replace files
 ./app --grant db=/tmp/notes --grant g=gate --grant out=8080      # when it is a service; prints: ready 127.0.0.1:8080
 ```
   Such an executable takes `--grant NAME=VALUE` and `--log FILE` as in section 13, with the same reports and exit codes; a service also `--tick`, `--wait` and `--most`. Its journals (`store` and `--log`) are those of `ref.py`: either can open what the other wrote. After a stop any executable prints `stop` (to stdout when `main` takes no `raw` and no capability, else to stderr), then to stderr the lines `what:` and `where:` of section 14. In a service that drops the round, as with `ref.py`: the request gets 500, the state and the journal stay, and the service goes on. It holds 64 connections at a time; more of them wait until one ends, at most `--wait` for a silent one.
 - **Seed** (`seed/`, the hand-written first compiler): only the core of numbers and, from seed06, text, rows and input/output; no `data`, `match`, `const`, several files or anything later.
 
-After a bare `reject` of the native compiler: `./explain < joined.mlt` (built from `tools/explain.mlt` with `mc`) prints the report of section 14 to stderr, exit 2, the same bytes as `ref.py`. A right program gives `accepted`, exit 0. It judges the whole language and runs nothing: a `stop` or a failing test is not its business. Fix the first fault, then run it again: it reports one fault at a time.
+When `mc` refuses a program it prints the report of section 14 to stderr, exit 2, the same bytes as `ref.py`, and nothing to stdout. It reports one fault at a time: fix it, then run `mc` again. `limit`, exit 2, is no fault: the program is right, but too large for the compiler (one function of more than 1 MB of code, or more than about 128 MB in all) or it has a `main` with `gate`. To judge a program without making an executable, build `tools/explain.mlt` with `mc`: the same report, or `accepted`, exit 0.
 
 Programs that must compile natively have a `main` without capabilities, or with only `files`, `store`, `clock`, `random`, `net`, `term` and actors; or they are services.
 
@@ -1257,16 +1257,17 @@ Right: `(let n (do db size))` as a step, then `(par i 1 3 (+ i n))`.
 
 `python3 core/ref.py --in app.mlt tools/format.mlt > new.mlt` writes the program in its one form and layout (or build it with `mc`: 1 MB in well under a second). The program means the same. There are no options. Besides spaces and line ends it changes three things, which also converts programs written in the older, nested form:
 
-- Where a block may stand, a `let` or `try` that is the last part and has its rest inside it becomes a step, and its rest follows it: `(let a 1 (let b 2 (+ a b)))` becomes `(let a 1) (let b 2) (+ a b)`. `try` only where the step is allowed (section 6). The same for `let`, `done` and `try` among the steps of a loop. Elsewhere, in a branch of `if` or an argument, `let` and `try` keep their rest inside, and that rest is a block. An `if` never becomes a `done`, and a `check` with five parts never one with four: that choice is yours.
+- Where a block may stand, a `let` or `try` that is the last part and has its rest inside it becomes a step, and its rest follows it: `(let a 1 (let b 2 (+ a b)))` becomes `(let a 1) (let b 2) (+ a b)`. `try` only where the step is allowed (section 6). The same for `let`, `done` and `try` among the steps of a loop. Elsewhere, in a branch of `if` or an argument, `let` and `try` keep their rest inside, and that rest is a block. An `if` never becomes a `done`, an `if` inside the last part of another is never joined with it or taken apart, and a `check` with five parts never one with four: that choice is yours.
 - `(and a (and b c))` becomes `(and a b c)`, and the same for `or`. An `and` that is not the last part of the other stays.
 - `)` left over after a complete declaration disappear.
 
 The order of fields and arms stays as you wrote it. The layout:
 
-1. A form that ends within the first 100 characters of its line stands on one line. A Thai vowel or tone mark above or below is a character too. Closing brackets that follow the form count. A form with a step in it never does: each step, and what follows it, has a line of its own.
+1. A form that ends within the first 100 characters of its line stands on one line. A Thai vowel or tone mark above or below is a character too. Closing brackets that follow the form count. A form with a step in it never does: each step, and what follows it, has a line of its own. Nor does an `if` with several ways: each way (a condition and its value) has a line of its own, and so has the last value.
 2. A longer form is broken: its first parts stay on its line, each other part gets a line of its own, 2 spaces further in. What may stay:
    `fn` name, parameters, result type; `let` `try` name and value; `loop` up to the accumulators; `par` `check` the 3 parts before the body; `test` name and fakes; `const` name and value; `match` the value; `data` the name (and a single case); `if` `done` the condition and the next part; a match arm only its pattern; a row `(seq T a b)` the type; any other form as many parts as fit. `requires` always starts a line.
 3. The first part that does not fit starts a line, and so do all after it. Only a part that is too long for a line of its own may start on the line of its parent and be broken there: any part named in rule 2 except the second of `if` `done`; for any other form just its first part (a word or text in such a place always stays). It starts there only after at most 50 characters. Its own parts then stand 2 further in than its parent's, or level with them when it is the last part.
+   In an `if` with several ways a value that does not fit behind its condition gets a line of its own, 2 further in than the conditions.
 4. Chains do not move right: when the third part of a broken `let` `try` `if` `done` is its last and is one of these four again, it starts below its parent, in the same column. The same for `and` in `and` and `or` in `or`.
 5. No line is indented by more than 60 spaces, however deep the program is.
 6. One empty line between top-level forms, but none after a `note`, and none between two forms of one line (unless a note comes between).

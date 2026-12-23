@@ -30,6 +30,8 @@ def block(xs, leave):
         if h == 'if' and leave and DONES:
             made['done'] += 1
             out.append(['done', one(x[1]), one(x[2], leave)])
+            xs = [['if', *x[3:]]] if len(x) > 4 else x[3:]
+            continue
         elif h == 'check' and len(x) == 6 and leave and CHECKS:
             made[h] += 1
             out.append(step([*x[:4], x[5]], leave))
@@ -56,8 +58,8 @@ def one(x, leave=False):
         return x
     if h in ('let', 'try') and n > 3:
         return [h, x[1], one(x[2])] + block(x[3:], leave)
-    if h == 'if' and n == 4:
-        return [h, one(x[1])] + [one(y, leave) for y in x[2:]]
+    if h == 'if' and n >= 4:
+        return [h] + [one(y, leave and (i % 2 == 0 or i == n - 1)) for i, y in enumerate(x[1:], 1)]
     if h == 'check' and n == 6:
         return [h, x[1], one(x[2]), one(x[3])] + [one(y, leave) for y in x[4:]]
     if h == 'match' and n > 2:
@@ -112,7 +114,7 @@ def compare():
 
 
 def long_blocks(exe=None, n=3000):
-    """Blocks of n steps, in a body, in a loop, in a test, and with a res that is used only at the end."""
+    """Blocks of n steps, in a body, in a loop, in a test, and with a res that is used only at the end; an if of n ways."""
     checks = ''.join(f'(check b{i} x (= (len b{i}) 0) "no")\n' for i in range(n))
     row = '(seq int ' + ' '.join(str(i * 7 - n) for i in range(n)) + ')'
     named = '(seq seq ' + ' '.join(f'"k{i}"' for i in range(n)) + ')'
@@ -129,6 +131,9 @@ def long_blocks(exe=None, n=3000):
              f'(const T {named})\n{main}(+ (len T) (at (at T {n - 1}) 4)))': [f'value {n + 57}'],
              f'(fn f ((a int)) seq (ensures true) {sums})\n{main}(at (f 5) {n - 1}))': [f'value {n + 4}'],
              f'(fn main ((x raw)) seq (ensures true)\n{checks}b{n - 1})': ['' if exe else 'output']}
+    ways = ' '.join(f'(= x {i}) "{"k" * (i % 9)}"' for i in range(n))   # one if of n ways, last and as an argument
+    want |= {f'(fn f ((x int)) seq (ensures true) (if {ways} "none"))\n{main}(+ (len (f {n - 1})) (len (f {n}))))': [f'value {(n - 1) % 9 + 4}'],
+             f'(fn f ((x int)) int (ensures true) (len (if {ways} "none")))\n{main}(+ (f {n - 1}) (f {n})))': [f'value {(n - 1) % 9 + 4}']}
     bad = 0
     for src, first in want.items():
         got = [x[0] for x in both(src, b'')] if not exe else [run(exe, src)]

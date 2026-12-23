@@ -1,0 +1,4 @@
+(fn main ((in raw)) seq (ensures true)
+  (if true "a"
+    in "b"
+    "c"))

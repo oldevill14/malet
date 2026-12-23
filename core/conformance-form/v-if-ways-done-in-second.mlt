@@ -1,0 +1,5 @@
+(fn main () int (ensures true)
+  (let r (Some 8))
+  (if false 1
+    true (match r ((Some n) (done (> n 5) 9) n) ((None) 0))
+    3))

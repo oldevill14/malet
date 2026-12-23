@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (len (par i 1 6 (let k (% i 3)) (if (= k 0) "a" (= k 1) "b" "c"))))

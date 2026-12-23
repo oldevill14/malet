@@ -1,0 +1,7 @@
+(fn f ((x int)) (res int) (ensures true)
+  (if (= x 0) (match (Some x) ((Some n) (try y (Ok n)) (Ok (+ y 5))) ((None) (Ok 1)))
+    (= x 1) (match (Some x) ((Some n) (try y (Err int (Fault (code 100) (what "")))) (Ok y)) ((None) (Ok 1)))
+    (match (Some x) ((Some n) (try y (Ok n)) (Ok y)) ((None) (Ok 1)))))
+(fn g ((x int)) int (ensures true) (match (f x) ((Ok v) v) ((Err e) (get e code))))
+(fn main () int (ensures true)
+  (+ (g 0) (g 1)))

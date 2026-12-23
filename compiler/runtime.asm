@@ -51,6 +51,8 @@ const ROW_LISTS_63 1087       ; ROW_LISTS + 63
 
 place PUSH_CODE push 131
 place RESULT_CODE result_at 46
+-place FAR_STUB_CODE far_stub 568
++place FAR_STUB_CODE far_stub 619
 place STOP_CODE stop 80
 -place STOP_INSIDE_CODE stop_inside 472
 +place STOP_INSIDE_CODE stop_inside 523
@@ -160,7 +162,7 @@ widened:
 - bl ?entry
 + bl ?far main_check
 result_at:
-  nop                         ; the compiler puts adr x23 here: the stub of the place that the answer comes from
+  nop                         ; the compiler puts adr x23 here: the stub of the place that the answer comes from, or far_stub
   mov x21, 1                  ; the answer goes to file 1, exit 0
   mov x22, 0
 
@@ -886,8 +888,10 @@ text_what:
   text "what: \00"
 text_where:
   text "\0awhere: \00"
-text_whats:                   ; 16 bytes each
-  text "\00\00\00\00\00\00\00\00\00\00\00\00\00\00\00\00"
+text_whats:                   ; 16 bytes each; what is never 0
+far_stub:
+  word 0                      ; in a program of more than 1 MB the compiler puts here a jump to the stub meant at result_at
+  text "\00\00\00\00\00\00\00\00\00\00\00\00"
   text "index-outside\00"
   text "overflow\00\00\00\00\00\00\00\00"
   text "divide-by-zero\00"

@@ -114,8 +114,8 @@ r-if-without-else.mlt
 what: wrong-count
 where: 1:32 main body
 why: if has 2 parts after it
-want: 3 parts after if: (if C A B), each one expression
-fix: the text at 1:32
+want: an odd number of parts after if, at least 3: (if C A ... ELSE), each one expression; the final ELSE is missing
+fix: add the final ELSE, the value when no condition is true, as the last part of the if at 1:32
 
 r-if-wrong-case.mlt
 what: unknown-function

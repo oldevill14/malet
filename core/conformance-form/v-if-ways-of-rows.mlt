@@ -1,0 +1,3 @@
+(fn f ((s seq) (n int)) seq (ensures true) (if (= n 0) s (= n 1) (push s 1) (= n 2) (push (push s 1) 2) "abcd"))
+(fn main () int (ensures true)
+  (+ (len (f "ab" 1)) (len (push (f "" 1) 0))))

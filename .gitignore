@@ -6,6 +6,7 @@ seed/seed05
 seed/seed06
 seed/out
 seed/*.new
+/mc
 __pycache__/
 .DS_Store
 .omc/

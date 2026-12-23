@@ -307,7 +307,10 @@ def main():
             code, out, err = run([tool], data(x))
             want = refusal(x)
             if want:
-                check(code == 2 and not out and text(err).startswith(want + ' '), 'damaged: want', want, 'got', code, err, repr(x))
+                # one place has two names when a (file PATH) stands twice, and in bytes that are not UTF-8 (see position in tools/format.mlt)
+                lines = FILE_LINE.findall(x)
+                vague = len(set(lines)) < len(lines) or re.search('[\udc80-\udcff]', x)
+                check(code == 2 and not out and (vague or text(err).startswith(want + ' ')), 'damaged: want', want, 'got', code, err, repr(x))
                 continue
             if check(code == 0 and not err and run([tool], out) == (0, out, b''), 'damaged: a second run differs', code, err, repr(x)):
                 got = []

@@ -6,6 +6,7 @@ With --form every program has its steps in a row, try as a step of loops, fields
 several parts, reserved words and names of functions as local names, and ) left over; many have rows written directly, also as
 constants, and a main that takes raw, which check opens as a step of blocks and loops and as one expression.
 With --ways conditions are and, or, not and let in each other, whose boxes are made on some ways only.
+With --form or --ways many an if has several ways.
 Usage: fuzz-data.py EXE [--seed N] [--count N] [--par] [--form] [--ways] [--core DIR]   Exit 1 when a program disagrees."""
 import argparse, os, random, re, subprocess, sys, tempfile, time
 from collections import Counter
@@ -186,6 +187,9 @@ class Gen:
         after = r.choice([c, f'(if (> (compare {a} {c}) {r.choice(["0", "-1"])}) {a} {c})', self.change(c, t, inner + [(c, t)], 2)])
         return f'(let {a} {v} (let {c} {self.change(a, t, inner, 3)} {after}))'
 
+    def more_ways(self, e, t):   # of an if, behind its first
+        return ''.join(f'{e("bool", 2)} {e(t, 2)} ' for _ in range(self.r.choice([0, 0, 1, 1, 2, 4]))) if A.form or A.ways else ''
+
     def expr(self, t, env, d):
         r = self.r
         if d <= 0 or t == 'raw': return self.leaf(t, env)
@@ -197,9 +201,9 @@ class Gen:
         if A.par and (t == 'seq' or t[0] == 'seq') and r.random() < .3: return self.par('int' if t == 'seq' else t[1], env, d - 1)[0]
         e = lambda y, k=1: self.expr(y, env, d - k)
         if A.ways and t == 'bool' and r.random() < .7: return self.cond(env, r.randint(1, min(d, 4)))
-        if A.ways and r.random() < .25: return f'(if {self.cond(env, r.randint(1, min(d, 4)))} {e(t)} {e(t)})'
+        if A.ways and r.random() < .25: return f'(if {self.cond(env, r.randint(1, min(d, 4)))} {e(t)} {self.more_ways(e, t)}{e(t)})'
         k = r.randrange(16)
-        if k == 0: return f'(if {e("bool")} {e(t)} {e(t)})'
+        if k == 0: return f'(if {e("bool")} {e(t)} {self.more_ways(e, t)}{e(t)})'
         if k == 1:
             y = self.type()
             inner = list(env); v = e(y); n = self.bind(y, inner)
@@ -421,6 +425,7 @@ def reformed(src, r):
         if isinstance(x, str): return new.get(x, x)
         x, h = [go(y) for y in x], ref.head(x)
         if h in ('and', 'or') and ref.head(x[2]) == h: x = x[:2] + x[2][1:]
+        if h == 'if' and ref.head(x[-1]) == h and r.random() < .7: x = x[:-1] + x[-1][1:]
         k = 2 if h in ('with', 'match') else 1 if re.search(r'(^|\.)[CT][0-9]+$', h) and all(isinstance(y, list) and len(y) == 2 and isinstance(y[0], str) for y in x[1:]) else 0
         return x[:k] + r.sample(x[k:], len(x) - k) if k else x
     out = ''
@@ -432,9 +437,9 @@ def reformed(src, r):
     return out
 
 
-def new_forms(x):   # how many check steps, and rows written directly, a program has
+def new_forms(x):   # how many check steps, rows written directly, and ifs of several ways a program has
     if isinstance(x, str): return Counter()
-    n = Counter({'check steps': ref.head(x) == 'check' and len(x) == 5, 'rows': ref.head(x) == 'seq' and len(x) > 2, 'constant rows': ref.head(x) == 'const' and ref.head(x[2]) == 'seq' if len(x) > 2 else 0})
+    n = Counter({'check steps': ref.head(x) == 'check' and len(x) == 5, 'rows': ref.head(x) == 'seq' and len(x) > 2, 'ifs of several ways': ref.head(x) == 'if' and len(x) > 4, 'constant rows': ref.head(x) == 'const' and ref.head(x[2]) == 'seq' if len(x) > 2 else 0})
     return sum(map(new_forms, x), n)
 
 
@@ -482,7 +487,7 @@ if __name__ == '__main__':
     with ProcessPoolExecutor(3) as pool:
         for r in pool.map(one, range(A.seed * 1000000, A.seed * 1000000 + A.count), chunksize=20):
             total[r[0]] += 1
-            if A.form and r[0] in ('value', 'output', 'refuse', 'stop'): new += new_forms(ref.read(r[4]))
+            if (A.form or A.ways) and r[0] in ('value', 'output', 'refuse', 'stop'): new += new_forms(ref.read(r[4]))
             if r[0] == 'mismatch': bad.append(r)
             if r[0] == 'slow': print(f"slow {r[1]}: ref.py needs more than 20 s, compiled={r[3]!r}")
     print(f'fuzz-data seed={A.seed} count={A.count}: {dict(sorted(total.items()))}' + (f' new forms in those that run: {dict(new)}' if new else ''))

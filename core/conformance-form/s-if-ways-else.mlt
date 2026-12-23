@@ -1,0 +1,5 @@
+(fn main () int (ensures true)
+  (let z 0)
+  (if (= z 1) 1
+    (= z 2) 2
+    (/ 3 z)))

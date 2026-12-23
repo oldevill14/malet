@@ -11,13 +11,11 @@
 สร้างตัวแปลก่อน จากโฟลเดอร์รากของโปรเจกต์ บน macOS ARM64 ใช้เวลาไม่กี่วินาที:
 
 ```sh
-(cd seed && ./build.sh seed06)
-seed/seed06 < compiler/boot.mlt && mv out boot     # เมล็ดแปลตัวแปลรุ่นตั้งต้น
-./boot < compiler/compiler.mlt > mc && chmod +x mc   # รุ่นตั้งต้นแปลตัวแปล
+compiler/build.sh                                  # สร้างตัวแปล ./mc จากเมล็ด
 ./mc < tools/join-joined.mlt > join && chmod +x join # เครื่องมือรวมไฟล์
 ```
 
-แล้วรวมไฟล์ แปล และใช้ ไม่ต้องมีไพธอน:
+แล้วรวมไฟล์ แปล และใช้ ไม่ต้องมีไพธอน ถ้าโปรแกรมถูกปฏิเสธ `mc` บอกว่าผิดที่ใดและแก้อย่างไร:
 
 ```sh
 ./join --grant root=. --grant out=term --grant start=examples/food/app > app.mlt

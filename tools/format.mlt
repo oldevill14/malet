@@ -262,7 +262,13 @@
         (if (and (= place TAIL) (= (get f then) ENDED)) STEP (get f gives)))))
       (part (+ (get f part) 1)))))
 
-(note "What happens to each word. KEPT; DROPPED; STEP_END: kept, and the next part starts a line. Any other number is the index of a ) to write after the word, which ends a step too.")
+(note "Is i the ( of an if with several ways, five parts or more after the first word?")
+(fn has_ways ((s seq) (t seq) (i int)) bool
+  (requires (>= i 0))
+  (ensures true)
+  (and (is s t (+ i 1) "if") (= (parts_of t i) 5)))
+
+(note "What happens to each word. KEPT; DROPPED; STEP_END: the end of a step or of a way of an if; kept, and the next part starts a line. Any other number is the index of a ) to write after the word, which ends a step too.")
 (const KEPT 0)
 (const DROPPED 1)
 (const STEP_END 2)
@@ -276,10 +282,12 @@
         (Form (open 0) (special 0) (gives TOP) (then TOP) (undone false) (part 0)))))
     (let c (at s (word t i START))
     (let f (at forms depth)
-    (let place (place_in f)
     (let close (word t i CLOSE)
     (let n (if (= c 40) (parts_of t i) 0)
     (let last (and (> depth 0) (= (+ close 1) (word t (get f open) CLOSE)))
+    (let way (and (and (> depth 0) (and (!= c 41) (not last)))
+        (and (>= (get f part) 2) (has_ways s t (get f open))))
+    (let place (if (and way (= (% (get f part) 2) 1)) PART (place_in f))
     (let apart (and (= c 40) (comes_apart s t i n place last))
     (let step (and (and (= c 40) (or (= place BLOCK) (or (= place BODY) (= place STEP))))
         (or (and (= n 4) (is s t (+ i 1) "check"))
@@ -293,7 +301,7 @@
           (if (and (get f undone) (!= (get f gives) ENDED))
             (set (set marks i KEPT) (second_end t (get f open)) KEPT)
             marks))
-          (if step (set marks close STEP_END)
+          (if (or step (and way (= (% (get f part) 2) 0))) (set marks close STEP_END)
           (if apart (set (set marks close DROPPED) (second_end t i) close)
           (if joins (set (set (set marks close DROPPED) i DROPPED) (+ i 1) DROPPED) marks))))
         (if (= c 40) (+ depth 1) (if (and (= c 41) (> depth 0)) (- depth 1) depth))
@@ -302,9 +310,9 @@
         (if (!= c 40) counted
         (let inner (form_at s t i n place apart)
         (if (< (+ depth 1) (len counted)) (set counted (+ depth 1) inner)
-          (push counted inner))))))))))))))))))
+          (push counted inner)))))))))))))))))))
 
-(note "The words that are left. After a step there is a gap in the one line, wider than any line, so that no form with a step in it fits on a line.")
+(note "The words that are left. After a step, and after each way of an if with several, there is a gap in the one line, wider than any line, so that no form with one in it fits on a line.")
 (fn rewrite ((s seq) (t seq) (marks seq)) seq
   (requires (= (len marks) (count_of t)))
   (ensures true)
@@ -327,7 +335,7 @@
     ((Broken place why) (Broken (place place) (why why)))))
 
 (note "How a form is broken: room is the number of parts after the first word that may stand on its first line, firm the number of those that start there even when they take several lines.")
-(note "A last part whose chain is that of its parent, and not 0, stands below its parent, not further right. In CONTROL only the third part does: any other follows steps, or is the value of one.")
+(note "A last part whose chain is that of its parent, and not 0, stands below its parent, not further right. In CONTROL only the third part does: any other follows steps or ways, or is the value of one. In CONTROL room MANY says that the parts come in pairs, as the ways of an if.")
 (data Shape (Shape (room int) (firm int) (chain int)))
 (const CONTROL 1)
 (const MATCH 4)
@@ -337,6 +345,7 @@
   (ensures (<= (get result firm) (get result room)))
   (let h (+ i 1)
   (if (or (is s t h "let") (is s t h "try")) (Shape (room 2) (firm 2) (chain CONTROL))
+  (if (has_ways s t i) (Shape (room MANY) (firm 1) (chain CONTROL))
   (if (or (is s t h "if") (is s t h "done")) (Shape (room 2) (firm 1) (chain CONTROL))
   (if (is s t h "and") (Shape (room MANY) (firm 1) (chain 2))
   (if (is s t h "or") (Shape (room MANY) (firm 1) (chain 3))
@@ -350,7 +359,7 @@
     (let end (word t i CLOSE)
     (let one (and (< (+ i 3) end) (= (+ (word t (+ i 3) CLOSE) 1) end))
       (Shape (room (if one 2 1)) (firm (if one 2 1)) (chain 0))))
-    (Shape (room MANY) (firm 1) (chain 0))))))))))))))
+    (Shape (room MANY) (firm 1) (chain 0)))))))))))))))
 
 (note "A form that takes several lines, while its parts are written. below is the column of a part on a line of its own, linked that of a chained part, tail the number of ) that follow the form directly, part how many parts are written, open whether the next one may stand on the same line.")
 (data Frame
@@ -396,10 +405,12 @@
       (if form (shape_of s t i) (Shape (room 0) (firm 0) (chain 0))))
   (let chained (and (and last (or (!= (get of chain) CONTROL) (= p 3)))
       (and (!= (get shape chain) 0) (= (get shape chain) (get of chain))))
-  (let under (if chained (get f linked) (get f below))
+  (let ways (and (= (get of chain) CONTROL) (= (get of room) MANY))
+  (let starts_way (and ways (and (> p 1) (= (% p 2) 1))))
+  (let under (if chained (get f linked) (+ (get f below) (if (and ways (= (% p 2) 0)) 2 0)))
   (let fits (<= (+ start wide) WIDTH)
   (let here (or (= p 0)
-      (and (and (get f open) (<= p (get of room)))
+      (and (and (and (get f open) (not starts_way)) (<= p (get of room)))
       (and (not (is s t (+ i 1) "requires"))
         (or fits
           (and (and (<= p (get of firm)) (<= start HALF))
@@ -408,9 +419,9 @@
   (let flat (or (not form) (<= (+ starts wide) WIDTH))
   (let below (if here (if last (get f below) (+ (get f below) 2)) (+ starts 2))
     (Spot (lines (if here 0 1)) (column starts) (flat flat)
-      (outer (with f (part (+ p 1)) (open (and here flat))))
+      (outer (with f (part (+ p 1)) (open (and (or here starts_way) flat))))
       (inner (frame close shape below (if here below starts)
-        (if last (+ (get f tail) 1) 0))))))))))))))))))))
+        (if last (+ (get f tail) 1) 0))))))))))))))))))))))
 
 (note "Appends lines line ends and then spaces up to column.")
 (fn move ((out seq) (lines int) (from int) (column int)) seq

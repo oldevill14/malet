@@ -310,3 +310,44 @@ r-row-const-value-type.mlt reject
 v-seq-in-every-place.mlt value 25
 r-row-first-part-is-row.mlt reject
 r-row-const-first-part-is-row.mlt reject
+v-if-ways-first.mlt value 1
+v-if-ways-second.mlt value 2
+v-if-ways-else.mlt value 3
+v-if-ways-in-order.mlt value 1234
+v-if-ways-same-as-nested.mlt value 0
+v-if-ways-skips-later-conditions.mlt value 1
+v-if-ways-skips-other-values.mlt value 2
+v-if-ways-as-argument.mlt value 21
+v-if-ways-in-ways.mlt value 6
+v-if-ways-of-rows.mlt value 5
+v-if-ways-in-contract.mlt value 1
+v-if-ways-done-in-second.mlt value 9
+v-if-ways-try-in-each.mlt value 105
+v-if-ways-in-final.mlt value 30
+v-if-ways-in-next.mlt value 24
+v-if-ways-res-used-in-last.mlt value 4
+v-if-ways-in-par.mlt value 6
+f-if-ways-refuse-second.mlt refuse
+f-if-ways-refuse-else.mlt refuse
+s-if-ways-second-value.mlt stop
+s-if-ways-second-condition.mlt stop
+s-if-ways-else.mlt stop
+r-if-ways-four.mlt reject
+r-if-ways-six.mlt reject
+r-if-one-part.mlt reject
+r-if-no-parts.mlt reject
+r-if-ways-count-before-types.mlt reject
+r-if-ways-second-value-type.mlt reject
+r-if-ways-second-condition-type.mlt reject
+r-if-ways-else-type.mlt reject
+r-if-ways-raw-condition.mlt reject
+r-if-ways-raw-value.mlt reject
+r-if-ways-done-in-condition.mlt reject
+r-if-ways-step-as-value.mlt reject
+r-if-ways-done-in-argument.mlt reject
+r-if-ways-refuse-in-condition.mlt reject
+r-if-ways-refuse-in-argument.mlt reject
+r-if-ways-next-in-second.mlt reject
+r-if-ways-name-of-other-way.mlt reject
+r-if-ways-capability.mlt reject
+r-if-ways-capability-first.mlt reject

@@ -1,0 +1,2 @@
+(fn main ((in raw)) seq (ensures true)
+  (if false "a" true (refuse "two") (refuse "else")))

@@ -7,10 +7,10 @@
 ```sh
 python3 core/ref.py app.mlt   # tests: ref.py --test app.mlt
 python3 core/ref.py --root . app > all.mlt   # if `use`; then all.mlt
-(cd seed && ./build.sh seed06) && seed/seed06 < compiler/boot.mlt && ./out < compiler/compiler.mlt > mc1 && chmod +x mc1 && ./mc1 < compiler/compiler.mlt > mc && chmod +x mc
+compiler/build.sh   # makes ./mc
 ./mc < all.mlt > app && chmod +x app && ./app
 ```
-Grant each capability/actor parameter as `--grant PARAM=VALUE`: `me=term by=ann g=gate db=FILE disk=DIR out=PORT`; if the program creates or replaces files, also `--log FILE` outside DIR. Same for the compiled one. `mc` says only `reject`: run `ref.py` for the reason.
+Grant each capability/actor parameter as `--grant PARAM=VALUE`: `me=term by=ann g=gate db=FILE disk=DIR out=PORT`; if the program creates or replaces files, also `--log FILE` outside DIR. Same for the compiled one. On a reject `mc` gives the reason, as `ref.py` does.
 
 ## Shape
 
@@ -40,7 +40,7 @@ A named `res` must be used. Comment: `(note "text")` before a declaration.
 |---|---|
 | `+ - * / % < <= > >=` a b | exactly two ints |
 | `= !=` a b | int, bool; else `(compare a b)`: -1 0 1 |
-| `if` c then else; `and or` 2+; `not` b | |
+| `if` c a else; `if` c1 a1 c2 a2 ... else; `and or` 2+; `not` b | first true c wins |
 | `len` x; `at` row i; `push` row v; `set` row i v | new row |
 | `mput` m k v; `mget` m k (opt); `mdel` m k | maps |
 | `mkey` m i; `at` m i | i-th key; value |
@@ -106,7 +106,7 @@ pass 1 tests, 3 faults
 
 ## Failures
 
-`reject`, `stop` (overflow, bad index, false contract), `limit` (no grant). `ref.py` shows where and a fix. A branch of `if`, five-part `check` or `match` arm: only arms take steps; elsewhere nest `(let x e rest)`.
+`reject`, `stop` (overflow, bad index, false contract), `limit` (no grant). `ref.py` and `mc` show where and a fix. A branch of `if`, five-part `check` or `match` arm: only arms take steps; elsewhere nest `(let x e rest)`.
 
 ## Ten common mistakes
 

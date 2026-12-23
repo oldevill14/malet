@@ -1141,7 +1141,7 @@
   (if (or (or (= h AT) (= h PUSH))
       (or (or (= h GET) (= h ERR)) (or (or (= h MGET) (= h MDEL)) (or (= h MKEY) (= h COMPARE)))))
     2
-  (if (or (= h IF) (or (= h SET) (= h MPUT))) 3
+  (if (or (= h SET) (= h MPUT)) 3
   (if (or (= h MULDIV) (= h PAR)) 4 (if (= h CHECK) 5 -1)))))))
 
 (note "The form of the word h in FORMS, empty when it has none.")
@@ -1157,11 +1157,32 @@
   (ensures true)
   (let h (word g (+ x 1))
   (let i (id g (+ x 1))
-  (let form (if (= i IF) "(if C A B), each one expression"
-      (if (or (= i LEN) (or (= i AT) (= i PUSH))) "" (form_of h)))
+  (let form (if (or (= i LEN) (or (= i AT) (= i PUSH))) "" (form_of h))
     (deny g w x "wrong-count" (say "\01 has \02 parts after it" h (number (- (parts g x) 1)) "")
       (say "\01 parts after \02\03" (number k) h (if (= (len form) 0) "" (join ": " form)))
       "")))))
+
+(note "An if with n parts after it, too few or without its ELSE.")
+(fn if_wrong ((g Text) (w World) (x int) (n int)) World
+  (ensures true)
+  (let want "an odd number of parts after if, at least 3: (if C A ... ELSE), each one expression"
+  (let even (= (% n 2) 0)
+    (deny g w x "wrong-count" (say "if has \01 parts after it" (number n) "" "")
+      (if even (join want "; the final ELSE is missing") want)
+      (if even
+        (say "add the final ELSE, the value when no condition is true, as the last part of the if at \01"
+          (spot g x)
+          ""
+          "")
+        "")))))
+
+(note "The rest of an if whose values have type t: its ELSE at x, or a condition there and its value, and then the rest.")
+(fn ck_else ((g Text) (x int) (tail int) (t int)) seq
+  (ensures true)
+  (let y (after g x)
+    (if (= (id g y) -2) (sub x tail t K_N_ELSE 0)
+      (join (sub x 0 T_BOOL K_N_IF 0)
+        (join (sub y tail t K_N_ELSE 0) (does K_ELSE (after g y) tail 0 0))))))
 
 (fn ck_word ((g Text) (w World) (x int)) Out
   (ensures true)
@@ -1804,7 +1825,9 @@
   (if (or (>= h PLUS) (and (>= h BAND) (<= h SHR)))
     (go w (join (need a T_INT) (join (need b T_INT) (give (if (>= h LESS) T_BOOL T_INT)))))
   (if (= h NOT) (go w (join (need a T_BOOL) (give T_BOOL)))
-  (if (= h IF) (go w (join (sub a 0 T_BOOL K_N_IF 0) (join (ck b tail) (does K_ELSE c tail 0 0))))
+  (if (= h IF)
+    (if (or (< n 3) (= (% n 2) 0)) (go (if_wrong g w x n) "")
+      (go w (join (sub a 0 T_BOOL K_N_IF 0) (join (ck b tail) (does K_ELSE c tail 0 0)))))
   (if (or (= h CHECK) (= h PAR))
     (let w2 (fresh g w a 1)
     (if (not (fine w2)) (go w2 "")
@@ -2853,7 +2876,7 @@
             "")
           "")
         ""))
-  (if (= k K_ELSE) (go w (sub x a ret K_N_ELSE 0))
+  (if (= k K_ELSE) (go w (ck_else g x a ret))
   (if (= k K_BLOCK) (ck_block g w x a b c)
   (if (= k K_DONED) (ck_doned g w x a b c ret)
   (if (= k K_BOUND) (ck_bound g w x a b c ret)
@@ -3022,24 +3045,31 @@
       (say "fix: \01\0a" (if (= (len (get f fix)) 0) (join "the text at " where) (get f fix)) ""
         ""))))
 
+(note "The report for a source, or nothing when it is right. The compiler asks for it too, see compiler/build.sh.")
+(fn why ((bytes seq)) seq
+  (ensures true)
+  (let start (+ (+ (len WORDS) (len BUILT)) 1))
+  (let r (read (join (push WORDS 10) (join BUILT bytes)) start))
+  (let g0 (Text (s (get r s)) (top start) (t (get r t)) (ids (get r ids))))
+  (let first (loop i 0 (count g0) ((none 0))
+      (done (or (= i (count g0)) (>= (from g0 i) start)) i)
+      (next none)))
+  (let wrong (if (and (= (len (get (get r fail) what)) 0) (suspect g0 first))
+      (unbalanced g0 first)
+      (get r fail)))
+  (done (> (len (get wrong what)) 0) (report g0 wrong "" ""))
+  (let g (with g0 (t (pair_up g0))))
+  (let w (judge g first))
+  (let f (get w bad))
+  (done (= (len (get f what)) 0) "")
+  (report g f (if (= (get w here) 0) "" (push (word g (get w here)) 58))
+    (if (< (get w fn_at) 0) ""
+      (if (= (len (get w part)) 0) (join " " (word g (get w fn_at)))
+        (say " \01 \02" (word g (get w fn_at)) (get w part) "")))))
+
 (fn main ((input raw)) seq
   (ensures true)
-  (check bytes input true
-    (let start (+ (+ (len WORDS) (len BUILT)) 1)
-    (let r (read (join (push WORDS 10) (join BUILT bytes)) start)
-    (let g0 (Text (s (get r s)) (top start) (t (get r t)) (ids (get r ids)))
-    (let first (loop i 0 (count g0) ((none 0))
-        (done (or (= i (count g0)) (>= (from g0 i) start)) i (next none)))
-    (let wrong (if (and (= (len (get (get r fail) what)) 0) (suspect g0 first))
-        (unbalanced g0 first)
-        (get r fail))
-    (if (> (len (get wrong what)) 0) (refuse (report g0 wrong "" ""))
-    (let g (with g0 (t (pair_up g0)))
-    (let w (judge g first)
-    (let f (get w bad)
-    (if (= (len (get f what)) 0) "accepted\0a"
-      (refuse (report g f (if (= (get w here) 0) "" (push (word g (get w here)) 58))
-        (if (< (get w fn_at) 0) ""
-        (if (= (len (get w part)) 0) (join " " (word g (get w fn_at)))
-          (say " \01 \02" (word g (get w fn_at)) (get w part) "")))))))))))))))
-    (refuse "")))
+  (check bytes input true (refuse ""))
+  (let report (why bytes))
+  (done (> (len report) 0) (refuse report))
+  "accepted\0a")

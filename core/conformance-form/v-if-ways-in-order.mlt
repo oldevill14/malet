@@ -1,0 +1,4 @@
+(fn f ((n int)) int (ensures true)
+  (if (< n 10) 1 (< n 20) 2 (< n 30) 3 4))
+(fn main () int (ensures true)
+  (+ (+ (* 1000 (f 5)) (* 100 (f 15))) (+ (* 10 (f 25)) (f 35))))

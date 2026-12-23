@@ -805,7 +805,7 @@ def ck_any(x, seen, fns, tail):
 
     def need(k):
         if len(a) != k:
-            raise Reject('wrong-count', x, f'{h} has {len(a)} parts after it', f'{k} parts after {h}' + (f': {FORMS[h]}' if h in NEW else ': (if C A B), each one expression' if h == 'if' else ''))
+            raise Reject('wrong-count', x, f'{h} has {len(a)} parts after it', f'{k} parts after {h}' + (f': {FORMS[h]}' if h in NEW else ''))
 
     def sub(y, wanted=None, note='', tail=0):
         n, t = ck(y, seen, fns, tail)
@@ -855,10 +855,19 @@ def ck_any(x, seen, fns, tail):
         need(1)
         return node(x, 'not', sub(a[0], 'bool')[0]), 'bool'
     if h == 'if':
-        need(3)
-        c = sub(a[0], 'bool', ' for the condition of if')[0]
-        left, t = sub(a[1], tail=tail)
-        return node(x, 'if', c, left, sub(a[2], t, ', the same type as the other branch of if', tail)[0]), t
+        if len(a) < 3 or len(a) % 2 == 0:
+            even = len(a) % 2 == 0
+            raise Reject('wrong-count', x, f'if has {len(a)} parts after it', 'an odd number of parts after if, at least 3: (if C A ... ELSE), each one expression'
+                         + '; the final ELSE is missing' * even, f'add the final ELSE, the value when no condition is true, as the last part of the if at {at(x.pos)}' if even else None)
+        ways, t = [], None
+        for c, y in zip(a[::2], a[1::2]):
+            c = sub(c, 'bool', ' for the condition of if')[0]
+            y, t = sub(y, t, ', the same type as the other branch of if', tail)
+            ways.append((c, y))
+        n = sub(a[-1], t, ', the same type as the other branch of if', tail)[0]
+        for c, y in reversed(ways):   # (if C1 A C2 B ELSE) is (if C1 A (if C2 B ELSE))
+            n = node(x, 'if', c, y, n)
+        return n, t
     if h == 'check':
         n = fresh(a[0], seen)
         v = sub(a[1], 'raw')[0]

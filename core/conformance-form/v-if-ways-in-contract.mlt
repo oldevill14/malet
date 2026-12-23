@@ -1,0 +1,6 @@
+(fn f ((n int)) int
+  (requires (if (= n 0) false (= n 1) true (> n 5)))
+  (ensures (if (= n 1) (= result 1) (= n 6) (= result 2) false))
+  (if (= n 1) 1 2))
+(fn main () int (ensures true)
+  (+ (f 1) (- (f 6) 2)))

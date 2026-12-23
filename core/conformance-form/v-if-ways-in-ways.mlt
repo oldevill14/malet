@@ -1,0 +1,5 @@
+(fn main () int (ensures true)
+  (let n 5)
+  (if (if (= n 1) true (= n 2) true false) 1
+    (= n 5) (if (= n 3) 4 (= n 4) 5 6)
+    7))

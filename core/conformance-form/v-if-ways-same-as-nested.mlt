@@ -1,0 +1,4 @@
+(fn a ((n int)) int (ensures true) (if (< n 0) -1 (= n 0) 7 (= (% n 3) 0) (* n 2) (+ n 1)))
+(fn b ((n int)) int (ensures true) (if (< n 0) -1 (if (= n 0) 7 (if (= (% n 3) 0) (* n 2) (+ n 1)))))
+(fn main () int (ensures true)
+  (loop i -5 20 ((wrong 0)) (next (+ wrong (if (= (a i) (b i)) 0 1)))))

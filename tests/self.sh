@@ -60,6 +60,19 @@ for from in "$src" "$tmp/checking.mlt"; do
 done
 python3 tests/par.py "$tmp/G2"
 
+# the compiler with the reasons in it: the same executables, the reports of ref.py, programs of more than 1 MB
+compiler/build.sh "$tmp/mc"
+"$tmp/mc" <"$src" | cmp - "$tmp/G2"
+python3 tests/explain.py "$tmp/mc" 2000 </dev/null
+python3 tests/large.py "$tmp/mc" </dev/null
+# and with the long way to every stop in programs of every size
+sed 's/(if (> (len near_enough) 0) (executable near_enough)/(if false ""/; s/(if (<= base (REACH)) (set code/(if false (set code/' "$tmp/checking.mlt" >"$tmp/gaps.mlt"
+[ "$(diff "$tmp/checking.mlt" "$tmp/gaps.mlt" | grep -c '^>')" = 2 ]
+"$tmp/G2" <"$tmp/gaps.mlt" >"$tmp/gaps"
+chmod +x "$tmp/gaps"
+python3 tests/suite.py -v --with "$tmp/gaps"
+python3 tests/fuzz-data.py "$tmp/gaps" --ways --seed 8 --count 500 </dev/null
+
 # Storage given back is used again: each program would need gigabytes otherwise. PROGRAM ANSWER BYTES
 small() {
   echo "$1" | "$tmp/G2" >"$tmp/$4"

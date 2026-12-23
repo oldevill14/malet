@@ -1,0 +1,2 @@
+(fn main () int (ensures true)
+  (loop i 1 6 ((s 0)) (next (if (= (% i 3) 0) (+ s 10) (= (% i 2) 0) (+ s 1) (= i 5) (+ s 2) s))))
