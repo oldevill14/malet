@@ -1,0 +1,6 @@
+(data Doc (Doc (len int) (at int) (next int) (file int) (int int)
+  (requires (< len at))))
+(fn main () int
+  (ensures true)
+  (let d (Doc (len 1) (at 5) (next 7) (file 6) (int 7)))
+  (+ (+ (get d len) (get d at)) (+ (+ (get d next) (get d file)) (get d int))))

@@ -1,0 +1,7 @@
+(note "n"))
+(const K 2)))
+(data D (D (a int)))))
+(test t () true))
+(fn main () int
+  (ensures true)
+  (+ K (get (D (a 3)) a))))

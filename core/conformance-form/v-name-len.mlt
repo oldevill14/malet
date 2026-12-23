@@ -1,0 +1,4 @@
+(fn main () int
+  (ensures true)
+  (let len (len "abc"))
+  (+ len 1))

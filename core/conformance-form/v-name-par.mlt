@@ -1,0 +1,3 @@
+(fn main () int
+  (ensures true)
+  (at (par par 0 2 par) 2))

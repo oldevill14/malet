@@ -1,0 +1,7 @@
+(fn f ((at int)) int
+  (ensures true)
+  (let at 2)
+  at)
+(fn main () int
+  (ensures true)
+  (f 1))

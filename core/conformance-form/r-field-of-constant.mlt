@@ -1,0 +1,5 @@
+(const K 2)
+(data D (D (K int)))
+(fn main () int
+  (ensures true)
+  1)

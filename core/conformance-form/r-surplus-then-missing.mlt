@@ -1,0 +1,6 @@
+(fn g () int
+  (ensures true)
+  7)))
+(fn main () int
+  (ensures true)
+  1

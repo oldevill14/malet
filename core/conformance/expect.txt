@@ -7,7 +7,6 @@ r-empty-file.mlt reject
 r-empty-list.mlt reject
 r-ensures-before-requires.mlt reject
 r-equal-double-sign.mlt reject
-r-extra-paren.mlt reject
 r-function-calls-itself.mlt reject
 r-function-defined-later.mlt reject
 r-function-name-keyword.mlt reject
@@ -26,7 +25,6 @@ r-let-without-body.mlt reject
 r-list-as-head.mlt reject
 r-loop-acc-leaks.mlt reject
 r-loop-acc-not-pair.mlt reject
-r-loop-acc-same-as-function.mlt reject
 r-loop-acc-same-as-var.mlt reject
 r-loop-acc-twice.mlt reject
 r-loop-bound-sees-var.mlt reject
@@ -39,9 +37,6 @@ r-loop-var-same-as-param.mlt reject
 r-main-with-param.mlt reject
 r-minus-as-value.mlt reject
 r-missing-paren.mlt reject
-r-name-reserved.mlt reject
-r-name-same-as-function.mlt reject
-r-name-same-as-own-function.mlt reject
 r-name-starts-with-digit.mlt reject
 r-name-unknown.mlt reject
 r-name-with-dash.mlt reject
@@ -68,9 +63,7 @@ r-only-spaces.mlt reject
 r-operator-as-value.mlt reject
 r-operator-one-part.mlt reject
 r-operator-three-parts.mlt reject
-r-param-name-reserved.mlt reject
 r-param-not-pair.mlt reject
-r-param-same-as-function.mlt reject
 r-param-twice.mlt reject
 r-param-type-unknown.mlt reject
 r-params-missing.mlt reject
@@ -114,12 +107,10 @@ r-x-next-in-let-e.mlt reject
 r-x-next-too-few.mlt reject
 r-x-next-under-if.mlt reject
 r-x-no-ensures.mlt reject
-r-x-param-named-own-fn.mlt reject
 r-x-plus-sign.mlt reject
 r-x-requires-after-ensures.mlt reject
 r-x-result-in-body.mlt reject
 r-x-result-in-requires.mlt reject
-r-x-value-named-earlier-fn.mlt reject
 s-add-overflow-negative.mlt stop
 s-add-overflow.mlt stop
 s-and-reaches-right.mlt stop

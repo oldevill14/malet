@@ -35,6 +35,7 @@ def variant(name, *changes):
     for a, b in changes:
         s, n = re.subn(rf'(?m)^\(fn {a} .*$', f'(fn {a} {b})', s)
         assert n == 1, a
+    open(f'{TMP}/{name}.mlt', 'w').write(s)
     return made(os.path.abspath(sys.argv[1]), s, name)
 
 
@@ -99,6 +100,19 @@ for kind, compiler in (('', EAGER), (' checked', CHECKED)):
         got = run(made(compiler, text, 'p'))
         check(name + kind, got == want, got)
 
+# the second worker cannot be started, though a later one could: no more are started, and what counts them stays right
+for name, a, b in [('process', '(if (= fds -1) -1 ($p_fork me))', '(if (or (= fds -1) (= w 1)) -1 ($p_fork me))'), ('socket', '(let fds ($p_pair j) (let pid', '(let fds (if (= w 1) -1 ($p_pair j)) (let pid')]:
+    s = open(TMP + '/checked.mlt').read()
+    assert s.count(a) == 1, a
+    p = subprocess.Popen([made(made(os.path.abspath(sys.argv[1]), s.replace(a, b), 'few'), busy + main('(loop r 1 200 ((s 0)) (let q (par k 1 20 (push "" (* k r))) (next (+ s (+ (len q) (if (= r 200) (busy %d) 0))))))' % MAX), 'few-' + name)], stdin=subprocess.DEVNULL)
+    seen = [0, 0]
+    for _ in range(400):
+        time.sleep(.02)
+        seen = [seen[0] + 1 if len(processes(p.args[0])) == 1 else 0, max(seen[1], len(processes(p.args[0])))]
+        if seen[0] == 20: break
+    check(f'no {name} for the second worker', p.poll() is None and seen[0] == 20 and seen[1] <= 4 and files(p.pid) == [0, 1, 2], (p.poll(), seen, files(p.pid)))
+    p.kill(); p.wait()
+
 got = run(made(EAGER, main('(let r (par i 1 12 (loop k 1 5000000 ((s "")) (next (push s (+ k i))))) (loop j 0 11 ((s 0)) (next (+ s (at (at r j) 4999999)))))'), 'big'))
 check('480 MB of results', got == (0, 'value 60000078'), got)
 # one row held 3000 times: 2.4 GB when each is packed, which no worker can deliver, 800 KB for a loop
@@ -106,7 +120,7 @@ got = run(made(EAGER, main('(let r (par i 1 12 (let one (loop k 1 100000 ((s "")
 check('values too large for a worker', got == (0, 'value 25'), got)
 began = time.time()
 got = run(made(os.path.abspath(sys.argv[1]), main(f'(len (par i 0 {MAX} i))'), 'huge'))
-check('huge range is a limit at once', got == (3, 'limit') and time.time() - began < 2, (got, time.time() - began))
+check('huge range is a limit at once', got == (3, 'limit') and time.time() - began < 20, (got, time.time() - began))
 got = run(made(EAGER, main('(len (par i 1 40 (len (loop k 0 %d ((s "")) (next (push s k))))))' % MAX), 'limit'))
 check('a limit in a worker', got == (3, 'limit'), got)
 

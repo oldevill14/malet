@@ -1,0 +1,6 @@
+(fn f ((len seq)) int
+  (ensures true)
+  (len len))
+(fn main () int
+  (ensures true)
+  (f "abc"))

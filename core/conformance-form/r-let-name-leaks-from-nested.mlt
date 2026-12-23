@@ -1,0 +1,4 @@
+(fn main () int
+  (ensures true)
+  (let x (let y 2 (let z 1) (+ y z)))
+  (+ x z))

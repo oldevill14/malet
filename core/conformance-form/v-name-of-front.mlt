@@ -1,0 +1,11 @@
+(file lib)
+(export two)
+(fn two () int
+  (ensures true)
+  2)
+(file app)
+(use lib)
+(fn main () int
+  (ensures true)
+  (let lib 7)
+  (+ lib (lib.two)))

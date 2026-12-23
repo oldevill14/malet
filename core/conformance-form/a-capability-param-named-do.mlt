@@ -1,0 +1,4 @@
+(fn main ((do clock) (by actor)) (res int)
+  (ensures true)
+  (let now (do do now))
+  (Ok now))

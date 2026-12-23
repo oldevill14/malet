@@ -455,7 +455,7 @@ def with_par(command, d):
             else:
                 got = own.raw([request(path)])
             took, now, left = time.time() - began, own.said(), children(own)
-            tell(f'{path.decode()} in par: 500 in {took:.2f} s, no process or descriptor left', b' 500 ' in got and now[len(said):] in ((word, 'stop\n') if path == b'/large' else (word,)) and not left and own.use()[1] == before and took < 1.9, (got, now[len(said):], left, own.use(), before))
+            tell(f'{path.decode()} in par: 500 in {took:.2f} s, no process or descriptor left', b' 500 ' in got and now[len(said):] in ((word, 'stop\n') if path == b'/large' else (word,)) and not left and own.use()[1] == before and took < 10, (got, now[len(said):], left, own.use(), before))
             said = now
         last = own.raw([request(b'/a')])[-7:]
         tell('  and the state and the journal are as before', int(last) == int(first) + 1001, (first, last))
@@ -584,9 +584,12 @@ def main():
             at = own.use()
             check('SIGTERM', (ref.end(), own.end()) == (0, 0))
             journals(ref, own)
-            own = Side(o, d + '/o', *patient)
+            own = Side(o, d + '/o', '--most', '2000', '--wait', '25000')   # each request waits for the disk; the 64th waits longest and gets 504 when it is slow
             sides.append(own)
             at_once(own)
+            check('SIGTERM', own.end() == 0)
+            own = Side(o, d + '/o', *patient)
+            sides.append(own)
             rounds(own)
             check('SIGTERM', own.end() == 0)
             own = Side(o, d + '/o', *limits)

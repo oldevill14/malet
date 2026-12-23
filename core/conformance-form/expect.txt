@@ -1,0 +1,253 @@
+v-let-flat.mlt value 7
+v-let-flat-then-nested.mlt value 10
+v-let-nested-then-flat.mlt value 10
+v-let-block-in-argument.mlt value 13
+v-let-block-in-if.mlt value 6
+v-let-block-in-condition.mlt value 3
+v-name-again-in-other-block.mlt value 5
+v-block-of-one.mlt value 4
+r-let-name-leaks-from-nested.mlt reject
+r-let-sees-itself.mlt reject
+r-let-sees-later.mlt reject
+r-let-twice.mlt reject
+r-let-last.mlt reject
+r-let-in-argument.mlt reject
+r-let-in-if-branch.mlt reject
+r-if-branch-block.mlt reject
+r-let-rest-inside-then-more.mlt reject
+r-let-one-part.mlt reject
+r-let-without-name.mlt reject
+r-value-not-used.mlt reject
+r-ensures-after-step.mlt reject
+r-unknown-clause-before-step.mlt reject
+r-block-type.mlt reject
+r-res-not-used.mlt reject
+v-res-used-late.mlt value 3
+v-done-taken.mlt value 1
+v-done-second.mlt value 2
+v-done-none.mlt value 3
+v-done-skips-rest.mlt value 0
+s-done-not-taken-goes-on.mlt stop
+v-done-value-not-computed.mlt value 5
+s-done-condition-stops.mlt stop
+v-done-ensures-checked.mlt value 4
+s-done-ensures-false.mlt stop
+v-done-in-arm.mlt value 30
+v-done-in-arm-after-let.mlt value 9
+v-done-in-if-branch-block.mlt value 8
+v-done-in-nested-let.mlt value 8
+v-done-value-is-match.mlt value 12
+v-done-in-check-branch.mlt output
+r-done-last.mlt reject
+r-done-in-arm-not-last.mlt reject
+r-done-in-let-value.mlt reject
+r-done-in-argument.mlt reject
+r-done-in-condition-of-if.mlt reject
+r-done-in-requires.mlt reject
+r-done-in-ensures.mlt reject
+r-done-three-parts.mlt reject
+r-done-three-parts-then-more.mlt reject
+r-done-one-part.mlt reject
+r-done-condition-int.mlt reject
+r-done-type.mlt reject
+r-done-type-in-arm.mlt reject
+r-done-in-with.mlt reject
+v-try-ok.mlt value 3
+v-try-err-first.mlt value -7
+v-try-err-second.mlt value -3
+v-try-err-skips-rest.mlt value -7
+v-try-then-done.mlt value 50
+v-done-then-try.mlt value -9
+v-try-other-type.mlt value -9
+v-try-in-arm.mlt value -5
+v-try-with-body-in-let.mlt value -5
+v-try-with-body-as-argument.mlt value 3
+r-try-in-let-value.mlt reject
+r-try-second-in-body-not-last.mlt reject
+r-try-in-arm-not-last.mlt reject
+r-try-last.mlt reject
+r-try-in-argument.mlt reject
+r-try-not-res.mlt reject
+r-try-where-int-is-given.mlt reject
+r-try-body-not-res-in-arm.mlt reject
+r-try-test-is-bool.mlt reject
+t-test-block.mlt pass 1 tests, 0 faults
+t-test-block-false.mlt fail 1 of 1 tests, 0 faults
+r-test-step-last.mlt reject
+v-par-block.mlt value 12
+r-done-in-par.mlt reject
+r-try-in-par.mlt reject
+r-done-in-arm-in-par.mlt reject
+v-done-of-loop-in-par.mlt value 4
+v-refuse-in-done-not-taken.mlt output
+f-refuse-in-done.mlt refuse
+f-refuse-in-done-in-check.mlt refuse
+r-refuse-in-done-other-fn.mlt reject
+r-refuse-in-done-in-loop.mlt reject
+r-refuse-after-try.mlt reject
+v-loop-flat.mlt value 20
+v-loop-flat-done.mlt value 3
+v-loop-flat-final.mlt value 24
+v-loop-flat-then-nested.mlt value 6
+v-loop-nested-then-flat.mlt value 6
+v-loop-nested-let-then-final.mlt value 12
+v-loop-done-in-final.mlt value 100
+v-loop-done-in-final-not-last.mlt value 101
+v-loop-try-in-final-as-argument.mlt value -3
+v-loop-done-skips-final.mlt value 2
+v-loop-final-first-accumulator.mlt value 6
+v-loop-final-name-of-var.mlt value 8
+v-loop-done-value-block.mlt value 12
+v-loop-only-next.mlt value 3
+v-loop-try-ok.mlt value 12
+v-loop-try-err.mlt value -5
+v-loop-try-err-not-last.mlt value -4
+v-loop-try-without-final.mlt value -3
+v-loop-try-in-flat-and-nested.mlt value 8
+v-loop-try-ends-inner-only.mlt value -14
+v-loop-try-err-first-round.mlt value -1
+r-loop-try-wrong-type.mlt reject
+r-loop-try-wrong-type-final.mlt reject
+r-loop-try-not-res.mlt reject
+r-loop-no-next.mlt reject
+r-loop-value-for-next.mlt reject
+r-loop-if-for-next.mlt reject
+r-loop-final-sees-step.mlt reject
+r-loop-final-sees-var.mlt reject
+r-loop-final-step-last.mlt reject
+r-loop-final-inside-steps.mlt reject
+r-loop-two-nexts.mlt reject
+r-loop-next-count.mlt reject
+r-loop-done-in-arm.mlt reject
+r-loop-done-type.mlt reject
+r-loop-step-name-visible.mlt reject
+r-loop-step-res-not-used.mlt reject
+v-name-len.mlt value 4
+v-name-len-of-itself.mlt value 3
+v-name-at.mlt value 98
+v-name-next.mlt value 4
+v-name-file.mlt value 7
+v-name-int.mlt value 6
+v-name-steps.mlt value 10
+v-name-loop-var.mlt value 6
+v-name-par.mlt value 2
+v-name-try-match-check.mlt output
+v-name-try.mlt value 2
+v-name-none.mlt value 5
+v-name-of-function.mlt value 8
+v-name-of-own-function.mlt value 4
+v-name-of-type-and-case.mlt value 3
+v-name-of-test.mlt value 3
+v-name-of-built-in.mlt value 3
+v-name-before-constant.mlt value 3
+v-name-of-front.mlt value 9
+v-name-underscore.mlt value 5
+v-field-reserved.mlt value 26
+v-field-reserved-with.mlt value 8
+v-field-named-data.mlt value 2
+a-capability-param-named-do.mlt limit
+r-name-true.mlt reject
+r-name-false.mlt reject
+r-name-result.mlt reject
+r-name-requires.mlt reject
+r-name-ensures.mlt reject
+r-field-requires.mlt reject
+r-field-result.mlt reject
+r-name-of-constant.mlt reject
+r-field-of-constant.mlt reject
+r-name-visible-param.mlt reject
+r-function-reserved.mlt reject
+r-type-reserved.mlt reject
+r-case-reserved.mlt reject
+r-const-reserved.mlt reject
+r-test-reserved.mlt reject
+r-two-declarations.mlt reject
+r-value-called.mlt reject
+r-reserved-as-value.mlt reject
+v-fields-any-order.mlt value 12
+v-with-any-order.mlt value 34
+v-fields-any-order-types.mlt value 3
+s-fields-written-order-first.mlt stop
+s-fields-written-order-second.mlt stop
+s-with-written-order.mlt stop
+s-fields-requires-declared-order.mlt stop
+s-fields-values-before-requires.mlt stop
+s-with-requires-declared-order.mlt stop
+r-field-twice.mlt reject
+r-field-missing.mlt reject
+r-field-type-any-order.mlt reject
+r-with-field-twice.mlt reject
+v-arms-any-order.mlt value 2
+v-arms-any-order-last.mlt value 3
+v-arms-err-first.mlt value -5
+r-arm-twice.mlt reject
+r-arm-missing.mlt reject
+r-arm-type-any-order.mlt reject
+r-arm-without-value.mlt reject
+r-arm-step-last.mlt reject
+v-loop-acc-same-as-function.mlt value 0
+v-name-reserved.mlt value 1
+v-name-same-as-function.mlt value 1
+v-name-same-as-own-function.mlt value 1
+v-param-name-reserved.mlt value 1
+v-param-same-as-function.mlt value 1
+v-x-param-named-own-fn.mlt value 1
+v-x-value-named-earlier-fn.mlt value 2
+v-check-name-is-function.mlt output
+v-check-name-is-main.mlt output
+v-name-reserved-at.mlt value 2
+v-name-reserved-band.mlt value 2
+v-name-reserved-bor.mlt value 2
+v-name-reserved-bxor.mlt value 2
+v-name-reserved-check.mlt value 2
+v-name-reserved-done.mlt value 2
+v-name-reserved-len.mlt value 2
+v-name-reserved-push.mlt value 2
+v-name-reserved-raw.mlt value 2
+v-name-reserved-refuse.mlt value 2
+v-name-reserved-seq.mlt value 2
+v-name-reserved-shl.mlt value 2
+v-name-reserved-shr.mlt value 2
+r-loop-value-before-next.mlt reject
+r-done-in-if-branch-not-last.mlt reject
+v-surplus-one.mlt value 1
+v-surplus-many.mlt value 1
+v-surplus-between-functions.mlt value 7
+v-surplus-next-on-same-line.mlt value 7
+v-surplus-after-every-form.mlt value 5
+t-surplus-after-test.mlt pass 1 tests, 0 faults
+v-surplus-in-files.mlt value 7
+a-surplus-in-service.mlt limit
+r-surplus-before-content.mlt reject
+r-surplus-after-step.mlt reject
+r-surplus-two-before-content.mlt reject
+r-surplus-content-of-first.mlt reject
+r-surplus-then-balanced-content.mlt reject
+r-surplus-at-start.mlt reject
+r-surplus-at-start-of-file.mlt reject
+r-surplus-only.mlt reject
+r-closed-early-inside.mlt reject
+r-closed-early-count.mlt reject
+r-missing-one.mlt reject
+r-missing-two-last.mlt reject
+r-surplus-then-missing.mlt reject
+r-missing-then-surplus.mlt reject
+r-missing-one-surplus-one.mlt reject
+v-fields-in-column-one.mlt value 2
+v-surplus-fields-in-column-one.mlt value 2
+r-surplus-then-note.mlt reject
+v-and-three.mlt value true
+v-and-three-last-false.mlt value false
+v-or-three.mlt value true
+v-or-all-false.mlt value false
+v-and-stops-early.mlt value false
+v-or-stops-early.mlt value true
+s-and-reaches-third.mlt stop
+s-or-reaches-third.mlt stop
+v-and-many.mlt value true
+v-and-or-mixed.mlt value true
+r-and-one.mlt reject
+r-or-none.mlt reject
+r-and-third-int.mlt reject
+r-plus-three.mlt reject
+v-extra-paren.mlt value 1

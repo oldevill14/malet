@@ -53,13 +53,13 @@ s-in-requires.mlt stop
 s-overflow-near-max.mlt stop
 s-unused-result-still-stops.mlt stop
 s-files.mlt stop
-r-name-reserved.mlt reject
+v-name-reserved.mlt value 2
 r-fn-named-par.mlt reject
 r-no-e.mlt reject
 r-two-e.mlt reject
 r-name-is-form.mlt reject
 r-name-visible.mlt reject
-r-name-of-fn.mlt reject
+v-name-of-fn.mlt value 4
 r-name-of-const.mlt reject
 r-nested-same-name.mlt reject
 r-let-repeats-name.mlt reject

@@ -1,0 +1,4 @@
+(fn main () int
+  (ensures true)
+  (let result 1)
+  2)

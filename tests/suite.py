@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compile every case of ../core/conformance, -io, -data, -files, -act and -par with ../compiler/compiler.mlt, sign-check
+"""Compile every case of ../core/conformance, -io, -data, -files, -act, -par and -form with ../compiler/compiler.mlt, sign-check
 and run what comes out, and compare result, bytes, channel and exit code with section 1 of the spec.
 In -act, and for the tests in -par, the outcome wanted is what ref.py says without --grant: a service and a main with capabilities are a limit,
 and the tests of a program are checked but not compiled. A main that takes only files, store, clock, random and actors is made,
@@ -91,7 +91,7 @@ def takes_granted(source):
 
 
 bad = 0
-for folder in args or [HOME + '/core/conformance' + x for x in ('', '-io', '-data', '-files', '-act', '-par')]:
+for folder in args or [HOME + '/core/conformance' + x for x in ('', '-io', '-data', '-files', '-act', '-par', '-form')]:
     with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(3) as pool:
         lines = [x.strip() for x in open(os.path.join(folder, 'expect.txt')) if x.strip()]
         results = list(pool.map(lambda x: (x.split()[1], *case(folder, x, tmp)), lines))   # -act: counted by what expect.txt says

@@ -1,0 +1,4 @@
+(data R (R (n int) (s seq)))
+(fn main () int
+  (ensures true)
+  (get (R (s "abc") (n 3)) n))

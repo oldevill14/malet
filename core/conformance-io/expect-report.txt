@@ -58,49 +58,35 @@ r-check-name-bad.mlt
 what: bad-name
 where: 1:50 main body
 why: 1s is not a name
-want: a name of letters, digits and _, not starting with a digit, not a reserved word
+want: a name of letters, digits and _, not starting with a digit, and not true, false, result, requires or ensures
 fix: rename 1s at 1:50 and every use of it
 
 r-check-name-in-bad.mlt
 what: unknown-name
 where: 1:65 main body
 why: s is not visible here
-want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+want: a parameter of this function, a constant declared earlier, or a name made before this place by let, try, check, match, loop or par, inside its block
 fix: the text at 1:65
 
 r-check-name-in-value.mlt
 what: unknown-name
 where: 1:52 main body
 why: s is not visible here
-want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+want: a parameter of this function, a constant declared earlier, or a name made before this place by let, try, check, match, loop or par, inside its block
 fix: the text at 1:52
-
-r-check-name-is-function.mlt
-what: name-in-use
-where: 2:50 main body
-why: f is the name of this function or an earlier one
-want: a name that no visible value and no earlier function has
-fix: rename f at 2:50 and every use of it
-
-r-check-name-is-main.mlt
-what: name-in-use
-where: 1:50 main body
-why: main is the name of this function or an earlier one
-want: a name that no visible value and no earlier function has
-fix: rename main at 1:50 and every use of it
 
 r-check-name-leaks.mlt
 what: unknown-name
 where: 1:80 main body
 why: s is not visible here
-want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+want: a parameter of this function, a constant declared earlier, or a name made before this place by let, try, check, match, loop or par, inside its block
 fix: the text at 1:80
 
 r-check-name-visible.mlt
 what: name-in-use
 where: 1:50 main body
 why: input is already visible here
-want: a name that no visible value and no earlier function has
+want: a name that no visible value and no earlier constant has
 fix: rename input at 1:50 and every use of it
 
 r-check-of-seq.mlt
@@ -120,30 +106,30 @@ fix: the text at 1:58
 r-done-in-next.mlt
 what: bad-form
 where: 1:58 main body
-why: done cannot start an expression
-want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, par, do, a case, or a function call
-fix: the text at 1:58
+why: done has its rest inside it, and is not among the steps of a loop
+want: 2 parts after done: (done C E), and then the rest of the block
+fix: write if in place of done at 1:58
 
 r-done-inside-if.mlt
 what: bad-form
 where: 1:52 main body
 why: (if true (done true 1 (next n)) (next n)
-want: the loop step: (next E ...), possibly inside (let NAME E STEP) or (done C E STEP)
-fix: the text at 1:52
+want: the steps of a loop: (let NAME E), (done C E) or (try NAME E), then (next E)
+fix: put the if inside (next E) as the value of one E, or leave the loop with (done C E) before next
 
 r-done-outside-loop.mlt
 what: bad-form
 where: 1:32 main body
-why: done cannot start an expression
-want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, par, do, a case, or a function call
-fix: the text at 1:32
+why: done has its rest inside it, and is not among the steps of a loop
+want: 2 parts after done: (done C E), and then the rest of the block
+fix: write if in place of done at 1:32
 
 r-done-step-not-next.mlt
 what: bad-form
 where: 1:65 main body
 why: n
-want: the loop step: (next E ...), possibly inside (let NAME E STEP) or (done C E STEP)
-fix: the text at 1:65
+want: the steps of a loop: (let NAME E), (done C E) or (try NAME E), then (next E)
+fix: write (next E), or a step before it, at 1:65
 
 r-done-value-type.mlt
 what: wrong-type
@@ -153,11 +139,11 @@ want: int for done, the type of the first accumulator n
 fix: the text at 1:69
 
 r-done-without-step.mlt
-what: wrong-count
+what: bad-form
 where: 1:52 main body
-why: done has 2 parts after it
-want: 3 parts after done
-fix: the text at 1:52
+why: the steps of this loop end without next
+want: the steps of a loop: (let NAME E), (done C E) or (try NAME E), then (next E)
+fix: add (next E) after the done at 1:52
 
 r-equal-raw.mlt
 what: wrong-type
@@ -236,97 +222,6 @@ why: main has parameters raw raw and returns seq
 want: (fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY), or (fn main ((NAME CAPABILITY) ...) (res int) (ensures E) BODY), or start and turn
 fix: the text at 1:1
 
-r-name-reserved-at.mlt
-what: bad-name
-where: 1:37 main body
-why: at is a reserved word
-want: a name of letters, digits and _, not starting with a digit, not a reserved word
-fix: rename at at 1:37 and every use of it
-
-r-name-reserved-band.mlt
-what: bad-name
-where: 1:37 main body
-why: band is a reserved word
-want: a name of letters, digits and _, not starting with a digit, not a reserved word
-fix: rename band at 1:37 and every use of it
-
-r-name-reserved-bor.mlt
-what: bad-name
-where: 1:37 main body
-why: bor is a reserved word
-want: a name of letters, digits and _, not starting with a digit, not a reserved word
-fix: rename bor at 1:37 and every use of it
-
-r-name-reserved-bxor.mlt
-what: bad-name
-where: 1:37 main body
-why: bxor is a reserved word
-want: a name of letters, digits and _, not starting with a digit, not a reserved word
-fix: rename bxor at 1:37 and every use of it
-
-r-name-reserved-check.mlt
-what: bad-name
-where: 1:37 main body
-why: check is a reserved word
-want: a name of letters, digits and _, not starting with a digit, not a reserved word
-fix: rename check at 1:37 and every use of it
-
-r-name-reserved-done.mlt
-what: bad-name
-where: 1:37 main body
-why: done is a reserved word
-want: a name of letters, digits and _, not starting with a digit, not a reserved word
-fix: rename done at 1:37 and every use of it
-
-r-name-reserved-len.mlt
-what: bad-name
-where: 1:37 main body
-why: len is a reserved word
-want: a name of letters, digits and _, not starting with a digit, not a reserved word
-fix: rename len at 1:37 and every use of it
-
-r-name-reserved-push.mlt
-what: bad-name
-where: 1:37 main body
-why: push is a reserved word
-want: a name of letters, digits and _, not starting with a digit, not a reserved word
-fix: rename push at 1:37 and every use of it
-
-r-name-reserved-raw.mlt
-what: bad-name
-where: 1:37 main body
-why: raw is a reserved word
-want: a name of letters, digits and _, not starting with a digit, not a reserved word
-fix: rename raw at 1:37 and every use of it
-
-r-name-reserved-refuse.mlt
-what: bad-name
-where: 1:37 main body
-why: refuse is a reserved word
-want: a name of letters, digits and _, not starting with a digit, not a reserved word
-fix: rename refuse at 1:37 and every use of it
-
-r-name-reserved-seq.mlt
-what: bad-name
-where: 1:37 main body
-why: seq is a reserved word
-want: a name of letters, digits and _, not starting with a digit, not a reserved word
-fix: rename seq at 1:37 and every use of it
-
-r-name-reserved-shl.mlt
-what: bad-name
-where: 1:37 main body
-why: shl is a reserved word
-want: a name of letters, digits and _, not starting with a digit, not a reserved word
-fix: rename shl at 1:37 and every use of it
-
-r-name-reserved-shr.mlt
-what: bad-name
-where: 1:37 main body
-why: shr is a reserved word
-want: a name of letters, digits and _, not starting with a digit, not a reserved word
-fix: rename shr at 1:37 and every use of it
-
 r-not-equal-seq.mlt
 what: wrong-type
 where: 1:37 main body
@@ -366,7 +261,7 @@ r-quote-inside-word.mlt
 what: unknown-name
 where: 1:37 main body
 why: a"b is not visible here
-want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+want: a parameter of this function, a constant declared earlier, or a name made before this place by let, try, check, match, loop or par, inside its block
 fix: the text at 1:37
 
 r-raw-as-output.mlt
@@ -415,63 +310,63 @@ r-refuse-in-argument.mlt
 what: bad-form
 where: 1:49 main body
 why: refuse is not in the last place of the body of a main that takes raw
-want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, check or match
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, done, check or match
 fix: the text at 1:49
 
 r-refuse-in-done.mlt
 what: bad-form
 where: 1:75 main body
 why: refuse is not in the last place of the body of a main that takes raw
-want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, check or match
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, done, check or match
 fix: the text at 1:75
 
 r-refuse-in-ensures.mlt
 what: bad-form
 where: 1:45 main ensures 1
 why: refuse is not in the last place of the body of a main that takes raw
-want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, check or match
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, done, check or match
 fix: the text at 1:45
 
 r-refuse-in-if-condition.mlt
 what: bad-form
 where: 1:47 main body
 why: refuse is not in the last place of the body of a main that takes raw
-want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, check or match
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, done, check or match
 fix: the text at 1:47
 
 r-refuse-in-let-value.mlt
 what: bad-form
 where: 1:50 main body
 why: refuse is not in the last place of the body of a main that takes raw
-want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, check or match
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, done, check or match
 fix: the text at 1:50
 
 r-refuse-in-loop.mlt
 what: bad-form
 where: 1:70 main body
 why: refuse is not in the last place of the body of a main that takes raw
-want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, check or match
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, done, check or match
 fix: the text at 1:70
 
 r-refuse-in-other-function.mlt
 what: bad-form
 where: 1:36 g body
 why: refuse is not in the last place of the body of a main that takes raw
-want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, check or match
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, done, check or match
 fix: the text at 1:36
 
 r-refuse-in-refuse.mlt
 what: bad-form
 where: 1:51 main body
 why: refuse is not in the last place of the body of a main that takes raw
-want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, check or match
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, done, check or match
 fix: the text at 1:51
 
 r-refuse-in-value-main.mlt
 what: bad-form
 where: 1:37 main body
 why: refuse is not in the last place of the body of a main that takes raw
-want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, check or match
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, done, check or match
 fix: the text at 1:37
 
 r-refuse-int.mlt
@@ -485,7 +380,7 @@ r-refuse-main-seq-param.mlt
 what: bad-form
 where: 1:39 main body
 why: refuse is not in the last place of the body of a main that takes raw
-want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, check or match
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, done, check or match
 fix: the text at 1:39
 
 r-refuse-raw.mlt
@@ -527,7 +422,7 @@ r-text-as-name.mlt
 what: bad-name
 where: 1:37 main body
 why: "a" is not a name
-want: a name of letters, digits and _, not starting with a digit, not a reserved word
+want: a name of letters, digits and _, not starting with a digit, and not true, false, result, requires or ensures
 fix: rename "a" at 1:37 and every use of it
 
 r-text-backslash-at-close.mlt

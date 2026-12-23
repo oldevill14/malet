@@ -1,0 +1,6 @@
+(fn f ((file seq)) int
+  (ensures true)
+  (len file))
+(fn main () int
+  (ensures true)
+  (f "abcdefg"))

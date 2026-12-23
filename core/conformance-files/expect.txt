@@ -5,7 +5,7 @@ r-as-not-needed.mlt reject
 r-as-other-name.mlt reject
 r-as-still-same.mlt reject
 r-as-without-name.mlt reject
-r-brackets-extra-in-first-file.mlt reject
+v-brackets-extra-in-first-file.mlt value 1
 r-brackets-first-file.mlt reject
 r-brackets-missing-then-extra-in-next-file.mlt reject
 r-brackets-use-line.mlt reject
@@ -30,12 +30,12 @@ r-export-unknown.mlt reject
 r-export-without-file.mlt reject
 r-fault-declared-in-second-file.mlt reject
 r-fault-with-prefix.mlt reject
-r-field-order-across.mlt reject
+v-field-order-across.mlt value 1
 r-field-unknown-across.mlt reject
 r-field-with-prefix.mlt reject
 r-file-after-declarations.mlt reject
 r-file-inside-function.mlt reject
-r-file-is-reserved.mlt reject
+v-file-is-reserved.mlt value 1
 r-file-no-path.mlt reject
 r-file-not-at-line-start.mlt reject
 r-file-something-after.mlt reject
@@ -50,7 +50,7 @@ r-main-not-in-last.mlt reject
 r-main-only-in-first.mlt reject
 r-match-case-missing.mlt reject
 r-match-late-case-without-file.mlt reject
-r-match-order-other-file.mlt reject
+v-match-order-other-file.mlt value 2
 r-name-with-dot-declared.mlt reject
 r-no-main-in-last.mlt reject
 r-not-declared-in-other-file.mlt reject
@@ -80,7 +80,7 @@ r-type-as-function-across.mlt reject
 r-use-after-declaration.mlt reject
 r-use-after-export.mlt reject
 r-use-case-of-path.mlt reject
-r-use-is-reserved.mlt reject
+v-use-is-reserved.mlt value 1
 r-use-itself.mlt reject
 r-use-later-file.mlt reject
 r-use-missing-file.mlt reject

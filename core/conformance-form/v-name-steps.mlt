@@ -1,0 +1,7 @@
+(fn main () int
+  (ensures true)
+  (let let 1)
+  (let done 2)
+  (let try 3)
+  (let if 4)
+  (+ (+ let done) (+ try if)))

@@ -1,0 +1,7 @@
+(fn f ((LATER int)) int
+  (ensures true)
+  LATER)
+(const LATER 2)
+(fn main () int
+  (ensures true)
+  (+ LATER (f 1)))

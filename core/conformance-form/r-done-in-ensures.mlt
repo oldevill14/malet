@@ -1,0 +1,6 @@
+(fn f ((n int)) int
+  (ensures (match (Some n) ((Some v) (done (> v 1) true) false) ((None) true)))
+  n)
+(fn main () int
+  (ensures true)
+  (f 1))

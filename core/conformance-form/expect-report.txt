@@ -1,0 +1,861 @@
+r-let-name-leaks-from-nested.mlt
+what: unknown-name
+where: 4:8 main body
+why: z is not visible here
+want: a parameter of this function, a constant declared earlier, or a name made before this place by let, try, check, match, loop or par, inside its block
+fix: the text at 4:8
+
+r-let-sees-itself.mlt
+what: unknown-name
+where: 3:13 main body
+why: x is not visible here
+want: a parameter of this function, a constant declared earlier, or a name made before this place by let, try, check, match, loop or par, inside its block
+fix: the text at 3:13
+
+r-let-sees-later.mlt
+what: unknown-name
+where: 3:10 main body
+why: y is not visible here
+want: a parameter of this function, a constant declared earlier, or a name made before this place by let, try, check, match, loop or par, inside its block
+fix: the text at 3:10
+
+r-let-twice.mlt
+what: name-in-use
+where: 4:8 main body
+why: x is already visible here
+want: a name that no visible value and no earlier constant has
+fix: rename x at 4:8 and every use of it
+
+r-let-last.mlt
+what: bad-form
+where: 4:3 main body
+why: let is the last part of its block, so the block has no value
+want: steps, then one last expression that gives the value
+fix: add the expression that uses y after the let at 4:3
+
+r-let-in-argument.mlt
+what: bad-form
+where: 3:6 main body
+why: (let x 1) is a step, and here one expression must be
+want: (let NAME E) only in a block; as one expression (let NAME E REST)
+fix: write (let NAME E REST) at 3:6
+
+r-let-in-if-branch.mlt
+what: bad-form
+where: 3:12 main body
+why: (let x 1) is a step, and here one expression must be
+want: (let NAME E) only in a block; as one expression (let NAME E REST)
+fix: write (let NAME E REST) at 3:12
+
+r-if-branch-block.mlt
+what: wrong-count
+where: 3:3 main body
+why: if has 4 parts after it
+want: 3 parts after if: (if C A B), each one expression
+fix: the text at 3:3
+
+r-let-rest-inside-then-more.mlt
+what: bad-form
+where: 3:3 main body
+why: this let has its rest inside it, and more follows it
+want: 2 parts after let: (let NAME E), and then the rest of the block
+fix: close the let at 3:3 after its second part, and write the rest after it
+
+r-let-one-part.mlt
+what: wrong-count
+where: 3:3 main body
+why: let has 1 parts after it
+want: 2 parts after let: (let NAME E), and then the rest of the block
+fix: the text at 3:3
+
+r-let-without-name.mlt
+what: bad-name
+where: 3:8 main body
+why: a bracket form where a name must be
+want: a name of letters, digits and _, not starting with a digit, and not true, false, result, requires or ensures
+fix: the text at 3:8
+
+r-value-not-used.mlt
+what: bad-form
+where: 4:3 main body
+why: (+ x 1) is not the last part of its block, and nothing uses its value
+want: steps (let NAME E), (done C E) or (try NAME E), then one last expression
+fix: write (let NAME E) with this as E at 4:3, or remove it
+
+r-ensures-after-step.mlt
+what: bad-form
+where: 4:3 main body
+why: ensures after the body has begun
+want: every requires, then every ensures, then the body
+fix: move the ensures at 4:3 before the first step
+
+r-unknown-clause-before-step.mlt
+what: bad-form
+where: 2:3 main conditions
+why: (ensure true)
+want: (requires E) or (ensures E) before the body; the body is steps such as (let NAME E), then one last expression
+fix: the text at 2:3
+
+r-block-type.mlt
+what: wrong-type
+where: 4:3 main body
+why: the body is bool
+want: int, the declared result type of main
+fix: the text at 4:3
+
+r-res-not-used.mlt
+what: unused-result
+where: 6:8 main body
+why: r is (res int) and is never used
+want: match or try on it; to go on after a failure write the case ((Err _) E)
+fix: the text at 6:8
+
+s-done-not-taken-goes-on.mlt
+what: divide-by-zero
+where: 4:3 f body, called from 7:3 main
+why: (/ 10 0); n = 0
+want: a divisor that is not 0
+fix: the expression at 4:3, or a requires of f that keeps such values out
+
+s-done-condition-stops.mlt
+what: divide-by-zero
+where: 3:14 main body
+why: (/ 1 0)
+want: a divisor that is not 0
+fix: the expression at 3:14
+
+s-done-ensures-false.mlt
+what: ensures-false
+where: 2:12 main ensures 1
+why: result = 4
+want: (= result 5)
+fix: the body of main at 3:3, or ensures 1 of main
+
+r-done-last.mlt
+what: bad-form
+where: 3:3 main body
+why: done is the last part of its block, so the block has no value
+want: steps, then one last expression that gives the value
+fix: add the value when true is false after the done at 3:3
+
+r-done-in-arm-not-last.mlt
+what: bad-form
+where: 4:26 f body
+why: done ends a function, a test or a loop, and this block gives its value to the form around it
+want: here (if C E REST)
+fix: write (if C E REST) at 4:26, where REST is what follows it in this block
+
+r-done-in-let-value.mlt
+what: bad-form
+where: 3:19 main body
+why: done ends a function, a test or a loop, and this block gives its value to the form around it
+want: here (if C E REST)
+fix: write (if C E REST) at 3:19, where REST is what follows it in this block
+
+r-done-in-argument.mlt
+what: bad-form
+where: 3:8 main body
+why: (done true 2) is a step, and here one expression must be
+want: (done C E) only in a block; as one expression (if C E REST)
+fix: write (if C E REST) at 3:8
+
+r-done-in-condition-of-if.mlt
+what: bad-form
+where: 3:16 main body
+why: done ends a function, a test or a loop, and this block gives its value to the form around it
+want: here (if C E REST)
+fix: write (if C E REST) at 3:16, where REST is what follows it in this block
+
+r-done-in-requires.mlt
+what: bad-form
+where: 2:22 f requires 1
+why: done ends a function, a test or a loop, and this block gives its value to the form around it
+want: here (if C E REST)
+fix: write (if C E REST) at 2:22, where REST is what follows it in this block
+
+r-done-in-ensures.mlt
+what: bad-form
+where: 2:38 f ensures 1
+why: done ends a function, a test or a loop, and this block gives its value to the form around it
+want: here (if C E REST)
+fix: write (if C E REST) at 2:38, where REST is what follows it in this block
+
+r-done-three-parts.mlt
+what: bad-form
+where: 3:3 main body
+why: done has its rest inside it, and is not among the steps of a loop
+want: 2 parts after done: (done C E), and then the rest of the block
+fix: write if in place of done at 3:3
+
+r-done-three-parts-then-more.mlt
+what: bad-form
+where: 3:3 main body
+why: this done has its rest inside it, and more follows it
+want: 2 parts after done: (done C E), and then the rest of the block
+fix: close the done at 3:3 after its second part, and write the rest after it
+
+r-done-one-part.mlt
+what: wrong-count
+where: 3:3 main body
+why: done has 1 parts after it
+want: 2 parts after done: (done C E), and then the rest of the block
+fix: the text at 3:3
+
+r-done-condition-int.mlt
+what: wrong-type
+where: 3:9 main body
+why: 1 is int
+want: bool for done
+fix: the text at 3:9
+
+r-done-type.mlt
+what: wrong-type
+where: 3:14 main body
+why: false is bool
+want: int for done, the declared result type of main
+fix: the text at 3:14
+
+r-done-type-in-arm.mlt
+what: wrong-type
+where: 4:35 f body
+why: n is int
+want: seq, the type of the done at 4:19
+fix: the text at 4:35
+
+r-done-in-with.mlt
+what: bad-form
+where: 4:59 main body
+why: done ends a function, a test or a loop, and this block gives its value to the form around it
+want: here (if C E REST)
+fix: write (if C E REST) at 4:59, where REST is what follows it in this block
+
+r-try-in-let-value.mlt
+what: bad-form
+where: 9:19 main body
+why: try ends a function, a test or a loop, and this block gives its value to the form around it
+want: here (try NAME E REST)
+fix: write (try NAME E REST) at 9:19, where REST is what follows it in this block
+
+r-try-second-in-body-not-last.mlt
+what: bad-form
+where: 9:24 main body
+why: try ends a function, a test or a loop, and this block gives its value to the form around it
+want: here (try NAME E REST)
+fix: write (try NAME E REST) at 9:24, where REST is what follows it in this block
+
+r-try-in-arm-not-last.mlt
+what: bad-form
+where: 9:36 main body
+why: try ends a function, a test or a loop, and this block gives its value to the form around it
+want: here (try NAME E REST)
+fix: write (try NAME E REST) at 9:36, where REST is what follows it in this block
+
+r-try-last.mlt
+what: bad-form
+where: 9:3 f body
+why: try is the last part of its block, so the block has no value
+want: steps, then one last expression that gives the value
+fix: add the expression that uses a after the try at 9:3
+
+r-try-in-argument.mlt
+what: bad-form
+where: 6:8 main body
+why: (try a (half 2)) is a step, and here one expression must be
+want: (try NAME E) only in a block; as one expression (try NAME E REST)
+fix: write (try NAME E REST) at 6:8
+
+r-try-not-res.mlt
+what: wrong-type
+where: 6:10 f body
+why: n is int
+want: (res T) for try
+fix: the text at 6:10
+
+r-try-where-int-is-given.mlt
+what: wrong-type
+where: 6:3 main body
+why: try ends here with an Err, but the value must be int, the declared result type of main
+want: (res T) as that type, or match in place of try
+fix: end with (Ok E) so that the value is a res, or write match in place of the try at 6:3
+
+r-try-body-not-res-in-arm.mlt
+what: wrong-type
+where: 6:39 f body
+why: a is int
+want: (res T) for the body of try
+fix: the text at 6:39
+
+r-try-test-is-bool.mlt
+what: wrong-type
+where: 5:3 t test
+why: try ends here with an Err, but the value must be bool, the last part of test
+want: (res T) as that type, or match in place of try
+fix: end with (Ok E) so that the value is a res, or write match in place of the try at 5:3
+
+t-test-block-false.mlt
+test t
+what: test-false
+where: 2:3 t test
+why: the condition is false; it uses no names
+want: true
+fix: the test, or what it calls
+
+r-test-step-last.mlt
+what: bad-form
+where: 2:3 t test
+why: let is the last part of its block, so the block has no value
+want: steps, then one last expression that gives the value
+fix: add the expression that uses a after the let at 2:3
+
+r-done-in-par.mlt
+what: bad-form
+where: 3:18 main body
+why: done ends a function, a test or a loop, and this block gives its value to the form around it
+want: here (if C E REST)
+fix: write (if C E REST) at 3:18, where REST is what follows it in this block
+
+r-try-in-par.mlt
+what: bad-form
+where: 6:19 main body
+why: try ends a function, a test or a loop, and this block gives its value to the form around it
+want: here (try NAME E REST)
+fix: write (try NAME E REST) at 6:19, where REST is what follows it in this block
+
+r-done-in-arm-in-par.mlt
+what: bad-form
+where: 3:45 main body
+why: done ends a function, a test or a loop, and this block gives its value to the form around it
+want: here (if C E REST)
+fix: write (if C E REST) at 3:45, where REST is what follows it in this block
+
+r-refuse-in-done-other-fn.mlt
+what: bad-form
+where: 3:17 f body
+why: refuse is not in the last place of the body of a main that takes raw
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, done, check or match
+fix: the text at 3:17
+
+r-refuse-in-done-in-loop.mlt
+what: bad-form
+where: 3:38 main body
+why: refuse is not in the last place of the body of a main that takes raw
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, done, check or match
+fix: the text at 3:38
+
+r-refuse-after-try.mlt
+what: bad-form
+where: 3:17 main body
+why: refuse is not in the last place of the body of a main that takes raw
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, done, check or match
+fix: the text at 3:17
+
+r-loop-try-wrong-type.mlt
+what: wrong-type
+where: 7:5 main body
+why: try ends here with an Err, but the value must be int, the type of the first accumulator s
+want: (res T) as that type, or match in place of try
+fix: end with (Ok E) so that the value is a res, or write match in place of the try at 7:5
+
+r-loop-try-wrong-type-final.mlt
+what: wrong-type
+where: 10:5 main body
+why: try ends here with an Err, but the value must be int, the type of FINAL of this loop
+want: (res T) as that type, or match in place of try
+fix: end with (Ok E) so that the value is a res, or write match in place of the try at 10:5
+
+r-loop-try-not-res.mlt
+what: wrong-type
+where: 6:35 main body
+why: i is int
+want: (res T) for try
+fix: the text at 6:35
+
+r-loop-no-next.mlt
+what: bad-form
+where: 3:23 main body
+why: the steps of this loop end without next
+want: the steps of a loop: (let NAME E), (done C E) or (try NAME E), then (next E)
+fix: add (next E) after the let at 3:23
+
+r-loop-value-for-next.mlt
+what: bad-form
+where: 3:33 main body
+why: (+ s d)
+want: the steps of a loop: (let NAME E), (done C E) or (try NAME E), then (next E)
+fix: write (next E), or a step before it, at 3:33
+
+r-loop-if-for-next.mlt
+what: bad-form
+where: 3:33 main body
+why: (if (= d 2) (done true 1) (next d))
+want: the steps of a loop: (let NAME E), (done C E) or (try NAME E), then (next E)
+fix: put the if inside (next E) as the value of one E, or leave the loop with (done C E) before next
+
+r-loop-final-sees-step.mlt
+what: unknown-name
+where: 3:47 main body
+why: d belongs to one round of the loop, and FINAL runs after the last round
+want: a parameter of this function, a constant declared earlier, or a name made before this place by let, try, check, match, loop or par, inside its block
+fix: the text at 3:47
+
+r-loop-final-sees-var.mlt
+what: unknown-name
+where: 3:47 main body
+why: i belongs to one round of the loop, and FINAL runs after the last round
+want: a parameter of this function, a constant declared earlier, or a name made before this place by let, try, check, match, loop or par, inside its block
+fix: the text at 3:47
+
+r-loop-final-step-last.mlt
+what: bad-form
+where: 3:32 main body
+why: let is the last part of its block, so the block has no value
+want: steps, then one last expression that gives the value
+fix: add the expression that uses d after the let at 3:32
+
+r-loop-final-inside-steps.mlt
+what: bad-form
+where: 3:41 main body
+why: (+ s 1) follows the end of the steps, inside a let, done or try
+want: FINAL after the last ) of the steps
+fix: move (+ s 1) at 3:41 out of the steps, directly into the loop
+
+r-loop-two-nexts.mlt
+what: bad-form
+where: 3:32 main body
+why: next is not directly among the steps of a loop
+want: next only as the end of the steps of its loop
+fix: choose the values inside next, as (next (if C A B) ...), and write it directly in the loop
+
+r-loop-next-count.mlt
+what: wrong-count
+where: 3:39 main body
+why: next has 1 values
+want: 2 values, one per accumulator, in order
+fix: the text at 3:39
+
+r-loop-done-in-arm.mlt
+what: bad-form
+where: 3:56 main body
+why: done ends a function, a test or a loop, and this block gives its value to the form around it
+want: here (if C E REST)
+fix: write (if C E REST) at 3:56, where REST is what follows it in this block
+
+r-loop-done-type.mlt
+what: wrong-type
+where: 3:34 main body
+why: "x" is seq
+want: int for done, the type of the first accumulator s
+fix: the text at 3:34
+
+r-loop-step-name-visible.mlt
+what: name-in-use
+where: 3:28 main body
+why: s is already visible here
+want: a name that no visible value and no earlier constant has
+fix: rename s at 3:28 and every use of it
+
+r-loop-step-res-not-used.mlt
+what: unused-result
+where: 6:28 main body
+why: r is (res int) and is never used
+want: match or try on it; to go on after a failure write the case ((Err _) E)
+fix: the text at 6:28
+
+r-name-true.mlt
+what: bad-name
+where: 3:8 main body
+why: true is a reserved word
+want: a name of letters, digits and _, not starting with a digit, and not true, false, result, requires or ensures
+fix: rename true at 3:8 and every use of it
+
+r-name-false.mlt
+what: bad-name
+where: 3:8 main body
+why: false is a reserved word
+want: a name of letters, digits and _, not starting with a digit, and not true, false, result, requires or ensures
+fix: rename false at 3:8 and every use of it
+
+r-name-result.mlt
+what: bad-name
+where: 3:8 main body
+why: result is a reserved word
+want: a name of letters, digits and _, not starting with a digit, and not true, false, result, requires or ensures
+fix: rename result at 3:8 and every use of it
+
+r-name-requires.mlt
+what: bad-name
+where: 3:8 main body
+why: requires is a reserved word
+want: a name of letters, digits and _, not starting with a digit, and not true, false, result, requires or ensures
+fix: rename requires at 3:8 and every use of it
+
+r-name-ensures.mlt
+what: bad-name
+where: 3:8 main body
+why: ensures is a reserved word
+want: a name of letters, digits and _, not starting with a digit, and not true, false, result, requires or ensures
+fix: rename ensures at 3:8 and every use of it
+
+r-field-requires.mlt
+what: bad-name
+where: 1:13 D case D
+why: ensures is a reserved word
+want: a name of letters, digits and _, not starting with a digit, and not true, false, result, requires or ensures
+fix: rename ensures at 1:13 and every use of it
+
+r-field-result.mlt
+what: bad-name
+where: 1:13 D case D
+why: result is a reserved word
+want: a name of letters, digits and _, not starting with a digit, and not true, false, result, requires or ensures
+fix: rename result at 1:13 and every use of it
+
+r-name-of-constant.mlt
+what: name-in-use
+where: 4:8 main body
+why: K is the name of a constant
+want: a name that no visible value and no earlier constant has
+fix: rename K at 4:8 and every use of it
+
+r-field-of-constant.mlt
+what: name-in-use
+where: 2:13 D case D
+why: K is the name of a constant
+want: a name that no visible value and no earlier constant has
+fix: rename K at 2:13 and every use of it
+
+r-name-visible-param.mlt
+what: name-in-use
+where: 3:8 f body
+why: at is already visible here
+want: a name that no visible value and no earlier constant has
+fix: rename at at 3:8 and every use of it
+
+r-function-reserved.mlt
+what: bad-name
+where: 1:5
+why: at is a reserved word
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename at at 1:5 and every use of it
+
+r-type-reserved.mlt
+what: bad-name
+where: 1:7
+why: file is a reserved word
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename file at 1:7 and every use of it
+
+r-case-reserved.mlt
+what: bad-name
+where: 1:10 D
+why: len is a reserved word
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename len at 1:10 and every use of it
+
+r-const-reserved.mlt
+what: bad-name
+where: 1:8
+why: next is a reserved word
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename next at 1:8 and every use of it
+
+r-test-reserved.mlt
+what: bad-name
+where: 1:7
+why: par is a reserved word
+want: a name of letters, digits and _, not starting with a digit, not a reserved word
+fix: rename par at 1:7 and every use of it
+
+r-two-declarations.mlt
+what: name-in-use
+where: 4:7
+why: f is the name of this function or an earlier one
+want: a name that no visible value and no earlier function has
+fix: rename f at 4:7 and every use of it
+
+r-value-called.mlt
+what: unknown-function
+where: 4:4 main body
+why: g is a value, not a function
+want: a function or case declared earlier in the file
+fix: the text at 4:4
+
+r-reserved-as-value.mlt
+what: unknown-name
+where: 3:6 main body
+why: len is not visible here
+want: a parameter of this function, a constant declared earlier, or a name made before this place by let, try, check, match, loop or par, inside its block
+fix: the text at 3:6
+
+s-fields-written-order-first.mlt
+what: divide-by-zero
+where: 8:14 main body
+why: (/ 1 0)
+want: a divisor that is not 0
+fix: the expression at 8:14
+
+s-fields-written-order-second.mlt
+what: requires-false
+where: 2:13 bad requires 1, called from 8:14 main
+why: n = 1
+want: (< n 0)
+fix: the call at 8:14, or requires 1 of bad
+
+s-with-written-order.mlt
+what: divide-by-zero
+where: 8:33 main body
+why: (/ 1 0)
+want: a divisor that is not 0
+fix: the expression at 8:33
+
+s-fields-requires-declared-order.mlt
+what: data-invalid
+where: 2:13 Q requires 1, called from 6:8 main
+why: a = 0
+want: (> a 0)
+fix: the value made at 6:8, or requires 1 of Q
+
+s-fields-values-before-requires.mlt
+what: divide-by-zero
+where: 6:20 main body
+why: (/ 1 0)
+want: a divisor that is not 0
+fix: the expression at 6:20
+
+s-with-requires-declared-order.mlt
+what: data-invalid
+where: 2:13 Q requires 1, called from 6:8 main
+why: a = 0
+want: (> a 0)
+fix: the value made at 6:8, or requires 1 of Q
+
+r-field-twice.mlt
+what: bad-field
+where: 4:17 main body
+why: b is written twice
+want: every field of P once, in any order
+fix: write (P (a E) (b E)) at 4:8
+
+r-field-missing.mlt
+what: bad-field
+where: 4:8 main body
+why: a is missing
+want: every field of P once, in any order
+fix: write (P (a E) (b E)) at 4:8
+
+r-field-type-any-order.mlt
+what: wrong-type
+where: 4:14 main body
+why: 3 is int
+want: seq for field s of R
+fix: the text at 4:14
+
+r-with-field-twice.mlt
+what: bad-field
+where: 4:36 main body
+why: b is written twice
+want: fields of P, each at most once: a, b
+fix: write (with E (b E)) at 4:8
+
+r-arm-twice.mlt
+what: missing-case
+where: 4:20 f body
+why: C is written twice
+want: every case of S once, in any order, and no other
+fix: write (match E ((A _) E) ((B _) E) ((C) E)) at 4:3
+
+r-arm-missing.mlt
+what: missing-case
+where: 4:3 f body
+why: A is missing
+want: every case of S once, in any order, and no other
+fix: write (match E ((A _) E) ((B _) E) ((C) E)) at 4:3
+
+r-arm-type-any-order.mlt
+what: wrong-type
+where: 4:29 f body
+why: n is int
+want: seq, the same type as the first case of match
+fix: the text at 4:29
+
+r-arm-without-value.mlt
+what: bad-form
+where: 4:12 f body
+why: ((C)) is not ((CASE BIND ...) STEP ... E)
+want: every case of S once, in any order, and no other
+fix: write (match E ((A _) E) ((B _) E) ((C) E)) at 4:3
+
+r-arm-step-last.mlt
+what: bad-form
+where: 4:17 f body
+why: let is the last part of its block, so the block has no value
+want: steps, then one last expression that gives the value
+fix: add the expression that uses x after the let at 4:17
+
+r-loop-value-before-next.mlt
+what: bad-form
+where: 3:33 main body
+why: (if (= d 2) 1 2)
+want: the steps of a loop: (let NAME E), (done C E) or (try NAME E), then (next E)
+fix: put the if inside (next E) as the value of one E, or leave the loop with (done C E) before next
+
+r-done-in-if-branch-not-last.mlt
+what: bad-form
+where: 3:28 main body
+why: done ends a function, a test or a loop, and this block gives its value to the form around it
+want: here (if C E REST)
+fix: write (if C E REST) at 3:28, where REST is what follows it in this block
+
+r-surplus-before-content.mlt
+what: unbalanced-brackets
+where: 3:3
+why: this stands outside fn main at 1:1, which is already closed at 2:17
+want: one ) for every (
+fix: remove 1 ) from fn main at 1:1, somewhere before 3:3
+
+r-surplus-after-step.mlt
+what: unbalanced-brackets
+where: 4:3
+why: this stands outside fn main at 1:1, which is already closed at 3:12
+want: one ) for every (
+fix: remove 1 ) from fn main at 1:1, somewhere before 4:3
+
+r-surplus-two-before-content.mlt
+what: unbalanced-brackets
+where: 4:3
+why: this stands outside fn main at 1:1, which is already closed at 3:12
+want: one ) for every (
+fix: remove 2 ) from fn main at 1:1, somewhere before 4:3
+
+r-surplus-content-of-first.mlt
+what: unbalanced-brackets
+where: 3:3
+why: this stands outside fn g at 1:1, which is already closed at 2:17
+want: one ) for every (
+fix: remove 1 ) from fn g at 1:1, somewhere before 3:3
+
+r-surplus-then-balanced-content.mlt
+what: unbalanced-brackets
+where: 4:1
+why: this stands outside fn main at 1:1, which is already closed at 3:4
+want: one ) for every (
+fix: remove 1 ) from fn main at 1:1, somewhere before 4:1
+
+r-surplus-at-start.mlt
+what: unbalanced-brackets
+where: 1:1
+why: ) with no ( before it
+want: one ) for every (
+fix: remove the ) at 1:1
+
+r-surplus-at-start-of-file.mlt
+what: unbalanced-brackets
+where: lib:1:1
+why: ) with no ( before it
+want: one ) for every (
+fix: remove the ) at lib:1:1
+
+r-surplus-only.mlt
+what: unbalanced-brackets
+where: 1:1
+why: ) with no ( before it
+want: one ) for every (
+fix: remove the ) at 1:1
+
+r-closed-early-inside.mlt
+what: bad-form
+where: 3:3 main conditions
+why: (+ 1)
+want: (requires E) or (ensures E) before the body; the body is steps such as (let NAME E), then one last expression
+fix: the text at 3:3
+
+r-closed-early-count.mlt
+what: wrong-count
+where: 3:6 main body
+why: len has 0 parts after it
+want: 1 parts after len
+fix: the text at 3:6
+
+r-missing-one.mlt
+what: unbalanced-brackets
+where: 1:1
+why: fn g is not closed before 4:1: 1 ) missing
+want: one ) for every (
+fix: add 1 ) to fn g at 1:1, somewhere before 4:1
+
+r-missing-two-last.mlt
+what: unbalanced-brackets
+where: 1:1
+why: fn main is not closed before the end of the file: 2 ) missing
+want: one ) for every (
+fix: add 2 ) to fn main at 1:1, somewhere before the end of the file
+
+r-surplus-then-missing.mlt
+what: unbalanced-brackets
+where: 4:1
+why: fn main is not closed before the end of the file: 1 ) missing
+want: one ) for every (
+fix: add 1 ) to fn main at 4:1, somewhere before the end of the file
+
+r-missing-then-surplus.mlt
+what: unbalanced-brackets
+where: 1:1
+why: fn g is not closed before 4:1: 1 ) missing
+want: one ) for every (
+fix: add 1 ) to fn g at 1:1, somewhere before 4:1
+
+r-missing-one-surplus-one.mlt
+what: unbalanced-brackets
+where: 1:1
+why: fn g is not closed before 4:1: 1 ) missing
+want: one ) for every (
+fix: add 1 ) to fn g at 1:1, somewhere before 4:1
+
+r-surplus-then-note.mlt
+what: bad-form
+where: 4:1
+why: a note before the end of the file
+want: a note directly before a data, fn, const or test, or before another note
+fix: the text at 4:1
+
+s-and-reaches-third.mlt
+what: requires-false
+where: 2:13 b requires 1, called from 7:19 main
+why: n = 0
+want: (> n 0)
+fix: the call at 7:19, or requires 1 of b
+
+s-or-reaches-third.mlt
+what: requires-false
+where: 2:13 b requires 1, called from 7:19 main
+why: n = 0
+want: (> n 0)
+fix: the call at 7:19, or requires 1 of b
+
+r-and-one.mlt
+what: wrong-count
+where: 3:3 main body
+why: and has 1 parts after it
+want: 2 or more parts after and
+fix: the text at 3:3
+
+r-or-none.mlt
+what: wrong-count
+where: 3:3 main body
+why: or has 0 parts after it
+want: 2 or more parts after or
+fix: the text at 3:3
+
+r-and-third-int.mlt
+what: wrong-type
+where: 3:19 main body
+why: 1 is int
+want: bool for and
+fix: the text at 3:19
+
+r-plus-three.mlt
+what: wrong-count
+where: 3:3 main body
+why: + has 3 parts after it
+want: 2 parts after +
+fix: the text at 3:3

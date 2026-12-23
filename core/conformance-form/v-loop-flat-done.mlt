@@ -1,0 +1,6 @@
+(fn main () int
+  (ensures true)
+  (loop i 0 9 ((none -1))
+    (let q (* i i))
+    (done (> q 8) i)
+    (next none)))

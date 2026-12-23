@@ -1,0 +1,8 @@
+(data S (A (n int)) (B (n int)) (C))
+(fn f ((s S)) int
+  (ensures true)
+  (let x (match s ((A n) (done (> n 5) 1) n) ((B n) n) ((C) 0)))
+  x)
+(fn main () int
+  (ensures true)
+  (f (C)))

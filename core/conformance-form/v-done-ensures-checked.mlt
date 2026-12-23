@@ -1,0 +1,4 @@
+(fn main () int
+  (ensures (= result 4))
+  (done true 4)
+  5)

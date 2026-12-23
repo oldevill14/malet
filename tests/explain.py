@@ -3,14 +3,16 @@
 
 Usage: explain.py EXE [ROUNDS [SEED]]
 Every case of core/conformance* and ROUNDS programs with random damage: the exit code and the bytes must be
-those of core/ref.py (for an accepted program: the word accepted).
+those of core/ref.py (for an accepted program: the word accepted). The valid programs are damaged as they are and
+with their blocks flat; the damage reaches steps, brackets at the ends of lines and declarations, and names too.
 """
 import glob, os, random, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(HERE, 'core'))
+sys.path[:0] = [os.path.join(HERE, 'core'), os.path.join(HERE, 'tests')]
 import ref
+from form import flatten
 
 sys.setrecursionlimit(20000)
 EXE = os.path.abspath(sys.argv[1])
@@ -37,17 +39,18 @@ def said(data):
 
 def compare(name, programs, show=6):
     """Prints how many agree; gives the number of wrong answers."""
-    good, bad = 0, []
-    with ThreadPoolExecutor(2) as pool:
+    good, bad, deep = 0, [], 0
+    with ThreadPoolExecutor(1) as pool:
         for data, got in zip(programs, pool.map(said, programs)):
             want = wanted(data)
             if want is None:
+                deep += 1
                 continue
             if got == want:
                 good += 1
             else:
                 bad.append((data, want, got))
-    print(f'{name}: {good}/{len(programs)} agree, {len(bad)} wrong', flush=True)
+    print(f'{name}: {good}/{len(programs)} agree, {len(bad)} wrong' + f', {deep} too deep for ref.py' * (deep > 0), flush=True)
     seen = set()
     for data, want, got in bad:
         a, b = want[1].split(b'\n'), got[1].split(b'\n')
@@ -138,6 +141,48 @@ def damaged(source, words, r):
     return b''.join(toks)
 
 
+NAMES = [b'next', b'let', b'done', b'try', b'int', b'at', b'raw', b'map', b'fn', b'Some', b'loop', b'clock', b'get', b'file', b'fake', b'result', b'requires', b'true', b'_', b'main', b'Event']
+
+
+def reshaped(source, r):
+    """Damage to what blocks are made of: the ) at the end of a line or a declaration, one name everywhere, or the steps of one form."""
+    k = r.randrange(8)
+    if k < 3:
+        ends = [m.start() for m in re.finditer(rb'\n\(' if k else rb'\n', source)] + [len(source.rstrip())]
+        i = r.choice(ends)
+        if r.random() < .5:
+            return source[:i] + r.choice([b')', b')', b'))', b')))', b'(', b' x', b' (x)']) + source[i:]
+        return re.sub(rb'\){1,%d}$' % r.randint(1, 3), b'', source[:i]) + source[i:]
+    if k == 3:
+        old = r.choice(re.findall(rb'\((?:let|try|loop|par|check) ([^\s()"]+)|\(\(?([a-z]\w*) [\w(]', source) or [(b'x', b'')])
+        return re.sub(rb'(?<![^\s()])%s(?![^\s()])' % re.escape(old[0] or old[1]), r.choice(NAMES), source)
+    toks = TOKEN.findall(source)
+    at = r.choice([i for i in range(1, len(toks)) if toks[i - 1] == b'(' and toks[i] in (b'let', b'done', b'try', b'next')] or [0]) - 1
+    if at < 0:
+        return source
+    a, d = at, 0   # the parts from this step to the end of the form around it
+    parts, part = [], []
+    for t in toks[a:]:
+        d += (t == b'(') - (t == b')')
+        if d < 0:
+            break
+        part.append(t)
+        if d == 0 and t.strip():
+            parts.append(b''.join(part) + b' ')
+            part = []
+    size = len(b''.join(toks[:a])), len(b''.join(parts)) - len(parts)
+    before, after = source[:size[0]], source[sum(size):]
+    j = r.randrange(len(parts))
+    one = parts[0].strip()
+    if k == 4: parts[:1] = [] if r.random() < .5 else [parts[0], parts[0]]
+    elif k == 5: parts[0], parts[j] = parts[j], parts[0]
+    elif k == 6: parts.append(parts.pop(0))
+    else:
+        parts[0] = r.choice([re.sub(rb'^\(\w+', b'(' + r.choice([b'let', b'done', b'try', b'next', b'if', b'ensures']), one), one[:-1], one + b')', one[1:-1], b'(' + one + b')',
+                             one[:-1] + b' ' + b' '.join(parts[1:]) + b')', b'(let zz (Ok 1)) ' + one, b'(try zz (Ok 1)) ' + one, b'(done true 1) ' + one, b'(done false (Ok 1)) ' + one, b'1 ' + one]) + b' '
+    return before + b''.join(parts) + after
+
+
 CAPS = ['files', 'clock', 'random', 'net', 'post', 'store', 'gate']
 PIECES = ['https://', 'a.example', '/', '/', 'v1/', 'a/', '.', '..', ':', ':80/', '%2e', '%2F', '%5C', '%41', '?', '#', 'A', '[::1]', '-', ' ', '\\5c', '\\00', '\u0e01', '\\ff', 'x+y://', '_', '//']
 LINES = [('files', '(do %s read "a")', '(res raw)'), ('files', '(do %s list "a")', '(res (seq seq))'), ('files', '(do %s create w "a" "b")', '(res int)'),
@@ -197,6 +242,20 @@ EDGES = [HEAD % e for e in (
     '(fn main ((d files)) (res int) (ensures true) (match (a.f (narrow d "x/")) ((Ok _) (Ok 1)) ((Err e) (Err int e))))\n', '(fn t () int (ensures true) (a.f 1))\n', '(test t () true)\n')]
 
 
+MAIN = '(fn main () int (ensures true) %s)\n'
+EDGES += [')' + MAIN % 1, '\n)\n' + MAIN % 1, MAIN % 1 + ')))\n)', MAIN % 1 + ') x', '(file a))\n(file b)\n' + MAIN % 1, '(file a)\n(const K 1)))\n(file b)\n' + MAIN % 1, '(file a)\n)(const K 1)\n(file b)\n' + MAIN % 1,
+          '(file a)\n(const K (\n(file b)\n' + MAIN % 1 + '))', '(x))\n' + MAIN % 1, '(const K 1) (x))\n' + MAIN % 1, '(use a))\n(const K 1) y)\n' + MAIN % 1, '', ')', '(', 'x', '(const', '(const K 1))) (const', '(fn (', '()', '())'] + [MAIN % e for e in (
+    '(loop i 0 1 ((next 0)) (let let next) (next let) (+ next let))', '(loop i 0 1 ((a 0)) (let b 1) (let c b (done true c (next a))) c)', '(loop i 0 1 ((a 0)) (let b 1 (let c b) (next a) 3) 4)',
+    '(loop i 0 1 ((a 0)) (let b 1 (let c b) (if true a a)) (next a))', '(loop i 0 1 ((a 0)) (if true a a) (next a) i)', '(loop i 0 1 ((a 0)) (next a) (loop j 0 1 ((c 0)) (next c) (+ i j)))',
+    '(loop i 0 1 ((a 0)) (let result 1) (next a) result)', '(let r (Ok 1)) (try v (Ok 1)) 1', '(let r (Ok 1)) (done true 1) false', '(let r (Ok 1)) (+ 1 true)', '(let _ 1) _', '(let a 1 (try b (Ok 1)) (Ok b))',
+    '(+ 1 (let a 1 (done true 1) 2))', '(+ 1 (try a (Ok 1) (done true (Ok 1)) (Ok 2)))', '(done true 1 2)', '(done true)', '(let a)', '(next 1)', '(loop i 0 1 ((a 0)) (done true 1 2 3) (next a))', '(loop i 0 1 ((a 0)) (let a 1) (let c 1))',
+    '(loop i 0 1 ((a 0)) (next a) a)', '(match (None int) ((None) 1) ((Some v) v))', '(match (None int) ((None) 1) ((None) 1))', '(and true)', '(let loop 1) (len (par p 0 1 (let q p) (done true 1) q))', '(par p 0 1)',
+    '(match (Some 1) ((Some v) (done true 1) (done true false) 2) ((None) 1))', '(match (Some 1) ((Some v) (try a (Ok 1)) (done true 1) (Ok 2)) ((None) (Ok 1)))', '(match (Some 1) ((Some v) (done true 1) (try a (Ok 1)) (Ok 2)) ((None) 1))',
+    '(loop i 0 1 ((a 0)) (next a) (done true (Ok 1)) (try b (Ok a)) (done true false) (Ok b))', '(let a 1) (requires true) a')] + [
+    '(fn main ((r raw)) seq (ensures true) ' + e for e in ('(let a 1) (done true (refuse "")) "")\n', '(check b r true (refuse b) (loop i 0 1 ((a "")) (done true (refuse a)) (next a))))\n')] + [
+    '(fn f () (res seq) (ensures true) (try a (Ok 1)) (refuse ""))\n' + MAIN % 1, '(data D (D (next int) (fn int) (f int) (f int)))\n' + MAIN % 1, '(data D (D (next int) (fn int)))\n' + MAIN % '(get (D (fn 1) (next 2)) next)', '(data D (D (a int) (b int)))\n' + MAIN % '(get (with (D (b 1) (a 2)) (b 1) (a true)) a)']
+
+
 def contents(path):
     with open(path, 'rb') as f:
         return f.read()
@@ -220,12 +279,13 @@ def main():
         except Exception:
             good.append(contents(path))
     good = [g for g in good if len(g) < 40000]
+    good += [flatten(g.decode('utf-8', 'surrogateescape')).encode('utf-8', 'surrogateescape') for g in good if wanted(g) == (0, b'accepted\n')]
     words = sorted({t for g in good for t in TOKEN.findall(g) if t.strip() and len(t) < 30})
     r = random.Random(SEED)
     rest = ROUNDS
     while rest > 0:
         n = min(rest, 5000)
-        wrong += compare(f'damaged, seed {SEED}, {ROUNDS - rest + n} of {ROUNDS}', [acting(r) if r.random() < .2 else damaged(r.choice(good), words, r) for _ in range(n)])
+        wrong += compare(f'damaged, seed {SEED}, {ROUNDS - rest + n} of {ROUNDS}', [acting(r) if r.random() < .2 else reshaped(r.choice(good), r) if r.random() < .5 else damaged(r.choice(good), words, r) for _ in range(n)])
         rest -= n
     sys.exit(1 if wrong else 0)
 

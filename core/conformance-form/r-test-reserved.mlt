@@ -1,0 +1,4 @@
+(test par () true)
+(fn main () int
+  (ensures true)
+  1)

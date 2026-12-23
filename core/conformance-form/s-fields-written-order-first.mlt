@@ -1,0 +1,8 @@
+(fn bad ((n int)) int
+  (requires (< n 0))
+  (ensures true)
+  n)
+(data P (P (a int) (b int)))
+(fn main () int
+  (ensures true)
+  (get (P (b (/ 1 0)) (a (bad 1))) a))

@@ -3,7 +3,7 @@
 ## อ่านก่อนลงมือ
 
 - หลักของภาษาและสิ่งที่ตัดสินแล้ว: `docs/01-principles.md`
-- ข้อกำหนดของแกน: `docs/03-core-spec.md` ชุดทดสอบกลาง: `core/conformance/` `core/conformance-io/` `core/conformance-data/` `core/conformance-files/` `core/conformance-act/` และ `core/conformance-par/` (ชุดที่สองเมล็ดรองรับตั้งแต่รุ่นที่หก สี่ชุดหลังเมล็ดยังไม่รองรับ)
+- ข้อกำหนดของแกน: `docs/03-core-spec.md` ชุดทดสอบกลาง: `core/conformance/` `core/conformance-io/` `core/conformance-data/` `core/conformance-files/` `core/conformance-act/` `core/conformance-par/` และ `core/conformance-form/` (ชุดที่สองเมล็ดรองรับตั้งแต่รุ่นที่หก ห้าชุดหลังเมล็ดยังไม่รองรับ)
 - ที่มาของทุกอย่าง: `docs/00-history.md`
 - คู่มือเขียนโปรแกรมภาษานี้ (อังกฤษ): `docs/05-manual.md`
 
@@ -17,6 +17,7 @@
 - การกระทำของจริงในตัวแปล (`act_text` ใน `compiler/compiler.mlt`) เขียนด้วยภาษานี้เอง ชื่อขึ้นต้นด้วย `$` ซึ่งผู้ใช้เขียนไม่ได้ รหัสเครื่องที่เพิ่มมีแค่ส่วนหลัง `only acts` ใน `runtime.asm` แก้แล้วรัน `tests/native-act.py` ทั้งตัวแปลปกติและแบบตรวจ
 - `par` ในตัวแปล (`par_text` ใน `compiler/compiler.mlt`) เขียนด้วยภาษานี้เอง ใช้เลขของที่อยู่ล้วน ไม่มีการนับผู้ถือ จึงห้ามถือค่าของผู้ใช้ไว้ คำที่เพิ่ม (`$p_ask` `$p_store` `$p_base` `$p_carve` `$p_clock` `$p_pace`) วางรหัสในที่ ไม่แตะ `runtime.asm` ปกติ `par` เล็ก ๆ ไม่ใช้ผู้ช่วยคำนวณเลย เมื่อแก้จึงต้องรัน `tests/par.py` และ `tests/fuzz-data.py --par` กับตัวแปลที่ตั้ง `par_wait` เป็น -1 ซึ่งใช้ผู้ช่วยคำนวณทุกครั้ง (`tests/self.sh` สร้างให้)
 - บริการในตัวแปลอยู่ใน `served_text` กับ `service_text` ของ `compiler/compiler.mlt` และส่วนหลัง `only serves` ใน `runtime.asm` ทุกอย่างที่อยู่นานกว่าหนึ่งรอบเก็บเป็นตัวเลขในหน่วยความจำดิบ นอกจากสถานะ เพราะเมื่อรอบหยุด รูทีน `guard` คัดลอกเฉพาะสถานะไปที่ใหม่แล้วทิ้งที่เหลือทั้งหมด ฟังก์ชันที่เรียก `$round` จึงห้ามถือแถวหรือข้อมูลอื่นข้ามรอบ การรอ การอ่านคำขอ และการส่งคำตอบก็ทำผ่าน `$held` ซึ่งเรียก `$round` เหมือนกัน สิ่งที่อยู่นอกนั้นห้ามใช้หน่วยความจำใหม่ รอบอาจจบกลาง `par` ได้ `$calm` จึงฆ่าและเก็บผู้ช่วยก่อนตอบ และที่ใดใน `par_text` ที่สร้างหรือคืนโปรเซส ไฟล์ หรือหน่วยความจำก่อนจดเลขของมัน ต้องอยู่ระหว่าง `$p_hold` 1 กับ 2
+- ตัวแปลอ่านขั้นที่เรียงกันได้ แต่ `compiler/compiler.mlt` เองต้องเขียนด้วยรูปเก่า เพราะ `compiler/boot.mlt` อ่านได้แค่นั้น รูปใหม่ถูกแปลงเป็นรูปเก่าที่เดียวคือ `nested` หลังรู้หน้าที่ของทุกคำ (`all_roles`) ทุกอย่างที่อ่านต้นไม้หลังจากนั้นจึงเห็นแต่รูปเก่า กฎใหม่ของรูปให้แก้ที่สองที่นี้ แล้วรัน `tests/form.py --with EXE` กับ `tests/fuzz-data.py EXE --form`
 - ถ้าที่อยู่ของรูทีนเลื่อน ตัวประกอบรหัสจะปฏิเสธพร้อมเลขใหม่ ให้แก้บรรทัด `place` ใน `runtime.asm` และค่าคงที่ `..._CODE` ใน `compiler.mlt` ให้ตรงกัน
 - ฐานต้องใช้ได้ทุกอุปกรณ์ ฐานที่ติดระบบเดียวถือว่าผิด
 
@@ -39,6 +40,7 @@ python3 core/ref.py --suite core/conformance-data   # ข้อมูลที�
 python3 core/ref.py --suite core/conformance-files   # โปรแกรมหลายไฟล์ (เมล็ดยังไม่รองรับ)
 python3 core/ref.py --suite core/conformance-act   # การกระทำภายนอก เทสต์ในโปรแกรม บริการ กับของจำลอง (เมล็ดยังไม่รองรับ)
 python3 core/ref.py --suite core/conformance-par   # การคำนวณขนาน par (เมล็ดยังไม่รองรับ)
+python3 core/ref.py --suite core/conformance-form   # ขั้นเรียงกัน ชื่อที่อ่านตามตำแหน่ง ลำดับที่เขียนอย่างไรก็ได้ (เมล็ดยังไม่รองรับ)
 python3 core/ref.py --test FILE.mlt            # รันทุก test ในโปรแกรม แล้วรันซ้ำโดยให้การกระทำล้มทีละครั้ง
 python3 core/ref.py --grant db=FILE --grant g=gate --grant out=8080 FILE.mlt   # รันบริการหรือ main ที่มีสิทธิ์กับของจริง (ข้อกำหนด 12.8)
 python3 core/real-test/run.py --seed 1         # เทสต์ของการรันกับของจริง เฉพาะ 127.0.0.1 และโฟลเดอร์ชั่วคราว ราวสองนาที
@@ -58,8 +60,10 @@ python3 core/real-test/run.py --native EXE     # เทสต์ของจร�
 python3 tests/manual.py                        # ทุกโปรแกรมใน docs/05-manual.md ให้ผลตรงกับที่เขียนไว้ แก้คู่มือหรือข้อกำหนดเมื่อใดให้รัน
 python3 tests/std/run.py                       # ไลบรารีพื้นฐานใน std/ เทียบกับไพธอน
 python3 tests/fuzz-data.py EXE --seed 1 --count 1500   # สุ่มโปรแกรมที่มี data opt res แถว compare muldiv และหลายไฟล์ เทียบตัวแปลที่แปลแล้ว (EXE) กับตัวรันอ้างอิง
-python3 core/ref.py --in FILE.mlt tools/format.mlt   # จัดหน้าโปรแกรมเป็นรูปเดียว (กฎในข้อ 19 ของคู่มือ) ไฟล์เดิมใน std/ และ compiler/ ยังไม่ได้จัด
-python3 tests/format.py                        # ตัวจัดหน้ากับ .mlt ทุกไฟล์: คำเดิม ผลเดิม รูปเดียว ปฏิเสธถูกที่ ราวหนึ่งนาที แก้ tools/format.mlt เมื่อใดให้รัน
+python3 tests/fuzz-data.py EXE --form --seed 1 --count 1500   # ตัวสุ่มเดียวกันในรูปใหม่: ขั้นเรียงกัน try ใน loop ช่องและกรณีสลับลำดับ คำสงวนเป็นชื่อ และ ) ที่เกิน
+python3 tests/form.py --with EXE               # ทุกโปรแกรมที่ถูกต้องในชุดทดสอบ แปลจากรูปซ้อนและรูปเรียงกันต้องได้ไฟล์เดียวกัน แล้วแปลบล็อก 3,000 ขั้น
+python3 core/ref.py --in FILE.mlt tools/format.mlt   # จัดหน้าโปรแกรมเป็นรูปเดียว ขั้นเรียงกัน (กฎในข้อ 19 ของคู่มือ) ไฟล์เดิมใน std/ และ compiler/ ยังไม่ได้จัด
+python3 tests/format.py                        # ตัวจัดหน้ากับ .mlt ทุกไฟล์: ขั้นเรียงกันถูกต้อง ผลเดิม รูปเดียว ปฏิเสธถูกที่ ราวสองนาที แก้ tools/format.mlt เมื่อใดให้รัน
 python3 tests/explain.py EXE [รอบ [เมล็ดสุ่ม]]   # ตัวบอกเหตุผล (tools/explain.mlt ที่แปลแล้ว) กับ ref.py: ทุกกรณีทดสอบ โปรแกรมเรื่องสิทธิ์ที่สร้างขึ้นแบบสุ่ม และโปรแกรมที่ทำให้เสียแบบสุ่ม ต้อง 0 wrong แก้กฎการตรวจหรือคำในรายงานของ ref.py ต้องแก้ tools/explain.mlt ด้วย
 python3 tests/par.py EXE                       # ผู้ช่วยคำนวณของ par: ไม่เหลือโปรเซส ไฟล์ หรือหน่วยความจำ เมื่อตัวใดตัวหนึ่งถูกฆ่า ผลใหญ่ ช่วงใหญ่ และเหตุหยุดของ NAME ที่น้อยที่สุด
 tests/self.sh                                 # ตัวแปลใน compiler/ แปลตัวเอง (จากเมล็ดและจากตัวรันอ้างอิง) แล้วรันทุกชุด

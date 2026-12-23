@@ -1,0 +1,5 @@
+(data P (P (a int) (b int)))
+(fn main () int
+  (ensures true)
+  (let p (with (P (a 1) (b 2)) (b 4) (a 3)))
+  (+ (* 10 (get p a)) (get p b)))

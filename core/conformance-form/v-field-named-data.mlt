@@ -1,0 +1,4 @@
+(data D (D (data int)))
+(fn main () int
+  (ensures true)
+  (get (D (data 2)) data))

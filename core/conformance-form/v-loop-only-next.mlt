@@ -1,0 +1,3 @@
+(fn main () int
+  (ensures true)
+  (loop i 1 3 ((s 0)) (next i)))

@@ -1,0 +1,7 @@
+(fn f () int
+  (ensures true)
+  1)
+(data f (A))
+(fn main () int
+  (ensures true)
+  1)

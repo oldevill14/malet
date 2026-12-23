@@ -1,0 +1,3 @@
+(fn main () bool
+  (ensures true)
+  (and (or false false true) true (not (or false false false))))

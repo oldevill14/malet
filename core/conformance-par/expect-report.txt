@@ -96,13 +96,6 @@ why: (/ 6 0); n = 0
 want: a divisor that is not 0
 fix: the expression at a/d:2:36, or a requires of d that keeps such values out
 
-r-name-reserved.mlt
-what: bad-name
-where: 2:8 main body
-why: par is a reserved word
-want: a name of letters, digits and _, not starting with a digit, not a reserved word
-fix: rename par at 2:8 and every use of it
-
 r-fn-named-par.mlt
 what: bad-name
 where: 1:5
@@ -118,73 +111,66 @@ want: 4 parts after par: (par NAME A B E)
 fix: the text at 2:8
 
 r-two-e.mlt
-what: wrong-count
-where: 2:8 main body
-why: par has 5 parts after it
-want: 4 parts after par: (par NAME A B E)
-fix: the text at 2:8
+what: bad-form
+where: 2:19 main body
+why: i is not the last part of its block, and nothing uses its value
+want: steps (let NAME E), (done C E) or (try NAME E), then one last expression
+fix: write (let NAME E) with this as E at 2:19, or remove it
 
 r-name-is-form.mlt
 what: bad-name
 where: 2:13 main body
 why: a bracket form where a name must be
-want: a name of letters, digits and _, not starting with a digit, not a reserved word
+want: a name of letters, digits and _, not starting with a digit, and not true, false, result, requires or ensures
 fix: the text at 2:13
 
 r-name-visible.mlt
 what: name-in-use
 where: 2:22 main body
 why: i is already visible here
-want: a name that no visible value and no earlier function has
+want: a name that no visible value and no earlier constant has
 fix: rename i at 2:22 and every use of it
-
-r-name-of-fn.mlt
-what: name-in-use
-where: 3:13 main body
-why: f is the name of this function or an earlier one
-want: a name that no visible value and no earlier function has
-fix: rename f at 3:13 and every use of it
 
 r-name-of-const.mlt
 what: name-in-use
 where: 3:13 main body
 why: N is the name of a constant
-want: a name that no visible value and no earlier function, type, case or constant has
+want: a name that no visible value and no earlier constant has
 fix: rename N at 3:13 and every use of it
 
 r-nested-same-name.mlt
 what: name-in-use
 where: 2:29 main body
 why: i is already visible here
-want: a name that no visible value and no earlier function has
+want: a name that no visible value and no earlier constant has
 fix: rename i at 2:29 and every use of it
 
 r-let-repeats-name.mlt
 what: name-in-use
 where: 2:24 main body
 why: i is already visible here
-want: a name that no visible value and no earlier function has
+want: a name that no visible value and no earlier constant has
 fix: rename i at 2:24 and every use of it
 
 r-name-in-lo.mlt
 what: unknown-name
 where: 2:15 main body
 why: i is not visible here
-want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+want: a parameter of this function, a constant declared earlier, or a name made before this place by let, try, check, match, loop or par, inside its block
 fix: the text at 2:15
 
 r-name-in-hi.mlt
 what: unknown-name
 where: 2:17 main body
 why: i is not visible here
-want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+want: a parameter of this function, a constant declared earlier, or a name made before this place by let, try, check, match, loop or par, inside its block
 fix: the text at 2:17
 
 r-name-after.mlt
 what: unknown-name
 where: 2:26 main body
 why: i is not visible here
-want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+want: a parameter of this function, a constant declared earlier, or a name made before this place by let, try, check, match, loop or par, inside its block
 fix: the text at 2:26
 
 r-lo-bool.mlt
@@ -232,43 +218,43 @@ fix: the text at 1:10
 r-next-of-outer-loop.mlt
 what: bad-form
 where: 2:45 main body
-why: next cannot start an expression
-want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, par, do, a case, or a function call
-fix: the text at 2:45
+why: next is not directly among the steps of a loop
+want: next only as the end of the steps of its loop
+fix: choose the values inside next, as (next (if C A B) ...), and write it directly in the loop
 
 r-done-of-outer-loop.mlt
 what: bad-form
 where: 2:45 main body
-why: done cannot start an expression
-want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, par, do, a case, or a function call
-fix: the text at 2:45
+why: done has its rest inside it, and is not among the steps of a loop
+want: 2 parts after done: (done C E), and then the rest of the block
+fix: write if in place of done at 2:45
 
 r-as-step.mlt
 what: bad-form
 where: 2:23 main body
 why: (par i 0 3 (next a))
-want: the loop step: (next E ...), possibly inside (let NAME E STEP) or (done C E STEP)
-fix: the text at 2:23
+want: the steps of a loop: (let NAME E), (done C E) or (try NAME E), then (next E)
+fix: write (next E), or a step before it, at 2:23
 
 r-refuse.mlt
 what: bad-form
 where: 1:55 main body
 why: refuse is not in the last place of the body of a main that takes raw
-want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, check or match
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, done, check or match
 fix: the text at 1:55
 
 r-refuse-as-e.mlt
 what: bad-form
 where: 1:54 main body
 why: refuse is not in the last place of the body of a main that takes raw
-want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, check or match
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, done, check or match
 fix: the text at 1:54
 
 r-change-outer.mlt
 what: name-in-use
 where: 2:33 main body
 why: a is already visible here
-want: a name that no visible value and no earlier function has
+want: a name that no visible value and no earlier constant has
 fix: rename a at 2:33 and every use of it
 
 r-do.mlt

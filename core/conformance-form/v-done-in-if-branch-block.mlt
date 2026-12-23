@@ -1,0 +1,8 @@
+(fn f ((n int)) int
+  (ensures true)
+  (if (> n 0)
+    (let k (* n 2) (done (> k 5) 8) k)
+    0))
+(fn main () int
+  (ensures true)
+  (f 3))

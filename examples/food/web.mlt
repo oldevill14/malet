@@ -1,0 +1,353 @@
+(use std/date)
+(use std/text)
+(use std/web)
+(use examples/food/menu)
+
+(note "How many earlier picks the page shows.")
+(const SHOWN 6)
+(const LONGEST 4000)
+(const THAI_OFFSET 420)
+(const MONTHS "ม.ค.,ก.พ.,มี.ค.,เม.ย.,พ.ค.,มิ.ย.,ก.ค.,ส.ค.,ก.ย.,ต.ค.,พ.ย.,ธ.ค.")
+(const HEATS "ไม่เผ็ด,เผ็ดน้อย,เผ็ดกลาง,เผ็ดมาก")
+(const COLOURS ":root{color-scheme:light dark;--bg:#dcebe2;--ink:#17241d;--card:#f8fcf9;--line:#5a7768;--on:#ffe07a;--on-ink:#17241d;--go:#a3180f;--go-ink:#fff}@media(prefers-color-scheme:dark){:root{--bg:#0f1e18;--ink:#e9f3ec;--card:#182e26;--line:#7fa091;--on:#5b1a12;--on-ink:#fff;--go:#ffcf2e;--go-ink:#3a0805}}")
+(const LAYOUT "*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:400 1.125rem/1.6 'Sukhumvit Set','Noto Sans Thai','Leelawadee UI',Thonburi,Tahoma,sans-serif}.awning{display:block}main{max-width:34rem;margin:0 auto;padding:1rem 1rem 3rem}h1{font-size:1.75rem;line-height:1.3;margin:.25rem 0 1rem}h2{font-size:1.25rem;margin:0 0 .5rem}p{margin:0 0 .75rem}ul{margin:0;padding:0 0 0 1.25rem}form,.slip,.word{background:var(--card);border:2px solid var(--line);border-radius:.5rem;padding:1rem;margin:0 0 1.25rem}")
+(const SIGN ".sign{background:#ffcf2e;color:#7d0f09;border:4px solid #7d0f09;border-radius:.25rem;padding:1.25rem 1rem 1rem;margin:0 0 1.25rem;text-align:center}.sign h2{font-size:clamp(2.25rem,11vw,3.5rem);line-height:1.3;font-weight:800;margin:0 0 .75rem;overflow-wrap:anywhere}.sign .kind{font-weight:700;margin:0}.facts{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:.5rem 1.25rem;font-weight:700;font-size:1.25rem}.facts b{font-size:2rem;line-height:1.2}.sign svg{vertical-align:-.2em}.sign button{background:#7d0f09;color:#fff}.sign button:focus-visible{outline-color:#17241d}")
+(const CONTROLS "fieldset{border:0;margin:0 0 1rem;padding:0;min-width:0}legend,.ask{display:block;font-weight:700;padding:0;margin:0 0 .5rem}.chips{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5rem,1fr));gap:.5rem}.chip{display:flex;align-items:center;gap:.6rem;min-height:3rem;padding:.25rem .75rem;border:2px solid var(--line);border-radius:.5rem;cursor:pointer}.chip input{font:inherit;width:1.375rem;height:1.375rem;margin:0;flex:none;accent-color:var(--go)}.chip:has(:checked){background:var(--on);color:var(--on-ink);font-weight:700}input[type=number]{width:100%;min-height:3rem;font:inherit;padding:.25rem .75rem;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:.5rem;margin:0 0 .25rem}.hint{font-size:1rem}button,.back{display:block;width:100%;min-height:3.25rem;font:inherit;font-size:1.25rem;font-weight:700;border:0;border-radius:.5rem;background:var(--go);color:var(--go-ink);padding:.5rem 1rem;cursor:pointer;text-align:center;text-decoration:none}:focus-visible{outline:3px solid var(--ink);outline-offset:3px}.slip ol{list-style:none;margin:0;padding:0}.slip li{display:grid;grid-template-columns:1fr auto;gap:0 1rem;padding:.5rem 0;border-top:2px dotted var(--line)}.slip small{font-size:1rem;grid-column:1/-1}")
+
+(note "In every template ^ takes the next value escaped, and ~ takes the next value as HTML that is made here.")
+(const SHELL "<!doctype html><html lang='th'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>^</title><style>~</style></head><body><svg class='awning' aria-hidden='true' width='100%' height='34'><defs><pattern id='cloth' width='56' height='34' patternUnits='userSpaceOnUse'><path d='M0 0h28v20a14 14 0 0 1-28 0z' fill='#c4231a'/><path d='M28 0h28v20a14 14 0 0 1-28 0z' fill='#fff'/></pattern></defs><rect width='100%' height='34' fill='url(#cloth)'/></svg><main>~</main></body></html>")
+(const HOME "<h1>วันนี้กินอะไรดี</h1>~<form id='wish' method='post' action='/'><fieldset><legend>อยากกินแนวไหน</legend><div class='chips'>~</div></fieldset><label class='ask' for='most'>จ่ายไม่เกินกี่บาท</label><input id='most' name='most' type='number' inputmode='numeric' min='1' step='1' value='^' aria-describedby='most-hint'><p class='hint' id='most-hint'>เว้นว่างไว้ถ้าไม่จำกัดราคา</p><fieldset><legend>เผ็ดได้ถึงไหน</legend><div class='chips'>~</div></fieldset><button>สุ่มเลย</button></form><section class='slip'><h2>ที่สุ่มได้ก่อนหน้านี้</h2>~</section>")
+(const CHIP "<label class='chip' for='^^'><input type='radio' id='^^' name='^' value='^'~><span>^</span></label>")
+(const DISH "<section class='sign' aria-labelledby='dish'><p class='kind'>^</p><h2 id='dish'>^</h2><p class='facts'><span><b>^</b> บาท</span><span>~ ^</span></p><button form='wish'>สุ่มใหม่</button></section>")
+(const CHILLI "<svg aria-hidden='true' width='24' height='24' viewBox='0 0 24 24'><path d='M4 7c6 0 11 4 17 13C11 21 4 15 4 7z' fill='#7d0f09'/><path d='M5 8L3 3' stroke='#17502c' stroke-width='3'/></svg>")
+(const ROW "<li><span>^</span><b>^ บาท</b><small>^</small></li>")
+(const NOTHING "<section class='word'><h2>^</h2>~</section>")
+(const TROUBLE "<h1>^</h1><section class='word'><p>^</p><a class='back' href='/'>กลับไปหน้าสุ่ม</a></section>")
+
+(data Wish (Wish (kind int) (most int) (heat int)
+  (requires (and (>= kind -1) (<= kind 3)))
+  (requires (and (>= most 1) (<= most menu.FULL)))
+  (requires (and (>= heat 0) (<= heat 3)))))
+
+(data Pick (Pick (time int) (wish Wish) (price int) (name seq)))
+(data State (State (wish Wish)))
+(fn one ((a seq)) (seq seq) (ensures (= (len result) 1)) (push (empty (seq seq)) a))
+(fn two ((a seq) (b seq)) (seq seq) (ensures (= (len result) 2)) (push (one a) b))
+(fn three ((a seq) (b seq) (c seq)) (seq seq) (ensures (= (len result) 3)) (push (two a b) c))
+
+(fn fill ((template seq) (values (seq seq))) seq
+  (ensures true)
+  (loop i 0 (- (len template) 1) ((out "") (used 0))
+    (let c (at template i))
+    (next (if (= c 94) (text.append out (web.escape (at values used)))
+        (if (= c 126) (text.append out (at values used)) (push out c)))
+      (if (or (= c 94) (= c 126)) (+ used 1) used))))
+
+(fn word ((list seq) (i int)) seq (requires (>= i 0)) (ensures true) (at (text.split list ",") i))
+
+(note "A whole number from low to high.")
+(fn number ((s seq) (low int) (high int)) (res int)
+  (ensures (match result ((Ok n) (and (>= n low) (<= n high))) ((Err _) true)))
+  (match (text.to_int s)
+    ((Some n)
+      (if (and (>= n low) (<= n high)) (Ok n) (Err int (Fault (code 100) (what "not in range")))))
+    ((None) (Err int (Fault (code 101) (what "not a number"))))))
+
+(fn field ((form seq) (name seq)) (res seq)
+  (requires (> (len name) 0))
+  (ensures true)
+  (match (web.value form name) ((Some s) (Ok s)) ((None) (Err seq (Fault (code 102) (what name))))))
+
+(note "An empty most is no limit, and so is any number above every price.")
+(fn read_wish ((form seq)) (res Wish)
+  (ensures true)
+  (try kind_text (field form "kind"))
+  (try kind (number kind_text -1 3))
+  (try heat_text (field form "heat"))
+  (try heat (number heat_text 0 3))
+  (try most_text (field form "most"))
+  (try most (if (= (len most_text) 0) (Ok menu.FULL) (number most_text 1 999999999)))
+  (Ok (Wish (kind kind) (most (if (< most menu.FULL) most menu.FULL)) (heat heat))))
+
+(fn entry_of ((w Wish) (d menu.Dish)) seq
+  (ensures true)
+  (let wish
+    (three (text.from_int (get w kind)) (text.from_int (get w most)) (text.from_int (get w heat))))
+  (text.join (push (push wish (text.from_int (get d price))) (get d name)) "\0a"))
+
+(fn pick_of ((time int) (s seq)) (res Pick)
+  (ensures true)
+  (let parts (text.split s "\0a"))
+  (done (!= (len parts) 5) (Err Pick (Fault (code 103) (what "not a pick"))))
+  (try kind (number (at parts 0) -1 3))
+  (try most (number (at parts 1) 1 999999999))
+  (try heat (number (at parts 2) 0 3))
+  (try price (number (at parts 3) 0 999999999))
+  (let wish (Wish (kind kind) (most (if (< most menu.FULL) most menu.FULL)) (heat heat)))
+  (Ok (Pick (time time) (wish wish) (price price) (name (at parts 4)))))
+
+(note "The last picks, newest first. An entry of another form is passed over.")
+(fn recent ((db store)) (res (seq Pick))
+  (ensures (match result ((Ok picks) (<= (len picks) SHOWN)) ((Err _) true)))
+  (let size (do db size))
+  (try entries (do db read (if (> size SHOWN) (+ (- size SHOWN) 1) 1) SHOWN))
+  (loop i 1 (len entries) ((out (empty (seq Pick))))
+    (next (match (at entries (- (len entries) i))
+      ((Added _ time _ _ _ body)
+        (check s body true (match (pick_of time s) ((Ok p) (push out p)) ((Err _) out)) out))
+      ((Saved _ _ _ _) out)
+      ((Erased _ _ _) out)))
+    (Ok out)))
+
+(note "What fits the wish, without the dish that came last: that is what never lets it come twice in a row.")
+(fn others ((w Wish) (last seq)) (seq menu.Dish)
+  (ensures true)
+  (let all (menu.matches (get w kind) (get w most) (get w heat)))
+  (loop i 0 (- (len all) 1) ((out (empty (seq menu.Dish))))
+    (next (if (= (compare (get (at all i) name) last) 0) out (push out (at all i))))))
+
+(fn least ((from (seq menu.Dish)) (by_price bool)) int
+  (requires (> (len from) 0))
+  (ensures (>= result 0))
+  (loop i 0 (- (len from) 1) ((low menu.FULL))
+    (let n (if by_price (get (at from i) price) (get (at from i) heat)))
+    (next (if (< n low) n low))))
+
+(note "Which single wish to loosen, and how far. Only what really helps is named.")
+(fn advice ((w Wish) (last seq)) seq
+  (ensures (> (len result) 0))
+  (let by_kind (others (with w (kind -1)) last))
+  (let by_most (others (with w (most menu.FULL)) last))
+  (let by_heat (others (with w (heat 3)) last))
+  (let a (if (= (len by_kind) 0) (empty (seq seq))
+    (one (fill "<li>เปลี่ยนแนวเป็น <b>ทุกหมวด</b> มีให้สุ่ม ^ จาน</li>"
+      (one (text.from_int (len by_kind)))))))
+  (let b (if (= (len by_most) 0) a
+    (push a
+      (fill "<li>เพิ่มราคาเป็น <b>^ บาท</b></li>" (one (text.from_int (least by_most true)))))))
+  (let c (if (= (len by_heat) 0) b
+    (push b (fill "<li>ยอมเผ็ดขึ้นถึง <b>^</b></li>" (one (word HEATS (least by_heat false)))))))
+  (if (= (len c) 0) "<p>ผ่อนข้อเดียวยังไม่พอ ลองผ่อนสองข้อพร้อมกัน จากแนว ราคา และความเผ็ด</p>"
+    (fill "<p>ผ่อนข้อใดข้อหนึ่งก็ได้กินแล้ว</p><ul>~</ul>" (one (text.join c "")))))
+
+(fn nothing_fits ((w Wish) (last seq)) seq
+  (ensures true)
+  (let only_last (> (len (menu.matches (get w kind) (get w most) (get w heat))) 0))
+  (let title (if only_last (text.append (text.append "ตรงใจแค่ " last) " ซึ่งเพิ่งได้ไปเมื่อกี้")
+    "ยังไม่มีจานที่ตรงใจ"))
+  (fill NOTHING (two title (advice w last))))
+
+(fn two_digits ((n int)) seq
+  (requires (and (>= n 0) (<= n 99)))
+  (ensures (= (len result) 2))
+  (push (push "" (+ 48 (/ n 10))) (+ 48 (% n 10))))
+
+(note "Thai time, such as 23 ธ.ค. 09:05 น.")
+(fn when ((ms int)) seq
+  (requires (and (>= ms 0) (< ms 253402214400000)))
+  (ensures true)
+  (let m (date.at_offset (/ ms 1000) THAI_OFFSET))
+  (let day (text.from_int (get (get m date) day)))
+  (let minute (/ (get m second) 60))
+  (let clock_text (text.join (two (two_digits (/ minute 60)) (two_digits (% minute 60))) ":"))
+  (text.join (push (three day (word MONTHS (- (get (get m date) month) 1)) clock_text) "น.") " "))
+
+(fn chip ((name seq) (value int) (chosen int) (label seq)) seq
+  (ensures true)
+  (let v (text.from_int value))
+  (let ids (push (push (two name v) name) v))
+  (let mark (if (= value chosen) " checked" ""))
+  (fill CHIP (push (push (push (push ids name) v) mark) label)))
+
+(fn history ((picks (seq Pick))) seq
+  (ensures true)
+  (done (= (len picks) 0) "<p>ยังไม่เคยสุ่ม กดสุ่มเลยได้ทันที</p>")
+  (let rows (loop i 0 (- (len picks) 1) ((out ""))
+    (let p (at picks i))
+    (next (text.append out
+      (fill ROW (three (get p name) (text.from_int (get p price)) (when (get p time))))))))
+  (fill "<ol>~</ol>" (one rows)))
+
+(fn sign ((d menu.Dish)) seq
+  (requires (and (>= (get d heat) 0) (<= (get d heat) 3)))
+  (ensures true)
+  (let chillies (loop i 1 (get d heat) ((out "")) (next (text.append out CHILLI))))
+  (let top (three (menu.kind_name (get d kind)) (get d name) (text.from_int (get d price))))
+  (fill DISH (push (push top chillies) (word HEATS (get d heat)))))
+
+(fn reply ((code int) (title seq) (inside seq)) seq
+  (requires (and (>= code 200) (<= code 599)))
+  (ensures true)
+  (let css (text.join (push (three COLOURS LAYOUT SIGN) CONTROLS) ""))
+  (text.append (text.append (text.from_int code) " html\0a") (fill SHELL (three title css inside))))
+
+(note "The one page: news is what the last press gave, HTML made here, or nothing.")
+(fn home ((title seq) (news seq) (w Wish) (picks (seq Pick))) seq
+  (ensures true)
+  (let kinds (loop k -1 3 ((out ""))
+    (next (text.append out (chip "kind" k (get w kind) (menu.kind_name k))))))
+  (let heats
+    (loop h 0 3 ((out "")) (next (text.append out (chip "heat" h (get w heat) (word HEATS h))))))
+  (let most (if (= (get w most) menu.FULL) "" (text.from_int (get w most))))
+  (reply 200 title (fill HOME (push (push (three news kinds most) heats) (history picks)))))
+
+(fn trouble ((code int) (title seq) (what seq)) seq
+  (requires (and (>= code 400) (<= code 599)))
+  (ensures true)
+  (reply code title (fill TROUBLE (two title what))))
+
+(fn broken () seq
+  (ensures true)
+  (trouble 500 "สมุดจดมีปัญหา" "ตอนนี้อ่านหรือจดผลสุ่มไม่ได้ ยังไม่มีอะไรเปลี่ยน ลองใหม่อีกครั้ง"))
+
+(fn wish_after ((picks (seq Pick))) Wish
+  (ensures true)
+  (if (= (len picks) 0) (Wish (kind -1) (most menu.FULL) (heat 3)) (get (at picks 0) wish)))
+
+(fn say ((st State) (id int) (bytes seq) (out post)) State
+  (ensures (= (compare result st) 0))
+  (let sent (do out reply id bytes))
+  st)
+
+(fn draw
+  ((st State) (id int) (w Wish) (picks (seq Pick)) (db store) (dice random) (g gate) (out post))
+  State
+  (ensures true)
+  (let last (if (= (len picks) 0) "" (get (at picks 0) name)))
+  (let wished (with st (wish w)))
+  (match (menu.pick (others w last) last (do dice bytes 8))
+    ((None) (say wished id (home "ยังไม่มีจานที่ตรงใจ" (nothing_fits w last) w picks) out))
+    ((Some d)
+      (match (do db append (do g actor "guest") "pick" (entry_of w d))
+        ((Ok _) (say wished id (home (get d name) (sign d) w picks) out))
+        ((Err _) (say st id (broken) out))))))
+
+(fn handle ((st State) (id int) (c web.Call) (db store) (dice random) (g gate) (out post)) State
+  (ensures true)
+  (let is_get (= (compare (get c method) "GET") 0))
+  (let is_post (= (compare (get c method) "POST") 0))
+  (done (!= (compare (get c path) "/") 0)
+    (say st id (trouble 404 "ไม่มีหน้านี้" "ร้านนี้มีหน้าเดียว คือหน้าสุ่มอาหาร") out))
+  (done (not (or is_get is_post))
+    (say st id (trouble 405 "ทำแบบนี้ไม่ได้" "หน้านี้รับแค่เปิดดูกับกดสุ่ม") out))
+  (match (recent db)
+    ((Err _) (say st id (broken) out))
+    ((Ok picks)
+      (done is_get (say st id (home "วันนี้กินอะไรดี" "" (get st wish) picks) out))
+      (match (read_wish (get c body))
+        ((Ok w) (draw st id w picks db dice g out))
+        ((Err _)
+          (say st id
+            (trouble 400 "อ่านที่เลือกไม่ออก"
+              "เลือกแนวและความเผ็ดจากปุ่มที่มี ส่วนราคาใส่เลขเต็มตั้งแต่ 1 หรือเว้นว่าง")
+            out))))))
+
+(fn start ((db store)) (res State)
+  (ensures true)
+  (try picks (recent db))
+  (Ok (State (wish (wish_after picks)))))
+
+(fn turn ((st State) (ev Event) (db store) (dice random) (g gate) (out post)) State
+  (ensures true)
+  (match ev
+    ((Request id body)
+      (check s body (<= (len s) LONGEST)
+        (match (web.read s)
+          ((Some c) (handle st id c db dice g out))
+          ((None) (say st id (trouble 400 "อ่านคำขอไม่ออก" "ลองเปิดหน้าสุ่มใหม่อีกครั้ง") out)))
+        (say st id (trouble 413 "ส่งมายาวเกินไป" "ลองเปิดหน้าสุ่มใหม่อีกครั้ง") out)))
+    ((Answer _ _) st)
+    ((Tick _) st)))
+
+(fn has ((s seq) (wanted seq)) bool
+  (ensures true)
+  (match (text.find s wanted 0) ((Some _) true) ((None) false)))
+
+(fn count ((s seq) (wanted seq)) int
+  (requires (> (len wanted) 0))
+  (ensures (>= result 0))
+  (- (len (text.split s wanted)) 1))
+
+(const ANY "POST /\0akind=-1&most=&heat=3")
+(fn any_wish () Wish (ensures true) (Wish (kind -1) (most menu.FULL) (heat 3)))
+
+(test picks_and_keeps ((db (fake store)) (dice (fake random 7)) (g (fake gate)) (out (fake post)))
+  (let old (State (wish (Wish (kind 2) (most 50) (heat 1)))))
+  (let st (turn old (Request (id 1) (body (fake raw ANY))) db dice g out))
+  (let lost (and (= (compare st old) 0) (= (len (acted db)) 0)
+    (or (= (len (acted out)) 0) (has (at (acted out) 0) "reply 1 500 html"))
+    (not (do out reply 1 "500 text\0ax"))))
+  (if (failed db) lost
+    (and (= (len (acted db)) 1) (= (compare (get st wish) (any_wish)) 0)
+      (has (at (acted out) 0) "reply 1 200 html")
+      (has (at (acted out) 0) "class='sign'"))))
+
+(test restart_remembers ((db (fake store)))
+  (let kept (match (do db append (fake actor "m") "pick" "1\0a45\0a2\0a40\0a<b>x")
+    ((Ok _) true)
+    ((Err _) false)))
+  (match (start db)
+    ((Ok st)
+      (if (failed db) (not kept) (= (compare (get st wish) (Wish (kind 1) (most 45) (heat 2))) 0)))
+    ((Err _) (failed db))))
+
+(test get_changes_nothing_and_escapes
+  ((db (fake store)) (dice (fake random 7)) (g (fake gate)) (out (fake post)))
+  (let kept (match (do db append (fake actor "m") "pick" "1\0a45\0a2\0a40\0a<b>x")
+    ((Ok _) true)
+    ((Err _) false)))
+  (let before (len (acted db)))
+  (let old (State (wish (Wish (kind 1) (most 45) (heat 2)))))
+  (let st (turn old (Request (id 1) (body (fake raw "GET /\0a"))) db dice g out))
+  (let same (and (= (compare st old) 0) (= (len (acted db)) before)))
+  (if (failed db) (and same (or (not kept) (has (at (acted out) 0) "reply 1 500 html")))
+  (let page (at (acted out) 0)
+    (and same (has page "&lt;b&gt;x") (not (has page "<b>x")) (has page "value='45'")
+      (= (count page " checked") 2)
+      (has page "id='kind1' name='kind' value='1' checked")
+      (has page "id='heat2' name='heat' value='2' checked")))))
+
+(test wrong_values ((db (fake store)) (dice (fake random 7)) (g (fake gate)) (out (fake post)))
+  (let bad (text.split "|kind=0&heat=1|kind=0&most=5|most=5&heat=1|kind=4&most=5&heat=1|kind=-2&most=5&heat=1|kind=0&most=0&heat=1|kind=0&most=1.5&heat=1|kind=0&most=5&heat=4|kind=0&most=<script>&heat=1|kind=%zz&most=5&heat=1"
+    "|"))
+  (let old (State (wish (any_wish))))
+  (let same (loop i 0 (- (len bad) 1) ((good true))
+    (let st (turn old (Request (id i) (body (fake raw (text.append "POST /\0a" (at bad i))))) db
+      dice
+      g
+      out))
+    (next (and good (= (compare st old) 0)))))
+  (let codes (loop i 0 (- (len (acted out)) 1) ((good true))
+    (next (and good (has (at (acted out) i) (if (failed db) " html" " 400 html"))))))
+  (and same codes (= (len (acted out)) (len bad)) (= (len (acted db)) 0)))
+
+(test wrong_doors ((db (fake store)) (dice (fake random 7)) (g (fake gate)) (out (fake post)))
+  (let old (State (wish (any_wish))))
+  (let a (turn old (Request (id 1) (body (fake raw "GET /<script>\0a"))) db dice g out))
+  (let b (turn old (Request (id 2) (body (fake raw "DELETE /\0a"))) db dice g out))
+  (and (has (at (acted out) 0) "reply 1 404 html") (not (has (at (acted out) 0) "<script"))
+    (has (at (acted out) 1) "reply 2 405 html")
+    (= (compare a b) 0)
+    (= (len (acted db)) 0)))
+
+(test nothing_fits_says_price
+  ((db (fake store)) (dice (fake random 7)) (g (fake gate)) (out (fake post)))
+  (let old (State (wish (any_wish))))
+  (let st
+    (turn old (Request (id 1) (body (fake raw "POST /\0akind=0&most=1&heat=3"))) db dice g out))
+  (if (failed db) (and (= (compare st old) 0) (= (len (acted db)) 0))
+    (and (= (get (get st wish) most) 1) (= (len (acted db)) 0)
+      (has (at (acted out) 0) "reply 1 200 html")
+      (has (at (acted out) 0) "เพิ่มราคาเป็น")
+      (not (has (at (acted out) 0) "ยอมเผ็ดขึ้นถึง")))))
+
+(test never_twice_in_a_row ()
+  (let all (menu.dishes))
+  (loop i 0 (- (len all) 1) ((good (> (len all) 1)))
+    (let last (get (at all i) name))
+    (let left (others (any_wish) last))
+    (next (and good (= (len left) (- (len all) 1))
+      (loop k 0 (- (len left) 1) ((other true))
+        (next (and other (!= (compare (get (at left k) name) last) 0))))))))
+
+(test shows_thai_time () (= (compare (when 1766455500000) "23 ธ.ค. 09:05 น.") 0))

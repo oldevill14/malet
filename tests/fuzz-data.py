@@ -2,8 +2,10 @@
 """Random programs with data, opt, res, map, rows, compare, muldiv, const, try, match and several files: what a compiled
 compiler makes of them must agree with ref.py. Every third program is damaged by one random edit.
 With --par every main has a par with values of a random type, compared with the loop that pushes the same values.
+With --form every program has its steps in a row, try as a step of loops, fields and arms in a random order, and and or with
+several parts, reserved words and names of functions as local names, and ) left over.
 With --ways conditions are and, or, not and let in each other, whose boxes are made on some ways only.
-Usage: fuzz-data.py EXE [--seed N] [--count N] [--par] [--ways] [--core DIR]   Exit 1 when a program disagrees."""
+Usage: fuzz-data.py EXE [--seed N] [--count N] [--par] [--form] [--ways] [--core DIR]   Exit 1 when a program disagrees."""
 import argparse, os, random, re, subprocess, sys, tempfile
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
@@ -11,11 +13,12 @@ from concurrent.futures import ProcessPoolExecutor
 HOME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 p = argparse.ArgumentParser()
 p.add_argument('exe'); p.add_argument('--seed', type=int, default=1); p.add_argument('--count', type=int, default=1500)
-p.add_argument('--core', default=HOME + '/core'); p.add_argument('--par', action='store_true')
+p.add_argument('--core', default=HOME + '/core'); p.add_argument('--par', action='store_true'); p.add_argument('--form', action='store_true')
 p.add_argument('--ways', action='store_true')
 A = p.parse_args()
-sys.path.insert(0, A.core)
+sys.path[:0] = [A.core, HOME + '/tests']
 import ref
+if A.form: import form
 
 # FINAL of loop, and the rule that a name for a res must be used, came to ref.py together
 NEW = ref.outcome('(fn main () int (ensures true) (loop i 0 1 ((a 1)) (next i) (+ a 1)))')[0] == 'value 2'
@@ -149,9 +152,17 @@ class Gen:
             acc = [(a, t), (b, y)]
             head = f'(loop {v} 0 {r.randrange(4)} (({a} {e(t)}) ({b} {e(y)})) '
             inner += acc + [(v, 'int')]
+            lead = ''
+            if A.form and t[0] == 'res' and r.random() < .7:   # Err leaves the loop, with whatever is in hand
+                z = self.type(0)
+                lead = self.expr(('res', z), inner, d - 2)
+                n = self.name()
+                lead = f'(try {n} {lead}'
+                inner.append((n, z))
             done = r.random() < .4
             step = f'(next {self.expr(t, inner, d - 2)} {self.expr(y, inner, d - 2)})'
             if done: step = f'(done {self.expr("bool", inner, d - 2)} {self.expr(t, inner, d - 2)} {step})'
+            if lead: step = f'{lead} {step})'
             for n, z in acc:
                 if z[0] == 'res' and not re.search(rf'\b{n}\b', step):
                     step = f'(let {self.name("u")} (compare {n} {n}) {step})'
@@ -289,6 +300,34 @@ class Gen:
         return out
 
 
+WORDS = 'let loop next if and or not int bool seq raw len at push done check refuse data get with match map opt res set const try use export file files clock store do test par fn'.split()
+
+
+def reformed(src, r):
+    forms = ref.read(form.flatten(src))
+    names = sorted({x for f in forms for x in leaves(f) if re.fullmatch(r'[vpiabuof][0-9]+', x)})
+    free = WORDS + [x for f in forms for x in f[1:2] if re.fullmatch(r'[gTC][0-9]+', x)]
+    new = dict(zip(r.sample(names, min(len(names), r.randrange(6))), r.sample(free, len(free))))
+
+    def go(x):
+        if isinstance(x, str): return new.get(x, x)
+        x, h = [go(y) for y in x], ref.head(x)
+        if h in ('and', 'or') and ref.head(x[2]) == h: x = x[:2] + x[2][1:]
+        k = 2 if h in ('with', 'match') else 1 if re.search(r'(^|\.)[CT][0-9]+$', h) and all(isinstance(y, list) and len(y) == 2 and isinstance(y[0], str) for y in x[1:]) else 0
+        return x[:k] + r.sample(x[k:], len(x) - k) if k else x
+    out = ''
+    for f in forms:
+        if f[0] == 'data':   # its fields stay in order: what is written later refers to earlier ones only by name
+            f = f[:2] + [[c[0]] + [[new.get(p[0], p[0])] + (p[1:] if p[0] != 'requires' else [go(p[1])]) for p in c[1:]] for c in f[2:]]
+        elif f[0] not in ('file', 'use', 'export'): f = f[:2] + ([[[new.get(p[0], p[0]), p[1]] for p in f[2]], f[3]] + [go(y) for y in f[4:]] if f[0] == 'fn' else f[2:])
+        out += ref.show(f) + (')' * r.choice([0, 0, 0, 1, 3]) if f[0] != 'file' else '') + '\n'
+    return out
+
+
+def leaves(x):
+    return [x] if isinstance(x, str) else [z for y in x for z in leaves(y)]
+
+
 def damaged(src, r):
     words = [m.span() for m in re.finditer(r'"[^"]*"|[()]|[^\s()"]+', src)]
     a, b = r.choice(words)
@@ -300,6 +339,7 @@ def damaged(src, r):
 def one(seed):
     g = Gen(seed)
     src = g.program()
+    if A.form: src = reformed(src, g.r)
     if seed % 3 == 0: src = damaged(src, g.r)
     want = ref.outcome(src)[0]
     made = subprocess.run([A.exe], input=src.encode(), capture_output=True, timeout=60)

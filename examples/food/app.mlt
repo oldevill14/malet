@@ -1,0 +1,292 @@
+(use std/text)
+(use std/utf8)
+(use std/date)
+(use examples/food/menu)
+
+(note "What shall I eat? The wish is in wish.txt and the answer goes to answer.txt, because a main with outside actions has no standard input or output.")
+(const WISH_FILE "wish.txt")
+(const ANSWER_FILE "answer.txt")
+(const LONGEST 1000)
+
+(note "shortcut: always the time of Thailand, minutes from UTC; take it from a file when somebody elsewhere uses this.")
+(const THAI_TIME 420)
+(const HELP "บอกได้ในบรรทัดเดียว เรียงอย่างไรก็ได้ ไม่บอกอะไรเลยก็ได้\0a  หมวด: ข้าว เส้น กับข้าว ของหวาน\0a  ราคา: ตัวเลข เช่น 60 คือไม่เกิน 60 บาท\0a  ความเผ็ด: ไม่เผ็ด เผ็ดน้อย (ไม่เกินเผ็ดน้อย) เผ็ด เผ็ดมาก\0a  ประวัติ: 10 ครั้งล่าสุด\0a  ช่วย: ข้อความนี้\0aตัวอย่าง: ข้าว 60 ไม่เผ็ด (บอกเรื่องเดียวกันสองครั้ง ใช้คำหลัง)\0a")
+
+(note "A word that starts with another one stands before it.")
+(const WORDS "ข้าว เส้น กับข้าว ของหวาน ไม่เผ็ด เผ็ดน้อย เผ็ดมาก เผ็ด ประวัติ ช่วย อยากกิน อะไรก็ได้ ไม่เกิน งบ บาท")
+
+(note "kind -1 is every kind; most FULL is any price; the heat is from least to heat.")
+(data Wish (Wish (kind int) (most int) (least int) (heat int)))
+(data Asked (Help) (History) (Eat (wish Wish)) (Unknown (word seq)) (Not_text) (Too_long))
+(data Pick (Pick (time int) (name seq) (requires (and (>= time 0) (<= time 200000000000000)))))
+(data Narrow (Narrow (count int) (what seq)))
+(fn same ((a seq) (b seq)) bool (ensures true) (= (compare a b) 0))
+(fn anything () Wish (ensures true) (Wish (kind -1) (most menu.FULL) (least 0) (heat 3)))
+
+(note "Control characters count as space, so none of them is written back to a terminal.")
+(fn is_blank ((c int)) bool (ensures true) (or (<= c 32) (= c 127)))
+(fn is_digit ((c int)) bool (ensures true) (and (>= c 48) (<= c 57)))
+
+(note "The first place from i on that is blank, or the end.")
+(fn piece_end ((s seq) (i int)) int
+  (requires (and (>= i 0) (<= i (len s))))
+  (ensures (and (>= result i) (<= result (len s))))
+  (loop k i (- (len s) 1) ((end (len s)))
+    (done (is_blank (at s k)) k)
+    (next end)))
+
+(fn digits_end ((s seq) (i int)) int
+  (requires (and (>= i 0) (<= i (len s))))
+  (ensures (and (>= result i) (<= result (len s))))
+  (loop k i (- (len s) 1) ((end (len s)))
+    (done (not (is_digit (at s k))) k)
+    (next end)))
+
+(note "The known word that starts at i, empty when there is none.")
+(fn word_at ((s seq) (i int)) seq
+  (requires (and (>= i 0) (<= i (len s))))
+  (ensures (<= (len result) (- (len s) i)))
+  (let words (text.split WORDS " "))
+  (loop k 0 (- (len words) 1) ((none ""))
+    (done (text.starts_with s (at words k) i) (at words k))
+    (next none)))
+
+(note "More than nine digits is more than any price.")
+(fn budget ((digits seq)) int
+  (ensures (and (>= result 0) (<= result menu.FULL)))
+  (done (> (len digits) 9) menu.FULL)
+  (match (text.to_int digits)
+    ((Some n) (if (and (>= n 0) (< n menu.FULL)) n menu.FULL))
+    ((None) menu.FULL)))
+
+(fn with_word ((w Wish) (word seq)) Wish
+  (ensures true)
+  (done (same word "ข้าว") (with w (kind 0)))
+  (done (same word "เส้น") (with w (kind 1)))
+  (done (same word "กับข้าว") (with w (kind 2)))
+  (done (same word "ของหวาน") (with w (kind 3)))
+  (done (same word "ไม่เผ็ด") (with w (least 0) (heat 0)))
+  (done (same word "เผ็ดน้อย") (with w (least 0) (heat 1)))
+  (done (same word "เผ็ด") (with w (least 1) (heat 3)))
+  (done (same word "เผ็ดมาก") (with w (least 3) (heat 3)))
+  w)
+
+(fn eat_or_history ((wish Wish) (history bool)) Asked
+  (ensures true)
+  (if history (History) (Eat (wish wish))))
+
+(note "Thai is written without spaces, so known words may touch: each round takes one word or number, or skips one blank.")
+(fn understand ((s seq)) Asked
+  (ensures true)
+  (done (> (len s) LONGEST) (Too_long))
+  (done (not (utf8.valid s)) (Not_text))
+  (loop step 0 (len s) ((wish (anything)) (history false) (i 0) (start 0))
+    (done (= i (len s)) (eat_or_history wish history))
+    (let blank (is_blank (at s i)))
+    (let digits (digits_end s i))
+    (let word (word_at s i))
+    (done (and (not blank) (= digits i) (= (len word) 0))
+      (Unknown (word (text.slice s start (piece_end s start)))))
+    (done (same word "ช่วย") (Help))
+    (let new
+      (if (> digits i) (with wish (most (budget (text.slice s i digits)))) (with_word wish word)))
+    (let after (if blank (+ i 1) (if (> digits i) digits (+ i (len word)))))
+    (next new (or history (same word "ประวัติ")) after (if blank after start))
+    (eat_or_history wish history)))
+
+(fn read_wish ((got raw)) Asked (ensures true) (check s got true (understand s) (Not_text)))
+
+(fn fitting ((w Wish)) (seq menu.Dish)
+  (ensures true)
+  (let mild (menu.matches (get w kind) (get w most) (get w heat)))
+  (loop i 0 (- (len mild) 1) ((out (empty (seq menu.Dish))))
+    (let dish (at mild i))
+    (next (if (>= (get dish heat) (get w least)) (push out dish) out))))
+
+(fn heat_name ((heat int)) seq
+  (ensures true)
+  (done (<= heat 0) "ไม่เผ็ด")
+  (done (= heat 1) "เผ็ดน้อย")
+  (done (= heat 2) "เผ็ด")
+  "เผ็ดมาก")
+
+(fn heat_wish ((w Wish)) seq
+  (ensures true)
+  (done (= (get w least) 1) "เผ็ด")
+  (done (= (get w heat) 1) "ไม่เกินเผ็ดน้อย")
+  (heat_name (get w heat)))
+
+(note "Which part of the wish, taken alone, leaves the fewest dishes. A part that was not wished leaves them all.")
+(fn narrowest ((w Wish)) Narrow
+  (ensures (>= (get result count) 0))
+  (let kinds (len (fitting (with (anything) (kind (get w kind))))))
+  (let prices (len (fitting (with (anything) (most (get w most))))))
+  (let heats (len (fitting (with (anything) (least (get w least)) (heat (get w heat))))))
+  (done (and (<= prices kinds) (<= prices heats))
+    (Narrow (count prices)
+      (what (text.append "ราคาไม่เกิน " (text.append (text.from_int (get w most)) " บาท")))))
+  (done (<= kinds heats) (Narrow (count kinds) (what (menu.kind_name (get w kind)))))
+  (Narrow (count heats) (what (heat_wish w))))
+
+(fn parts ((a seq) (b seq) (c seq)) seq (ensures true) (text.append a (text.append b c)))
+
+(fn no_dish_text ((w Wish)) seq
+  (ensures true)
+  (let least (narrowest w))
+  (text.append
+    (parts "ไม่มีจานที่ตรงทุกข้อ\0aข้อที่แคบที่สุดคือ " (get least what) " (ข้อนี้ข้อเดียวมี ")
+    (parts "" (text.from_int (get least count)) " จาน) ลองเปลี่ยนข้อนี้ก่อน\0a")))
+
+(fn dish_text ((dish menu.Dish) (last seq)) seq
+  (ensures true)
+  (text.append (parts "มื้อนี้กิน " (get dish name) "\0a")
+    (text.append (parts (menu.kind_name (get dish kind)) " · " (text.from_int (get dish price)))
+      (parts " บาท · " (heat_name (get dish heat))
+        (if (same (get dish name) last) "\0a(จานเดิมกับครั้งก่อน เพราะมีจานเดียวที่ตรง)\0a"
+          "\0a")))))
+
+(fn two ((n int)) seq
+  (requires (and (>= n 0) (< n 100)))
+  (ensures (= (len result) 2))
+  (push (push "" (+ 48 (/ n 10))) (+ 48 (% n 10))))
+
+(note "Day/month/Buddhist year hour:minute.")
+(fn time_text ((ms int)) seq
+  (requires (and (>= ms 0) (<= ms 200000000000000)))
+  (ensures true)
+  (let m (date.at_offset (/ ms 1000) THAI_TIME))
+  (let day (get m date))
+  (let minutes (/ (get m second) 60))
+  (text.append (parts (two (get day day)) "/"
+      (parts (two (get day month)) "/" (text.from_int (date.buddhist_year day))))
+    (parts " " (two (/ minutes 60)) (text.append ":" (two (% minutes 60))))))
+
+(note "A stored pick is the time, a space and the name. None when it is not one.")
+(fn read_pick ((body raw)) (opt Pick)
+  (ensures true)
+  (check s body (utf8.valid s)
+    (match (text.find s " " 0)
+      ((Some gap)
+        (match (text.to_int (text.slice s 0 gap))
+          ((Some time)
+            (if (and (>= time 0) (<= time 200000000000000))
+              (Some (Pick (time time) (name (text.slice s (+ gap 1) (len s)))))
+              (None Pick)))
+          ((None) (None Pick))))
+      ((None) (None Pick)))
+    (None Pick)))
+
+(note "The last ten picks, oldest first.")
+(fn recent ((db store)) (res (seq Pick))
+  (ensures true)
+  (let size (do db size))
+  (try entries (do db read (if (> size 10) (- size 9) 1) (if (> size 10) 10 size)))
+  (loop i 0 (- (len entries) 1) ((out (empty (seq Pick))))
+    (next (match (at entries i)
+      ((Added _ _ _ _ _ body) (match (read_pick body) ((Some p) (push out p)) ((None) out)))
+      ((Saved _ _ _ _) out)
+      ((Erased _ _ _) out)))
+    (Ok out)))
+
+(fn history_text ((picks (seq Pick))) seq
+  (ensures true)
+  (done (= (len picks) 0) "ยังไม่มีประวัติ\0a")
+  (loop i 1 (len picks) ((out ""))
+    (let p (at picks (- (len picks) i)))
+    (next
+      (text.append out (parts (time_text (get p time)) "  " (text.append (get p name) "\0a"))))))
+
+(fn choose ((w Wish) (db store) (t clock) (dice random) (by actor)) (res seq)
+  (ensures true)
+  (try picks (recent db))
+  (let last (if (= (len picks) 0) "" (get (at picks (- (len picks) 1)) name)))
+  (match (menu.pick (fitting w) last (do dice bytes 8))
+    ((Some dish)
+      (try no (do db append by "pick" (parts (text.from_int (do t now)) " " (get dish name))))
+      (Ok (dish_text dish last)))
+    ((None) (Ok (no_dish_text w)))))
+
+(fn answer ((asked Asked) (db store) (t clock) (dice random) (by actor)) (res seq)
+  (ensures true)
+  (match asked
+    ((Help) (Ok HELP))
+    ((History)
+      (try picks (recent db))
+      (Ok (history_text picks)))
+    ((Eat w) (choose w db t dice by))
+    ((Unknown word)
+      (Ok (text.append (parts "ไม่รู้จักคำว่า \22" (utf8.cut word 60) "\22 ค่ะ\0a") HELP)))
+    ((Not_text) (Ok (text.append "อ่านข้อความไม่ออก ต้องเป็น UTF-8\0a" HELP)))
+    ((Too_long) (Ok (text.append "ข้อความยาวเกินไป บอกสั้น ๆ ก็พอ\0a" HELP)))))
+
+(fn write_answer ((box files) (by actor) (line seq)) (res int)
+  (ensures true)
+  (match (do box replace by ANSWER_FILE line)
+    ((Ok n) (Ok n))
+    ((Err f) (if (= (get f code) 1) (do box create by ANSWER_FILE line) (Err int f)))))
+
+(note "The journal is written when main ends well, after answer.txt: show the answer only when the exit code is 0.")
+(fn main ((box files) (db store) (t clock) (dice random) (by actor)) (res int)
+  (ensures true)
+  (try got (do box read WISH_FILE))
+  (try line (answer (read_wish got) db t dice by))
+  (write_answer box by line))
+
+(fn wished ((s seq)) (map seq seq) (ensures true) (mput (empty (map seq seq)) WISH_FILE s))
+
+(fn holds ((lines (seq seq)) (wanted seq)) bool
+  (ensures true)
+  (done (!= (len lines) 1) false)
+  (match (text.find (at lines 0) wanted 0) ((Some _) true) ((None) false)))
+
+(test picks_and_stores ((box (fake files (wished "ข้าว 60 ไม่เผ็ด\0a"))) (db (fake store))
+    (t (fake clock 5000))
+    (dice (fake random 1)))
+  (match (main box db t dice (fake actor "me"))
+    ((Ok _)
+      (and (holds (acted box) "มื้อนี้กิน ") (holds (acted box) " · ไม่เผ็ด\0a")
+        (holds (acted db) "append me pick 5000 ")))
+    ((Err _)
+      (and (or (failed box) (failed db)) (= (len (acted db)) 0)
+        (or (failed db) (= (len (acted box)) 0))))))
+
+(test never_twice_in_a_row ((one (fake files (wished ""))) (two_ (fake files (wished "")))
+    (db (fake store))
+    (t (fake clock 5000))
+    (dice (fake random 1)))
+  (match (main one db t dice (fake actor "me"))
+    ((Err _) (or (failed one) (failed db)))
+    ((Ok _)
+      (match (main two_ db t dice (fake actor "me"))
+        ((Err _) (and (or (failed two_) (failed db)) (<= (len (acted db)) 1)))
+        ((Ok _)
+          (match (recent db)
+            ((Ok p) (and (= (len p) 2) (not (same (get (at p 0) name) (get (at p 1) name)))))
+            ((Err _) (failed db))))))))
+
+(test nothing_fits ((box (fake files (wished "0 ข้าว"))) (db (fake store)) (t (fake clock 5000))
+    (dice (fake random 1)))
+  (match (main box db t dice (fake actor "me"))
+    ((Ok _) (and (holds (acted box) "แคบที่สุดคือ ราคาไม่เกิน 0 บาท") (= (len (acted db)) 0)))
+    ((Err _) (and (or (failed box) (failed db)) (= (len (acted box)) 0) (= (len (acted db)) 0)))))
+
+(test shows_history ((box (fake files (wished "ประวัติ"))) (db (fake store)) (t (fake clock 5000))
+    (dice (fake random 1)))
+  (match (do db append (fake actor "me") "pick" "0 ข้าวต้ม")
+    ((Err _) (failed db))
+    ((Ok _)
+      (match (main box db t dice (fake actor "me"))
+        ((Ok _) (holds (acted box) "01/01/2513 07:00  ข้าวต้ม\0a"))
+        ((Err _) (and (or (failed box) (failed db)) (= (len (acted box)) 0)))))))
+
+(test other_words ()
+  (and (match (understand "ข้าวไม่เผ็ด60บาท")
+      ((Eat w) (= (compare w (Wish (kind 0) (most 60) (least 0) (heat 0))) 0))
+      ((Help) false)
+      ((History) false)
+      ((Unknown _) false)
+      ((Not_text) false)
+      ((Too_long) false))
+    (= (compare (understand "60 ข้าวหมู") (Unknown (word "ข้าวหมู"))) 0)
+    (= (compare (understand "เส้น ช่วย") (Help)) 0)
+    (= (compare (understand "\ff\e0") (Not_text)) 0)))

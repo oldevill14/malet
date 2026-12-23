@@ -1,0 +1,4 @@
+(data P (P (a int) (b int)))
+(fn main () int
+  (ensures true)
+  (get (with (P (a 1) (b 2)) (a (match (Some 1) ((Some v) (done true 1) v) ((None) 0)))) a))

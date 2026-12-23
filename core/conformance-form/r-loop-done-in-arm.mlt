@@ -1,0 +1,3 @@
+(fn main () int
+  (ensures true)
+  (loop i 1 3 ((s 0)) (let d (match (Some i) ((Some k) (done true 1) k) ((None) 0))) (next d)))

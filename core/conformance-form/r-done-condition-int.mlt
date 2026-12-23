@@ -1,0 +1,4 @@
+(fn main () int
+  (ensures true)
+  (done 1 2)
+  3)

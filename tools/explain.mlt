@@ -82,79 +82,79 @@
 (const K_ACCS 1)
 (const K_ARM 2)
 (const K_ARMED 3)
-(const K_BODY 4)
-(const K_CAP 5)
-(const K_CASE 6)
-(const K_CK 7)
-(const K_COMPARE 8)
-(const K_COND 9)
-(const K_CONST 10)
-(const K_DO 11)
-(const K_ELSE 12)
-(const K_EMPTY 13)
-(const K_END 14)
-(const K_EQUAL 15)
-(const K_ERR 16)
-(const K_FAKE 17)
-(const K_FAKED 18)
-(const K_FIELD 19)
-(const K_FIELD_NAME 20)
-(const K_FILE 21)
-(const K_FILE_END 22)
-(const K_GIVE 23)
-(const K_INIT 24)
-(const K_LET 25)
-(const K_LOOPED 26)
-(const K_MAIN 27)
-(const K_MAKE 28)
-(const K_MAP 29)
-(const K_MAPPED 30)
-(const K_NARROW 31)
-(const K_NARROWED 32)
-(const K_NOT_CAP 33)
-(const K_N_ACC 34)
-(const K_N_CHECK 35)
-(const K_N_DONE 36)
-(const K_N_ELSE 37)
-(const K_N_FIELD 38)
-(const K_N_FIRST 39)
-(const K_N_FOR 40)
-(const K_N_IF 41)
-(const K_N_KEY 42)
-(const K_N_LAST 43)
-(const K_N_OTHER 44)
-(const K_N_PARAM 45)
-(const K_N_PART 46)
-(const K_N_PAR_FIRST 47)
-(const K_N_PAR_LAST 48)
-(const K_N_SAME 49)
-(const K_N_VALUE 50)
-(const K_OF 51)
-(const K_OPEN 52)
-(const K_OTHER 53)
-(const K_PAR 54)
-(const K_PARAM 55)
-(const K_PARAM_NAME 56)
-(const K_PARED 57)
-(const K_PART 58)
-(const K_PROGRAM 59)
-(const K_RESULT 60)
-(const K_ROUND 61)
-(const K_ROW 62)
-(const K_SEAL 63)
-(const K_START 64)
-(const K_STEP 65)
-(const K_STEPS 66)
-(const K_STEP_LET 67)
+(const K_BLOCK 4)
+(const K_BODY 5)
+(const K_BOUND 6)
+(const K_CAP 7)
+(const K_CASE 8)
+(const K_CK 9)
+(const K_COMPARE 10)
+(const K_COND 11)
+(const K_CONST 12)
+(const K_DO 13)
+(const K_DONED 14)
+(const K_ELSE 15)
+(const K_EMPTY 16)
+(const K_END 17)
+(const K_EQUAL 18)
+(const K_ERR 19)
+(const K_FAKE 20)
+(const K_FAKED 21)
+(const K_FIELD 22)
+(const K_FIELD_NAME 23)
+(const K_FILE 24)
+(const K_FILE_END 25)
+(const K_GIVE 26)
+(const K_INIT 27)
+(const K_LAST 28)
+(const K_LOOPED 29)
+(const K_MAIN 30)
+(const K_MAKE 31)
+(const K_MAP 32)
+(const K_MAPPED 33)
+(const K_NARROW 34)
+(const K_NARROWED 35)
+(const K_NOT_CAP 36)
+(const K_N_ACC 37)
+(const K_N_CHECK 38)
+(const K_N_ELSE 39)
+(const K_N_FIELD 40)
+(const K_N_FIRST 41)
+(const K_N_FOR 42)
+(const K_N_IF 43)
+(const K_N_KEY 44)
+(const K_N_LAST 45)
+(const K_N_OTHER 46)
+(const K_N_PARAM 47)
+(const K_N_PART 48)
+(const K_N_PAR_FIRST 49)
+(const K_N_PAR_LAST 50)
+(const K_N_SAME 51)
+(const K_N_VALUE 52)
+(const K_OF 53)
+(const K_OPEN 54)
+(const K_OTHER 55)
+(const K_PAR 56)
+(const K_PARAM 57)
+(const K_PARAM_NAME 58)
+(const K_PARED 59)
+(const K_PART 60)
+(const K_PROGRAM 61)
+(const K_RESULT 62)
+(const K_ROUND 63)
+(const K_ROW 64)
+(const K_SEAL 65)
+(const K_START 66)
+(const K_STEPS 67)
 (const K_TESTED 68)
 (const K_TOP 69)
-(const K_TRIED 70)
-(const K_TYPE 71)
-(const K_WANT 72)
+(const K_TYPE 70)
+(const K_WANT 71)
 
 (note "The forms of the words from len to par that need one, each after its word.")
 (const FORMS "len E|at E I|push E V|set E I V|get E FIELD|with E (FIELD V) ...|match E ((CASE BIND ...) E) ...|empty TYPE|Some E|None TYPE|Ok E|Err TYPE FAULT|try NAME E BODY|mget M K|mput M K V|mdel M K|mkey M I|compare A B|muldiv A B C ROUND|par NAME A B E|")
 (const NAME_RULE "a name of letters, digits and _, not starting with a digit, not a reserved word")
+(const LOCAL_RULE "a name of letters, digits and _, not starting with a digit, and not true, false, result, requires or ensures")
 (const TYPE_FORM "int, bool, seq, raw, a data type declared earlier, (seq TYPE), (map TYPE TYPE), (opt TYPE) or (res TYPE)")
 (const MAIN_FORMS "(fn main () TYPE (ensures E) BODY) with TYPE int or bool, or (fn main ((NAME raw)) seq (ensures E) BODY), or (fn main ((NAME CAPABILITY) ...) (res int) (ensures E) BODY), or start and turn")
 (const FN_FORM "(fn NAME ((PARAM TYPE) ...) TYPE (requires E)... (ensures E)... BODY)")
@@ -480,44 +480,93 @@
   (or (or (or (= h FN) (= h DATA)) (or (= h CONST) (= h USE)))
   (or (or (= h EXPORT) (= h FILE)) (or (= h NOTE) (= h TEST)))))
 
-(fn unbalanced ((g Text)) Fail
+(note "The first words of the top form i, for a report.")
+(fn form_name ((g Text) (i int)) seq
   (ensures true)
-  (loop i 0 (- (count g) 1) ((depth 0) (first 0) (over false) (end "the end of the file"))
+  (let h (id g (+ i 1))
+  (if (not (is_top h)) "the form"
+  (let n (if (< (+ i 2) (count g)) (word g (+ i 2)) "")
+  (if (or (or (= h USE) (= h EXPORT)) (or (= h NOTE) (not (is_name n)))) (word g (+ i 1))
+    (say "\01 \02" (word g (+ i 1)) n ""))))))
+
+(note "The report for brackets that do not balance, empty when there is nothing to say. first: the ( of the open form, depth: how many are open there; form: the last top form with a word of its own, closed: its last ), outside: what follows it and belongs to no form, or -1; extra: the ) left over since then.")
+(fn verdict
+  ((g Text) (first int) (depth int) (form int) (closed int) (outside int) (extra int) (end seq))
+  Fail
+  (ensures true)
+  (if (and (>= outside 0) (> extra 0))
+    (let it (say "\01 at \02" (form_name g form) (spot g form) "")
+      (Fail (what "unbalanced-brackets") (where (from g outside))
+        (why (say "this stands outside \01, which is already closed at \02" it (spot g closed) ""))
+        (want "one ) for every (")
+        (fix
+          (say "remove \01 ) from \02, somewhere before \03" (number extra) it (spot g outside)))))
+  (if (= depth 0) (Fail (what "") (where -1) (why "") (want "") (fix ""))
+    (Fail (what "unbalanced-brackets") (where (from g first))
+      (why
+        (say "\01 is not closed before \02: \03 ) missing" (form_name g first) end (number depth)))
+      (want "one ) for every (")
+      (fix (say "add \01 ) to \02, somewhere before \03" (number depth)
+        (say "\01 at \02" (form_name g first) (spot g first) "")
+        end))))))
+
+(note "Looks for the fault in the brackets from token start on. A ( in column 1 before a word of a top form starts such a form.")
+(fn unbalanced ((g Text) (start int)) Fail
+  (ensures true)
+  (loop i start (- (count g) 1)
+    ((depth 0) (first start) (form -1) (closed -1) (outside -1) (extra 0))
     (let k (id g i)
-    (let cuts (and (= k -1) (and (> depth 0) (and (first_column g i) (is_top (id g (+ i 1))))))
-    (done (and (not over) (and (= k -2) (= depth 0)))
+    (let starts_form (and (= k -1) (is_top (id g (+ i 1))))
+    (done (and starts_form (if (> depth 0) (first_column g i) (and (>= outside 0) (> extra 0))))
+      (verdict g first depth form closed outside extra
+        (if (= (id g (+ i 1)) FILE) "the end of the file" (spot g i)))
+    (let free (= depth 0)
+    (done (and (= k -2) (and free (if (< form 0) true (> (file_line (get g s) (from g form)) 0))))
       (Fail (what "unbalanced-brackets") (where (from g i)) (why ") with no ( before it")
         (want "one ) for every (")
-        (fix ""))
-      (next (if (or over cuts) depth (if (= k -1) (+ depth 1) (if (= k -2) (- depth 1) depth)))
-        (if (and (and (not over) (= k -1)) (= depth 0)) i first)
-        (or over cuts)
-        (if (and (and (not over) cuts) (!= (id g (+ i 1)) FILE)) (spot g i) end)))))
-    (let h (id g (+ first 1))
-    (let names (if (not (is_top h)) "the form"
-        (let n (if (< (+ first 2) (count g)) (word g (+ first 2)) "")
-        (if (or (or (= h USE) (= h EXPORT)) (or (= h NOTE) (not (is_name n)))) (word g (+ first 1))
-          (say "\01 \02" (word g (+ first 1)) n ""))))
-      (Fail (what "unbalanced-brackets") (where (from g first))
-        (why (say "the ( here is not closed before \01" end "" ""))
-        (want "one ) for every (")
-        (fix (say "add \01 ) to \02, somewhere before \03" (number depth)
-          (say "\01 at \02" names (spot g first) "")
-          end)))))))
+        (fix (join "remove the ) at " (spot g i))))
+    (let anew (and free starts_form)
+      (next (if (= k -1) (+ depth 1) (if (and (= k -2) (not free)) (- depth 1) depth))
+        (if (and free (= k -1)) i first)
+        (if anew i form)
+        (if (and (= k -2) (and (= depth 1) (= first form))) i closed)
+        (if anew -1 (if (and (< outside 0) (and free (!= k -2))) i outside))
+        (if anew 0 (if (and free (= k -2)) (+ extra 1) extra)))))))))
+    (verdict g first depth form closed outside extra "the end of the file")))
 
-(note "Gives every ( the index of its ). An answer without tokens: the brackets do not balance. The line (file PATH) belongs to no form.")
+(note "The ( at i is in column 1 and starts a declaration: no other form has such a word and two parts or more after it.")
+(fn declares ((g Text) (i int)) bool
+  (ensures true)
+  (let h (id g (+ i 1))
+    (and (and (first_column g i) (or (or (= h FN) (= h DATA)) (or (= h CONST) (= h TEST))))
+    (and (and (!= (id g (+ i 2)) -1) (!= (id g (+ i 2)) -2)) (!= (id g (+ i 3)) -2)))))
+
+(note "Must unbalanced look at the program? A ) left over after a complete form is nothing, unless something else stands outside the forms. The line (file PATH) belongs to no form.")
+(fn suspect ((g Text) (start int)) bool
+  (ensures true)
+  (loop i start (- (count g) 1) ((depth 0) (after_file true) (surplus false) (odd false))
+    (let k (id g i)
+    (let of_file (and (= k -1) (and (= (id g (+ i 1)) FILE) (> (file_line (get g s) (from g i)) 0)))
+    (done (and (and (= k -1) (> depth 0)) (or of_file (declares g i))) true
+    (let free (= depth 0)
+      (next (if (= k -1) (+ depth 1) (if (and (= k -2) (not free)) (- depth 1) depth))
+        (if (and free (= k -1)) of_file after_file)
+        (or surplus (and free (= k -2)))
+        (or odd
+          (and free (if (= k -1) (not (is_top (id g (+ i 1)))) (or after_file (!= k -2))))))))))
+    (or (> depth 0) (and surplus odd))))
+
+(note "The tokens without the ) left over; every ( gets the index of its ).")
 (fn pair_up ((g Text)) seq
   (ensures true)
-  (loop i 0 (- (count g) 1) ((t (get g t)) (open "") (depth 0))
+  (loop i 0 (- (count g) 1) ((t "") (open "") (depth 0))
     (let k (id g i)
-    (done (or (and (= k -2) (= depth 0))
-        (and (and (= k -1) (> depth 0))
-        (and (= (id g (+ i 1)) FILE) (> (file_line (get g s) (from g i)) 0))))
-      ""
-      (next (if (= k -2) (set t (+ (* (at open (- depth 1)) FIELDS) 2) i) t)
-        (if (= k -1) (if (< depth (len open)) (set open depth i) (push open i)) open)
-        (if (= k -1) (+ depth 1) (if (= k -2) (- depth 1) depth)))))
-    (if (= depth 0) t "")))
+    (let n (/ (len t) FIELDS)
+      (next (if (and (= k -2) (= depth 0)) t
+          (let more (push (push (push (push t (from g i)) (at (get g t) (+ (* i FIELDS) 1))) n) k)
+          (if (= k -2) (set more (+ (* (at open (- depth 1)) FIELDS) 2) n) more)))
+        (if (= k -1) (if (< depth (len open)) (set open depth n) (push open n)) open)
+        (if (= k -1) (+ depth 1) (if (and (= k -2) (> depth 0)) (- depth 1) depth)))))))
 
 (note "Types are numbers: the first ones are fixed, the others get theirs in typed. The row of a type: its kind, what it is made from (two numbers; of a declared type the ( of its data form and its file), 1 when raw is inside, 2 when actor is.")
 (const T_INT 0)
@@ -536,7 +585,7 @@
 (const NARROW_FORM "(narrow CAP TEXT) with a text or a constant")
 
 (note "The number of a file is the token of its PATH, 0 without (file PATH). A name is the row FILE WORD.")
-(note "What the checker knows. types, made: the types and their numbers; made has also -1 FORM PLACE to the ( of a case. fields: ( of a case to its type, its place, its file, the types of its fields. fns: ( of the form, result, types of the parameters. seen: visible names, word to 2 * type, + 1 when used. held: LOOP WORD to the type of an accumulator that is not visible yet. later: the names of a file, 1 function, 2 type or case, 4 constant. mine: names of the form being checked. uses: the letters of a prefix and FILE to file. names: FILE FILE to prefix. given: what files export. paths: the files that are done. consts: a constant to 4 * its literal + its type. tests: the names of the tests. aside: what is seen while the E of a fake is checked. in_par: inside the E of a par. testing: inside a test. free: the names of functions and types are free for new names here. entry: what only the system calls, 1 start and turn, 2 main. bad: the first fault, its what is empty when there is none.")
+(note "What the checker knows. types, made: the types and their numbers; made has also -1 FORM PLACE to the ( of a case. fields: ( of a case to its type, its place, its file, the types of its fields. fns: ( of the form, result, types of the parameters. seen: visible names, word to 2 * type, + 1 when used. held: LOOP WORD to the type of an accumulator that is not visible yet. later: the names of a file, 1 function, 2 type or case, 4 constant. mine: names of the form being checked. uses: the letters of a prefix and FILE to file. names: FILE FILE to prefix. given: what files export. paths: the files that are done. consts: a constant to 4 * its literal + its type. tests: the names of the tests. aside: what is seen while the E of a fake is checked. in_par: inside the E of a par. testing: inside a test. entry: what only the system calls, 1 start and turn, 2 main. bad: the first fault, its what is empty when there is none.")
 (data World (World (types (map int seq)) (made (map seq int)) (fields (map int seq))
   (kinds (map seq int))
   (cases (map seq int))
@@ -563,11 +612,10 @@
   (aside (map int int))
   (in_par bool)
   (testing bool)
-  (free bool)
   (entry int)
   (bad Fail)))
 
-(note "What a step gives: the steps to do next, STEP numbers each, the first one first; a type; what is known now.")
+(note "What a step of the checker gives: the steps to do next, STEP numbers each, the first one first; a type; what is known now.")
 (const STEP 5)
 (data Out (Out (todo seq) (ret int) (w World)))
 (fn pair ((a int) (b int)) seq (ensures true) (push (push "" a) b))
@@ -636,6 +684,8 @@
   (ensures true)
   (push (push (push (push (push (ck x tail) K_WANT) x) t) note_no) c))
 
+(note "The block that starts at x and ends with the ) around it. flags: 0, its last value goes to the form around it, 1, it ends the function, the test or the loop, 2, and refuse can stand in it; + 4 after a try; + 8 when x is a let or try with its rest inside it. t is the type that a done must give, -1 when any, and c the form that says so: fn, test, loop or done; a loop means that these are its steps.")
+(fn block ((x int) (flags int) (t int) (c int)) seq (ensures true) (does K_BLOCK x flags t c))
 (fn need ((x int) (t int)) seq (ensures true) (sub x 0 t K_N_FOR 0))
 (fn give ((t int)) seq (ensures true) (does K_GIVE 0 t 0 0))
 
@@ -716,11 +766,58 @@
       (next (if (= (id g i) -2) (+ depth 1) (if (= (id g i) -1) (- depth 1) depth)))))
     0))
 
+(fn last_part ((g Text) (x int)) int
+  (ensures true)
+  (let end (close g x)
+    (loop round x end ((i (+ x 1))) (let n (after g i) (done (>= n end) i (next n))))))
+
+(fn is_step ((h int)) bool (ensures true) (or (= h LET) (or (= h DONE) (= h TRY))))
+
+(note "The steps of the loop x and then the form that ends them, also those inside a let, done or try; then the token after them, where FINAL starts, or -1; then a part that follows them inside a let, done or try, or -1.")
+(fn walk ((g Text) (x int)) seq
+  (ensures true)
+  (loop round x (close g x) ((row "") (final -1) (p (part g x 5)))
+    (done (= (id g p) -2) (push (push row final) -1)
+    (let q (after g p)
+    (let h (head g p)
+    (let n (if (is_step h) (parts g p) 0)
+    (done (and (!= n 3) (and (>= final 0) (!= (id g q) -2))) (push (push row final) q)
+    (let final_2 (if (and (!= n 3) (< final 0)) q final)
+    (let on (push row p)
+    (done (and (!= n 3) (or (< n 4) (and (> n 4) (= h DONE)))) (push (push on final_2) -1)
+      (next on final_2 (if (= n 3) q (part g p 3)))))))))))
+    ""))
+
+(note "The first token of FINAL, -1 without one; row is the walk of the loop.")
+(fn final_of ((g Text) (row seq)) int
+  (ensures true)
+  (let f (at row (- (len row) 2)) (if (or (< f 0) (= (id g f) -2)) -1 f)))
+
+(note "Does x stand in FINAL of the loop i and name what only its rounds have?")
+(fn names_x ((g Text) (i int) (x int)) bool
+  (ensures true)
+  (if (< (parts g i) 6) false
+  (let row (walk g i)
+  (let f (final_of g row)
+  (if (or (< f 0) (< x f)) false
+    (or (= (id g (+ i 2)) (id g x))
+      (loop k 0 (- (len row) 3) ((no false))
+        (let p (at row k)
+        (let h (head g p)
+        (done (and (or (= h LET) (= h TRY)) (and (> (parts g p) 1) (= (id g (+ p 2)) (id g x))))
+          true
+          (next no)))))))))))
+
+(fn is_gone ((g Text) (x int)) bool
+  (ensures true)
+  (loop i 0 (- x 1) ((none false))
+    (done (and (= (head g i) LOOP) (and (> (close g i) x) (names_x g i x))) true (next none))))
+
 (note "For why: the accumulator that gave x its type, when x is a loop without FINAL or a let that ends in one.")
 (fn from_loop ((g Text) (w World) (x int) (t int)) seq
   (ensures true)
-  (let y (loop round 0 ALL ((y x)) (done (!= (head g y) LET) y (next (part g y 3))))
-  (if (or (!= (head g y) LOOP) (!= (parts g y) 6)) ""
+  (let y (loop round 0 ALL ((y x)) (done (!= (head g y) LET) y (next (last_part g y))))
+  (if (or (!= (head g y) LOOP) (>= (final_of g (walk g y)) 0)) ""
     (say "; the loop at \01 gives its first accumulator \02, which is \03" (spot g y)
       (word g (+ (part g y 4) 2))
       (type_text g w t)))))
@@ -793,10 +890,7 @@
   (if (= n K_N_PARAM) (say " for parameter \01 of \02" (word g (+ c 1)) h "")
   (if (= n K_N_KEY) (join " for the key of " h)
   (if (= n K_N_VALUE) (join " for the value of " h)
-  (if (= n K_N_ACC) (join " for accumulator " (word g c))
-  (if (= (parts g c) 7) " for done, the type of FINAL of this loop"
-    (join " for done, the type of the first accumulator "
-      (word g (+ (part g c 4) 2))))))))))))))))))))))
+    (join " for accumulator " (word g c)))))))))))))))))))
 
 (fn all_digits ((s seq) (i int) (hexa bool)) bool
   (requires (>= i 0))
@@ -869,39 +963,44 @@
   (ensures true)
   (say "rename \01 at \02 and every use of it" (word g x) (spot g x) ""))
 
-(note "Can x be a new name? mode 1: a field, which only fields and constants forbid; 2: the only case of a type may have its name; 3: x is an accumulator or the name of its loop.")
+(note "Can x be a new name? mode 0: a declaration, which all earlier declarations forbid; 1: a local name or a field, which only visible values and constants forbid; 2: the only case of a type may have its name; 3: a local name that its loop already has.")
 (fn fresh ((g Text) (w World) (x int) (mode int)) World
   (ensures true)
-  (if (is_list g x) (deny g w x "bad-name" "a bracket form where a name must be" NAME_RULE "")
+  (let local (or (= mode 1) (= mode 3))
+  (let rule (if local LOCAL_RULE NAME_RULE)
+  (if (is_list g x) (deny g w x "bad-name" "a bracket form where a name must be" rule "")
   (let n (word g x)
   (let i (id g x)
   (let known (and (>= i 0) (<= i PAR))
-  (if (or known (not (is_name n)))
-    (deny g w x "bad-name" (join n (if known " is a reserved word" " is not a name")) NAME_RULE
+  (if (or (if local
+        (or (or (= i TRUE) (= i FALSE)) (or (= i RESULT) (or (= i REQUIRES) (= i ENSURES))))
+        known)
+      (not (is_name n)))
+    (deny g w x "bad-name" (join n (if known " is a reserved word" " is not a name")) rule
       (rename g x))
   (let k (key g w x)
   (let fixed (has (get w consts) k)
   (let thing (or (has (get w kinds) k) (has (get w cases) k))
   (let called (> (len (fn_row w k)) 0)
   (let of_test (has (get w tests) k)
-  (let taken (and (and (!= mode 1) (not (get w free)))
-      (or (or thing (or called of_test)) (and (!= mode 2) (has (get w mine) k))))
-  (if (not (or (or fixed taken) (or (= mode 3) (>= (seen_type w i) 0)))) w
+  (let taken
+    (and (not local) (or (or thing (or called of_test)) (and (!= mode 2) (has (get w mine) k))))
+  (if (not (or (or fixed taken) (or (= mode 3) (and local (>= (seen_type w i) 0))))) w
   (let of_data (and taken (or thing (and (>= (get w data_id) 0) (not called))))
     (deny g w x "name-in-use"
       (say "\01 is \02" n
-        (if fixed "the name of a constant"
-        (if of_test "the name of a test"
+        (if (and fixed (not taken)) "the name of a constant"
+        (if (and taken of_test) "the name of a test"
         (if of_data "the name of a type or a case"
         (if taken "the name of this function or an earlier one" "already visible here"))))
         "")
       (say "a name that no visible value and no earlier \01 has"
-        (if fixed "function, type, case or constant"
+        (if (not taken) "constant"
         (if of_test "function, type, case or test"
         (if of_data "function, type or case" "function")))
         ""
         "")
-      (rename g x))))))))))))))))
+      (rename g x))))))))))))))))))
 
 (fn bind ((g Text) (w World) (x int) (t int)) World
   (ensures true)
@@ -932,8 +1031,6 @@
   (loop k 0 (- (field_count w c) 1) ((none -1) (p (after g (+ c 1))))
     (done (= (id g (+ p 1)) i) k (next none (after g p)))
     -1))
-
-(fn field_word ((g Text) (c int) (j int)) seq (ensures true) (word g (+ (part g c (+ j 1)) 1)))
 
 (fn made_form ((g Text) (w World) (c int)) seq
   (ensures true)
@@ -981,13 +1078,16 @@
 (fn fields_ok ((g Text) (w World) (x int) (p int) (c int) (every bool)) World
   (ensures true)
   (let n (field_count w c)
-  (let bad (loop round p (close g x) ((what "") (at_p p) (count_p 0) (before -1)
-        (done_before (empty (map int int)))
-        (why "")
-        (one every))
+  (let bad (loop round p (close g x)
+      ((what "") (at_p p) (count_p 0) (done_before (empty (map int int))) (why "") (one every))
       (done (= (id g at_p) -2)
         (if (or (not every) (= count_p n)) (Fail (what "") (where 0) (why "") (want "") (fix ""))
-          (Fail (what "bad-field") (where x) (why (join (field_word g c count_p) " is missing"))
+          (Fail (what "bad-field") (where x)
+            (why (join (loop k 0 n ((out "") (q (after g (+ c 1))))
+                (done (match (mget done_before (id g (+ q 1))) ((Some _) false) ((None) true))
+                  (word g (+ q 1))
+                  (next out (after g q))))
+              " is missing"))
             (want "")
             (fix "y")))
       (let f (id g (+ at_p 1))
@@ -997,14 +1097,11 @@
       (let twice (match (mget done_before f) ((Some _) true) ((None) false))
       (let wrong (if (not shaped) (join (short g at_p) " is not (FIELD E)")
           (if (< i 0) (say "\01 is not a field of \02" fw (case_name g w c) "")
-          (if twice (join fw " is written twice")
-          (if (and every (!= i count_p))
-            (say "\01 is written where \02 must be" fw (field_word g c count_p) "")
-          (if (< i before) (say "\01 is written after \02" fw (field_word g c before) "") "")))))
+          (if twice (join fw " is written twice") "")))
       (done (> (len wrong) 0)
         (Fail (what (if shaped "bad-field" "bad-form")) (where at_p) (why wrong) (want "")
           (fix (if (or every (>= i 0)) "y" "")))
-        (next what (after g at_p) (+ count_p 1) i (mput done_before f 1) why one)))))))))
+        (next what (after g at_p) (+ count_p 1) (mput done_before f 1) why one)))))))))
       (Fail (what "") (where 0) (why "") (want "") (fix "")))
   (if (= (len (get bad what)) 0) w
   (let name (case_name g w c)
@@ -1021,19 +1118,19 @@
           (after g q))
         (push out 41)))
     (deny g w (get bad where) (get bad what) (get bad why)
-      (if every (say "every field of \01 once, in the declared order" name "" "")
-        (say "fields of \01, each at most once, in the declared order: \02" name names ""))
+      (if every (say "every field of \01 once, in any order" name "" "")
+        (say "fields of \01, each at most once: \02" name names ""))
       (if (= (len (get bad fix)) 0) "" (write_at g form x)))))))))))
 
 (note "How many parts come after the word h, -1 when that is not fixed.")
 (fn arity ((h int)) int
   (ensures true)
-  (if (or (or (>= h PLUS) (= h AND)) (or (= h OR) (and (>= h BAND) (<= h SHR)))) 2
+  (if (or (>= h PLUS) (and (>= h BAND) (<= h SHR))) 2
   (if (or (or (= h NOT) (= h LEN)) (or (or (= h EMPTY) (= h SOME)) (or (= h NONE) (= h OK)))) 1
   (if (or (or (= h AT) (= h PUSH))
       (or (or (= h GET) (= h ERR)) (or (or (= h MGET) (= h MDEL)) (or (= h MKEY) (= h COMPARE)))))
     2
-  (if (or (or (= h IF) (= h LET)) (or (= h SET) (or (= h TRY) (= h MPUT)))) 3
+  (if (or (= h IF) (or (= h SET) (= h MPUT))) 3
   (if (or (= h MULDIV) (= h PAR)) 4 (if (= h CHECK) 5 -1)))))))
 
 (note "The form of the word h in FORMS, empty when it has none.")
@@ -1049,7 +1146,8 @@
   (ensures true)
   (let h (word g (+ x 1))
   (let i (id g (+ x 1))
-  (let form (if (or (= i LEN) (or (= i AT) (= i PUSH))) "" (form_of h))
+  (let form (if (= i IF) "(if C A B), each one expression"
+      (if (or (= i LEN) (or (= i AT) (= i PUSH))) "" (form_of h)))
     (deny g w x "wrong-count" (say "\01 has \02 parts after it" h (number (- (parts g x) 1)) "")
       (say "\01 parts after \02\03" (number k) h (if (= (len form) 0) "" (join ": " form)))
       "")))))
@@ -1102,7 +1200,9 @@
   (let late (let bits (look (get w later) k) (if (< bits 0) 0 bits))
   (let a_fn (or (= (band late 1) 1) (> (len (fn_row w k)) 0))
   (let c (look (get w cases) k)
-  (if (and (!= i RESULT) (and (not a_fn) (and (= (band late 4) 0) (or (>= c 0) (= i NONE)))))
+  (let of_round (is_gone g x)
+  (if (and (and (!= i RESULT) (not of_round))
+      (and (not a_fn) (and (= (band late 4) 0) (or (>= c 0) (= i NONE)))))
     (let form (if (>= c 0) (made_form g w c) "(None TYPE)")
       (go (deny g w x "unknown-name" (join s " is a case, not a value by itself") form
           (write_at g form x))
@@ -1113,13 +1213,190 @@
             (if a_fn " is a function, not a value"
             (if (!= (band late 4) 0)
               " is a constant declared later; only earlier constants can be used"
-              " is not visible here"))))
-        (say "\01, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place"
+            (if of_round " belongs to one round of the loop, and FINAL runs after the last round"
+              " is not visible here")))))
+        (say "\01, a constant declared earlier, or a name made before this place by let, try, check, match, loop or par, inside its block"
           (if (>= (get w data_id) 0) "a field of this case" "a parameter of this function")
           ""
           "")
         "")
-      ""))))))))))))))))))))))
+      "")))))))))))))))))))))))
+
+(fn step_form ((h int)) seq
+  (ensures true)
+  (if (= h LET) "(let NAME E)" (if (= h DONE) "(done C E)" "(try NAME E)")))
+
+(fn whole_form ((h int)) seq
+  (ensures true)
+  (if (= h LET) "(let NAME E REST)" (if (= h DONE) "(if C E REST)" "(try NAME E REST)")))
+
+(note "A step, or next, where it cannot stand. more: other parts of a block follow it.")
+(fn stray ((g Text) (w World) (x int) (more bool)) World
+  (ensures true)
+  (let h (head g x)
+  (let s (word g (+ x 1))
+  (let n (parts g x)
+  (if (= h NEXT)
+    (deny g w x "bad-form" "next is not directly among the steps of a loop"
+      "next only as the end of the steps of its loop"
+      "choose the values inside next, as (next (if C A B) ...), and write it directly in the loop")
+  (let two (say "2 parts after \01: \02, and then the rest of the block" s (step_form h) "")
+  (if (or (< n 3) (and (= h DONE) (> n 4)))
+    (deny g w x "wrong-count" (say "\01 has \02 parts after it" s (number (- n 1)) "") two "")
+  (if (= n 3)
+    (deny g w x "bad-form" (join (short g x) " is a step, and here one expression must be")
+      (say "\01 only in a block; as one expression \02" (step_form h) (whole_form h) "")
+      (write_at g (whole_form h) x))
+  (if more
+    (deny g w x "bad-form" (say "this \01 has its rest inside it, and more follows it" s "" "") two
+      (say "close the \01 at \02 after its second part, and write the rest after it" s (spot g x)
+        ""))
+    (deny g w x "bad-form" "done has its rest inside it, and is not among the steps of a loop" two
+      (where_is g "write if in place of done at " x)))))))))))
+
+(note "The form x that ends the steps of the loop c.")
+(fn ck_ending ((g Text) (w World) (x int) (c int)) Out
+  (ensures true)
+  (let h (head g x)
+  (let n (if (or (is_step h) (= h NEXT)) (- (parts g x) 1) 0)
+  (let list (part g c 4)
+  (let size (parts g list)
+  (if (= h NEXT)
+    (if (!= n size)
+      (go (deny g w x "wrong-count" (say "next has \01 values" (number n) "" "")
+          (say "\01 values, one per accumulator, in order" (number size) "" "")
+          "")
+        "")
+      (go w
+        (loop j 0 n ((out "") (y (+ x 2)) (p (+ list 1)))
+          (done (= j n) out
+            (next (join out (sub y 0 (seen_type w (id g (+ p 1))) K_N_ACC (+ p 1))) (after g y)
+              (after g p))))))
+  (if (and (is_step h) (!= n 2)) (go (stray g w x false) "")
+  (let s (if (< h 0) "" (word g (+ x 1)))
+  (let form (push (loop j 1 size ((out "(next")) (next (join out " E"))) 41)
+  (let want (join "the steps of a loop: (let NAME E), (done C E) or (try NAME E), then " form)
+  (if (is_step h)
+    (go (deny g w x "bad-form" "the steps of this loop end without next" want
+        (say "add \01 after the \02 at \03" form s (spot g x)))
+      "")
+    (go (deny g w x "bad-form" (short g x) want
+        (if (or (= h IF) (or (= h MATCH) (= h CHECK)))
+          (say "put the \01 inside \02 as the value of one E, or leave the loop with (done C E) before next"
+            s
+            form
+            "")
+          (say "write \01, or a step before it, at \02" form (spot g x) "")))
+      ""))))))))))))
+
+(note "One part of a block, see block.")
+(fn ck_block ((g Text) (w World) (x int) (flags int) (t int) (c int)) Out
+  (ensures true)
+  (let h (head g x)
+  (let n (if (is_step h) (parts g x) 0)
+  (let y (+ x 2)
+  (let looped (= (head g c) LOOP)
+  (let nested (and (> n 3) (if looped (or (!= h DONE) (= n 4)) (>= flags 8)))
+  (let last (and (not nested) (= (id g (after g x)) -2))
+  (if (and looped (and (not nested) (or last (!= n 3)))) (ck_ending g w x c)
+  (if last
+    (if (!= n 3)
+      (go w
+        (join (ck x (band flags 3))
+          (if (or (>= flags 4) (= (head g c) DONE)) (does K_LAST x flags t c) "")))
+    (let v (if (= h DONE) w (fresh g w y 1))
+      (go (if (not (fine v)) v
+          (deny g w x "bad-form"
+            (join (word g (+ x 1)) " is the last part of its block, so the block has no value")
+            "steps, then one last expression that gives the value"
+            (say (if (= h DONE) "add the value when \01 is false after the \02 at \03"
+                "add the expression that uses \01 after the \02 at \03")
+              (short g y)
+              (word g (+ x 1))
+              (spot g x))))
+        "")))
+  (if (and (!= n 3) (not nested))
+    (go (if (or (> n 0) (= h NEXT)) (stray g w x true)
+        (if (or (= h REQUIRES) (= h ENSURES))
+          (deny g w x "bad-form" (join (word g (+ x 1)) " after the body has begun")
+            "every requires, then every ensures, then the body"
+            (say "move the \01 at \02 before the first step" (word g (+ x 1)) (spot g x) ""))
+          (deny g w x "bad-form"
+            (join (short g x) " is not the last part of its block, and nothing uses its value")
+            "steps (let NAME E), (done C E) or (try NAME E), then one last expression"
+            (say "write (let NAME E) with this as E at \01, or remove it" (spot g x) "" ""))))
+      "")
+  (if (and (!= h LET) (and (= (band flags 3) 0) (< flags 8)))
+    (go (deny g w x "bad-form"
+        (join (word g (+ x 1))
+          " ends a function, a test or a loop, and this block gives its value to the form around it")
+        (join "here " (whole_form h))
+        (join (write_at g (whole_form h) x) ", where REST is what follows it in this block"))
+      "")
+  (if (= h DONE)
+    (go w (join (need y T_BOOL) (join (ck (after g y) (band flags 3)) (does K_DONED x flags t c))))
+  (let v (fresh g w y 1)
+  (if (fine v) (go w (join (ck (after g y) 0) (does K_BOUND x flags t c))) (go v "")))))))))))))))
+
+(fn next_part ((g Text) (x int)) int (ensures true) (if (= (parts g x) 3) (after g x) (part g x 3)))
+
+(note "Why the form c wants its type.")
+(fn type_from ((g Text) (c int)) seq
+  (ensures true)
+  (let h (head g c)
+  (if (= h DONE) (where_is g "the type of the done at " c)
+  (if (= h FN) (join "the declared result type of " (word g (+ c 2)))
+  (if (= h TEST) "the last part of test"
+  (if (>= (final_of g (walk g c)) 0) "the type of FINAL of this loop"
+    (join "the type of the first accumulator " (word g (+ (part g c 4) 2)))))))))
+
+(note "After the value of the done x, of the type ret.")
+(fn ck_doned ((g Text) (w World) (x int) (flags int) (t int) (c int) (ret int)) Out
+  (ensures true)
+  (let y (after g (+ x 2))
+  (if (and (>= t 0) (!= ret t))
+    (go (deny g w y "wrong-type" (said g w y ret)
+        (say "\01 for done, \02" (type_text g w t) (type_from g c) "")
+        "")
+      "")
+  (if (and (>= flags 4) (!= (fact w ret 0) RES))
+    (go (deny g w y "wrong-type" (said g w y ret) "(res T) for a done after a try" "") "")
+    (go w (if (< t 0) (block (next_part g x) flags ret x) (block (next_part g x) flags t c)))))))
+
+(note "After the value of the let or try x, of the type ret.")
+(fn ck_bound ((g Text) (w World) (x int) (flags int) (t int) (c int) (ret int)) Out
+  (ensures true)
+  (let y (+ x 2)
+  (let rest (next_part g x)
+  (let e (after g y)
+  (let end (does K_END y 0 0 0)
+  (if (= (head g x) LET) (go (bind g w y ret) (join (block rest (band flags 7) t c) end))
+  (if (!= (fact w ret 0) RES)
+    (go (deny g w e "wrong-type" (said g w e ret) "(res T) for try" "") "")
+  (if (and (>= t 0) (!= (fact w t 0) RES))
+    (go (deny g w x "wrong-type"
+        (say "try ends here with an Err, but the value must be \01, \02" (type_text g w t)
+          (type_from g c)
+          "")
+        "(res T) as that type, or match in place of try"
+        (where_is g
+          "end with (Ok E) so that the value is a res, or write match in place of the try at "
+          x))
+      "")
+    (go (bind g w y (fact w ret 1))
+      (join (block rest (if (= (band flags 3) 0) 4 5) t c) end))))))))))
+
+(note "After the last expression x of a block with a try or done in it, of the type ret.")
+(fn ck_last ((g Text) (w World) (x int) (flags int) (t int) (c int) (ret int)) Out
+  (ensures true)
+  (if (and (>= flags 4) (!= (fact w ret 0) RES))
+    (go (deny g w x "wrong-type" (said g w x ret) "(res T) for the body of try" "") "")
+  (if (and (= (head g c) DONE) (!= ret t))
+    (go (deny g w x "wrong-type" (said g w x ret)
+        (say "\01, \02" (type_text g w t) (type_from g c) "")
+        "")
+      "")
+    (gives w ret))))
 
 (note "A call, or a value of a case.")
 (fn ck_user ((g Text) (w World) (x int)) Out
@@ -1134,10 +1411,16 @@
     (let r (case_row w c)
     (let w2 (fields_ok g w x (after g y) c true)
     (if (not (fine w2)) (go w2 "")
+    (let types (loop j 3 (- (len r) 1) ((m (empty (map int int))) (q (after g (+ c 1))))
+        (next (mput m (id g (+ q 1)) (at r j)) (after g q)))
       (go w
         (loop j 3 (len r) ((out "") (p (after g y)))
           (done (= j (len r)) (join out (give (at r 0)))
-            (next (join out (sub (+ p 2) 0 (at r j) K_N_FIELD c)) (after g p))))))))
+            (next (join out
+                (sub (+ p 2) 0 (match (mget types (id g (+ p 1))) ((Some t) t) ((None) -1))
+                  K_N_FIELD
+                  c))
+              (after g p)))))))))
   (let r (fn_row w k)
   (let late (let bits (look (get w later) k) (if (< bits 0) 0 bits))
   (if (= (len r) 0)
@@ -1195,7 +1478,7 @@
   (ensures true)
   (let t (if (is_list g x) -1 (seen_type w (id g x)))
   (if (is_cap t) (let w2 (cap_named g w x t) (if (fine w2) (cap_is g w x t wanted) (go w2 "")))
-  (if (!= (head g x) NARROW) (go (with w (free true)) (join (ck x 0) (does K_NOT_CAP x wanted 0 0)))
+  (if (!= (head g x) NARROW) (go w (join (ck x 0) (does K_NOT_CAP x wanted 0 0)))
   (if (and (get w in_par) (not (in_contract w)))
     (go (par_wrong g w x "narrow gives a capability") "")
   (if (!= (parts g x) 3)
@@ -1405,45 +1688,54 @@
   (if (< h 0) (go (deny g w x "bad-form" (short g x) "(WORD part ...)" "") "")
   (if (> h OTHER) (ck_user g w x)
   (let n (- (parts g x) 1)
+  (if (or (is_step h) (= h NEXT))
+    (if (or (< n 3) (or (= h DONE) (= h NEXT))) (go (stray g w x false) "")
+      (go w (block x (+ tail 8) -1 0)))
   (let k (arity h)
-  (if (and (>= k 0) (!= n k)) (go (count_wrong g w x k) "")
+  (if (and (>= k 0) (if (= h PAR) (< n k) (!= n k))) (go (count_wrong g w x k) "")
   (let a (+ x 2)
   (let b (if (> n 1) (after g a) a)
   (let c (if (> n 2) (after g b) b)
   (let d (if (> n 3) (after g c) c)
   (if (or (= h SAME) (= h OTHER)) (go w (join (ck a 0) (does K_EQUAL a b 0 0)))
-  (if (or (>= h PLUS) (or (or (= h AND) (= h OR)) (and (>= h BAND) (<= h SHR))))
-    (let t (if (or (= h AND) (= h OR)) T_BOOL T_INT)
+  (if (or (= h AND) (= h OR))
+    (if (< n 2)
+      (go (deny g w x "wrong-count"
+          (say "\01 has \02 parts after it" (word g (+ x 1)) (number n) "")
+          (join "2 or more parts after " (word g (+ x 1)))
+          "")
+        "")
       (go w
-        (join (need a t) (join (need b t) (give (if (or (= t T_BOOL) (>= h LESS)) T_BOOL T_INT))))))
+        (loop j 1 n ((out "") (p a))
+          (next (join out (need p T_BOOL)) (after g p))
+          (join out (give T_BOOL)))))
+  (if (or (>= h PLUS) (and (>= h BAND) (<= h SHR)))
+    (go w (join (need a T_INT) (join (need b T_INT) (give (if (>= h LESS) T_BOOL T_INT)))))
   (if (= h NOT) (go w (join (need a T_BOOL) (give T_BOOL)))
   (if (= h IF) (go w (join (sub a 0 T_BOOL K_N_IF 0) (join (ck b tail) (does K_ELSE c tail 0 0))))
-  (if (or (= h LET) (or (= h CHECK) (or (= h TRY) (= h PAR))))
-    (let w2 (fresh g w a 0)
+  (if (or (= h CHECK) (= h PAR))
+    (let w2 (fresh g w a 1)
     (if (not (fine w2)) (go w2 "")
     (if (= h PAR)
       (go w
         (join (sub b 0 T_INT K_N_PAR_FIRST 0)
           (join (sub c 0 T_INT K_N_PAR_LAST 0) (does K_PAR a d 0 0))))
-      (go w
-        (if (= h LET) (join (ck b 0) (does K_LET a c tail 0))
-        (if (= h TRY) (join (ck b 0) (does K_OF b h 0 0))
-          (join (need b T_RAW) (does K_COND a c d tail))))))))
+      (go w (join (need b T_RAW) (does K_COND a c d tail))))))
   (if (= h REFUSE)
-    (if (= tail 0)
+    (if (< tail 2)
       (go (deny g w x "bad-form"
           "refuse is not in the last place of the body of a main that takes raw"
-          "refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, check or match"
+          "refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, done, check or match"
           "")
         "")
     (if (!= n 1) (go (count_wrong g w x 1) "") (go w (join (need a T_SEQ) (give T_SEQ)))))
   (if (= h LOOP)
-    (if (not (or (= n 5) (= n 6)))
+    (if (< n 5)
       (go (deny g w x "wrong-count" (say "loop has \01 parts after it" (number n) "" "")
-          "5 parts after loop, or 6 with FINAL: (loop NAME A B ((ACC INIT) ...) STEP FINAL)"
+          "(loop NAME A B ((ACC INIT) ...) STEP ... (next E ...) FINAL), where only STEP and FINAL can be left out"
           "")
         "")
-    (let w2 (fresh g w a 0)
+    (let w2 (fresh g w a 1)
     (if (not (fine w2)) (go w2 "")
       (go w
         (join (sub b 0 T_INT K_N_FIRST 0)
@@ -1477,21 +1769,20 @@
   (if (= h MULDIV)
     (go w (join (need a T_INT) (join (need b T_INT) (join (need c T_INT) (does K_ROUND d 0 0 0)))))
     (go (deny g w x "bad-form" (join (word g (+ x 1)) " cannot start an expression") EXPRESSIONS "")
-      "")))))))))))))))))))))))))))))
+      "")))))))))))))))))))))))))))))))
 
-(note "Goes on when the row, map or res that h needs has the type t.")
+(note "Goes on when the row or map that h needs has the type t.")
 (fn ck_of ((g Text) (w World) (x int) (h int) (t int)) Out
   (ensures true)
   (let k (fact w t 0)
   (let row (= k SEQ)
-  (let good (if (= h TRY) (= k RES)
-      (if (or (= h LEN) (= h AT)) (or row (= k MAP)) (if (or (= h PUSH) (= h SET)) row (= k MAP))))
+  (let good
+    (if (or (= h LEN) (= h AT)) (or row (= k MAP)) (if (or (= h PUSH) (= h SET)) row (= k MAP)))
   (if (not good)
     (go (deny g w x "wrong-type" (said g w x t)
         (say "\01 for \02"
-          (if (= h TRY) "(res T)"
           (if (or (= h LEN) (= h AT)) "seq, (seq T) or (map K V)"
-          (if (or (= h PUSH) (= h SET)) "seq or (seq T)" "(map K V)")))
+          (if (or (= h PUSH) (= h SET)) "seq or (seq T)" "(map K V)"))
           (word g (+ (outer g x) 1))
           "")
         "")
@@ -1500,7 +1791,6 @@
   (let b (after g x)
   (let one (fact w t 1)
   (let elem (if row one (fact w t 2))
-  (if (= h TRY) (go (bind g w (- x 1) one) (join (ck b 0) (does K_TRIED (- x 1) b 0 0)))
   (if (= h AT) (go w (join (need b T_INT) (give elem)))
   (if (= h PUSH) (go w (join (need b elem) (give t)))
   (if (= h SET) (go w (join (need b T_INT) (join (need (after g b) elem) (give t))))
@@ -1509,50 +1799,43 @@
     (go w (join (sub b 0 one K_N_KEY 0) (join (sub (after g b) 0 elem K_N_VALUE 0) (give t))))
   (if (= h MDEL) (go w (join (sub b 0 one K_N_KEY 0) (give t)))
   (let o (make w OPT elem)
-    (go (get o w) (join (sub b 0 one K_N_KEY 0) (give (get o ret)))))))))))))))))))))
+    (go (get o w) (join (sub b 0 one K_N_KEY 0) (give (get o ret))))))))))))))))))))
 
 (note "Checks the cases of match x on a value of type t, before anything inside them.")
 (fn arms_ok ((g Text) (w World) (x int) (a int) (t int)) World
   (ensures true)
   (let n (case_count g w t)
-  (let bad (loop i 0 ALL
-      ((none (Fail (what "") (where 0) (why "") (want "") (fix ""))) (arm (after g a)))
+  (let bad (loop i 0 ALL ((none (Fail (what "") (where 0) (why "") (want "") (fix "")))
+        (arm (after g a))
+        (given (empty (map int int))))
       (done (= (id g arm) -2)
         (if (< i n)
-          (with none (what "missing-case") (where x) (why (join (case_word g w t i) " is missing")))
+          (with none (what "missing-case") (where x)
+            (why (join (case_word g w t
+                (loop j 0 n ((no 0))
+                  (done (match (mget given j) ((Some _) false) ((None) true)) j (next no))))
+              " is missing")))
           none)
       (let y (+ arm 2)
       (let shaped (and (is_list g arm)
           (and (is_list g (+ arm 1))
-          (and (= (parts g arm) 2) (or (>= (id g y) 0) (= (id g y) -3)))))
+          (and (>= (parts g arm) 2) (or (>= (id g y) 0) (= (id g y) -3)))))
       (done (not shaped)
         (with none (what "bad-form") (where arm)
-          (why (join (short g arm) " is not ((CASE BIND ...) E)")))
+          (why (join (short g arm) " is not ((CASE BIND ...) STEP ... E)")))
       (done (= (len (key g w y)) 0) (with none (what "key") (where y))
       (let j (case_place g w t y)
       (let c (word g y)
       (done (< j 0)
         (with none (what "missing-case") (where arm)
           (why (say "\01 is not a case of \02" c (type_text g w t) "")))
-      (done (< j i) (with none (what "missing-case") (where arm) (why (join c " is written twice")))
-      (done (> j i)
-        (let right (case_word g w t i)
-        (let later_on (loop round arm (close g x) ((q (after g arm)))
-            (done (= (id g q) -2) false
-            (done (and (is_list g q)
-                (and (is_list g (+ q 1))
-                (and (>= (id g (+ q 2)) 0) (equal (word g (+ q 2)) right))))
-              true
-              (next (after g q))))
-            false)
-          (with none (what (if later_on "case-order" "missing-case")) (where arm)
-            (why (say "\01 is written where \02 must be\03" c right
-              (if later_on (say ", and \01 is written later" right "" "") ""))))))
-        (next none (after g arm)))))))))))))
+      (done (match (mget given j) ((Some _) true) ((None) false))
+        (with none (what "missing-case") (where arm) (why (join c " is written twice")))
+        (next none (after g arm) (mput given j 1))))))))))))
   (if (= (len (get bad what)) 0) w
   (if (equal (get bad what) "key") (key_wrong g w (get bad where))
     (deny g w (get bad where) (get bad what) (get bad why)
-      (say "every case of \01 once, in the declared order, and no other" (type_text g w t) "" "")
+      (say "every case of \01 once, in any order, and no other" (type_text g w t) "" "")
       (write_at g
         (loop i 0 (- n 1) ((out "(match E"))
           (next (push (join (loop j 1 (case_size g w t i)
@@ -1639,16 +1922,16 @@
   (let w2 (loop j 0 size ((v w) (b (+ arm 3)))
       (done (or (= j size) (not (fine v))) v
         (next (if (= (id g b) SKIP) v
-            (let u (fresh g v b 0) (if (fine u) (bind g u b (case_type g w t i j)) u)))
+            (let u (fresh g v b 1) (if (fine u) (bind g u b (case_type g w t i j)) u)))
           (after g b))))
-    (go w2 (join (ck (after g (+ arm 1)) tail) (does K_ARMED arm t tail tout))))))))))
+    (go w2 (join (block (after g (+ arm 1)) tail -1 0) (does K_ARMED arm t tail tout))))))))))
 
 (fn ck_armed ((g Text) (w World) (arm int) (t int) (tail int) (tout int) (ret int)) Out
   (ensures true)
   (let w2 (loop j 0 ALL ((v w) (b (+ arm 3)))
       (done (or (= (id g b) -2) (not (fine v))) v
         (next (if (= (id g b) SKIP) v (unbind g v b)) (after g b))))
-  (let e (after g (+ arm 1))
+  (let e (last_part g arm)
   (if (and (fine w2) (and (>= tout 0) (!= tout ret)))
     (go (deny g w e "wrong-type" (said g w e ret)
         (join (type_text g w tout) ", the same type as the first case of match")
@@ -1665,7 +1948,7 @@
       (go (deny g w p "bad-form" (short g p) "(ACC INIT)" "") "")
     (let var (id g (+ x 2))
     (let i (id g (+ p 1))
-    (let w2 (fresh g w (+ p 1) (if (and (>= i 0) (or (= i var) (has (get w held) (pair x i)))) 3 0))
+    (let w2 (fresh g w (+ p 1) (if (and (>= i 0) (or (= i var) (has (get w held) (pair x i)))) 3 1))
     (if (not (fine w2)) (go w2 "")
     (let e (+ p 2)
     (let j (id g e)
@@ -1678,53 +1961,28 @@
       (go w (join (ck e 0) (does K_INIT p x 0 0)))))))))))
   (let first (look (get w held) (pair x (id g (+ list 2))))
   (let s (after g list)
-  (let f (after g s)
-  (if (= (id g f) -2) (go w (does K_STEPS s x first 0))
-  (if (= (id g f) (id g (+ list 2)))
-    (go (deny g w f "bad-form"
-        (join (word g f) " is the first accumulator, which a loop gives without FINAL")
-        "no FINAL, or one that gives something else"
-        (say "remove \01 at \02" (word g f) (spot g f) ""))
+  (let row (walk g x)
+  (let f (final_of g row)
+  (let extra (at row (- (len row) 1))
+  (let last (at row (- (len row) 3))
+  (if (>= extra 0)
+    (go (deny g w extra "bad-form"
+        (join (short g extra) " follows the end of the steps, inside a let, done or try")
+        "FINAL after the last ) of the steps"
+        (say "move \01 at \02 out of the steps, directly into the loop" (short g extra)
+          (spot g extra)
+          ""))
       "")
+  (if (< f 0) (go w (does K_STEPS s x first 0))
+  (if (and (!= (head g last) NEXT)
+      (loop round f (close g x) ((q f))
+        (done (= (id g q) -2) false (done (= (head g q) NEXT) true (next (after g q))))
+        false))
+    (ck_ending g w last x)
     (go (loop round list (close g list) ((v w) (q (+ list 1)))
         (done (= (id g q) -2) v
           (next (bind g v (+ q 1) (look (get w held) (pair x (id g (+ q 1))))) (after g q))))
-      (join (ck f 0) (does K_STEPS s x -1 0)))))))))))
-
-(fn ck_step ((g Text) (w World) (s int) (x int) (gives_t int)) Out
-  (ensures true)
-  (let h (head g s)
-  (if (not (or (= h LET) (or (= h NEXT) (= h DONE))))
-    (go (deny g w s "bad-form" (short g s)
-        "the loop step: (next E ...), possibly inside (let NAME E STEP) or (done C E STEP)"
-        "")
-      "")
-  (let n (- (parts g s) 1)
-  (let a (+ s 2)
-  (if (= h NEXT)
-    (let list (part g x 4)
-    (let size (parts g list)
-    (if (!= n size)
-      (go (deny g w s "wrong-count" (say "next has \01 values" (number n) "" "")
-          (say "\01 values, one per accumulator, in order" (number size) "" "")
-          "")
-        "")
-      (go w
-        (loop j 0 n ((out "") (y a) (p (+ list 1)))
-          (done (= j n) out
-            (next (join out (sub y 0 (seen_type w (id g (+ p 1))) K_N_ACC (+ p 1))) (after g y)
-              (after g p))))))))
-  (if (!= n 3)
-    (go (deny g w s "wrong-count" (say "\01 has \02 parts after it" (word g (+ s 1)) (number n) "")
-        (join "3 parts after " (word g (+ s 1)))
-        "")
-      "")
-  (let b (after g a)
-  (let c (after g b)
-  (if (= h DONE)
-    (go w (join (need a T_BOOL) (join (sub b 0 gives_t K_N_DONE x) (does K_STEP c x gives_t 0))))
-  (let w2 (fresh g w a 0)
-  (if (fine w2) (go w (join (ck b 0) (does K_STEP_LET a c x gives_t))) (go w2 "")))))))))))))
+      (join (block f 1 -1 0) (does K_STEPS s x -1 0)))))))))))))))
 
 (fn action_word ((i int)) bool (ensures true) (and (>= i FILES) (<= i GATE)))
 
@@ -1811,10 +2069,10 @@
   (let h (head g x)
   (let contract (or (= h REQUIRES) (= h ENSURES))
   (let name (word g (+ f 2))
-  (if (!= (id g (after g x)) -2)
+  (if (and (!= (id g (after g x)) -2) (not (is_step h)))
     (if (not (and contract (= (parts g x) 2)))
       (go (deny g (with w (part "conditions")) x "bad-form" (short g x)
-          "(requires E) or (ensures E) before the body; the body is one expression, the last part of fn"
+          "(requires E) or (ensures E) before the body; the body is steps such as (let NAME E), then one last expression"
           "")
         "")
     (let k (+ 1 (if (= h REQUIRES) (% n 1000000) (/ n 1000000)))
@@ -1840,12 +2098,14 @@
         "add (ensures E) before the body; (ensures true) if nothing can be promised")
       "")
     (go (with w (part "body"))
-      (join (ck x
+      (join (block x
           (if (and (and (= (id g (+ f 2)) MAIN) (= t T_SEQ))
               (and (= (parts g (+ f 3)) 1) (= (seen_type w (id g (+ f 5))) T_RAW)))
-            1
-            0))
-        (does K_BODY x f t 0))))))))))))
+            2
+            1)
+          t
+          f)
+        (does K_BODY (last_part g f) f t 0))))))))))))
 
 (fn ck_body ((g Text) (w World) (x int) (f int) (t int) (ret int)) Out
   (ensures true)
@@ -1922,7 +2182,7 @@
 (note "The fake p of the test x, or what follows them.")
 (fn ck_fake ((g Text) (w World) (p int) (x int)) Out
   (ensures true)
-  (if (= (id g p) -2) (go w (join (ck (+ p 1) 0) (does K_TESTED (+ p 1) x 0 0)))
+  (if (= (id g p) -2) (go w (join (block (+ p 1) 1 T_BOOL x) (does K_TESTED (last_part g x) x 0 0)))
   (let q (if (is_list g p) (part g p 1) p)
   (if (not (and (and (is_list g p) (and (= (parts g p) 2) (= (head g q) FAKE)))
       (action_word (id g (+ q 2)))))
@@ -1930,7 +2190,7 @@
         "(NAME (fake CAPABILITY E ...)); (fake raw E) and (fake actor E) are written in the body"
         "")
       "")
-  (let w2 (fresh g w (+ p 1) 0)
+  (let w2 (fresh g w (+ p 1) 1)
   (if (not (fine w2)) (go w2 "")
   (let i (id g (+ q 2))
   (let name (word g (+ q 2))
@@ -1968,7 +2228,7 @@
         "")
       (go w more)))))
   (if (= h TEST)
-    (if (or (!= n 4) (not (is_list g (part g x 2))))
+    (if (or (< n 4) (not (is_list g (part g x 2))))
       (go (deny g w x "bad-form" (short g x) TEST_FORM "") "")
     (let w2 (fresh g w (+ x 2) 0)
     (if (not (fine w2)) (go w2 "")
@@ -2426,7 +2686,7 @@
   (if (= k K_DO) (ck_do g w x ret)
   (if (= k K_PAR)
     (go (with (bind g w x T_INT) (in_par true))
-      (join (ck a 0) (does K_PARED x (if (get w in_par) 1 0) 0 0)))
+      (join (block a 0 -1 0) (does K_PARED x (if (get w in_par) 1 0) 0 0)))
   (if (= k K_PARED) (make (with w (seen (mdel (get w seen) (id g x))) (in_par (= a 1))) SEQ ret)
   (if (= k K_FAKE) (ck_fake g w x a)
   (if (= k K_FAKED)
@@ -2466,13 +2726,14 @@
           "")
         ""))
   (if (= k K_ELSE) (go w (sub x a ret K_N_ELSE 0))
-  (if (= k K_LET) (go (bind g w x ret) (join (ck a b) (does K_END x 0 0 0)))
+  (if (= k K_BLOCK) (ck_block g w x a b c)
+  (if (= k K_DONED) (ck_doned g w x a b c ret)
+  (if (= k K_BOUND) (ck_bound g w x a b c ret)
+  (if (= k K_LAST) (ck_last g w x a b c ret)
   (if (= k K_END) (gives (unbind g w x) ret)
   (if (= k K_OPEN) (ck_open g w x a b c ret)
   (if (= k K_ARM) (ck_arm g w x a b c)
   (if (= k K_ARMED) (ck_armed g w x a b c ret)
-  (if (= k K_STEP) (ck_step g w x a b)
-  (if (= k K_STEP_LET) (go (bind g w x ret) (join (does K_STEP a b c 0) (does K_END x 0 0 0)))
   (if (= k K_ACC) (ck_acc g w x a)
   (if (= k K_INIT)
     (go (with w (held (mput (get w held) (pair a (id g (+ x 1))) ret)))
@@ -2488,8 +2749,7 @@
         (loop round list (close g list) ((v w) (q (+ list 1)))
           (done (= (id g q) -2) v
             (next (bind g v (+ q 1) (look (get w held) (pair a (id g (+ q 1))))) (after g q)))))
-      (go (bind g v (+ a 2) T_INT)
-        (join (does K_STEP x a t 0) (does K_LOOPED (+ list 1) (+ a 2) t 0))))))
+      (go (bind g v (+ a 2) T_INT) (join (block x 1 t a) (does K_LOOPED (+ list 1) (+ a 2) t 0))))))
   (if (= k K_LOOPED)
     (gives (loop round x (count g) ((v (with w (seen (mdel (get w seen) (id g a))))) (p x))
         (done (or (= (id g p) -2) (not (fine v))) v (next (unbind g v (+ p 1)) (after g p))))
@@ -2499,10 +2759,6 @@
       (join (sub (after g (after g x)) 0 T_BOOL K_N_CHECK 0)
         (join (ck b c) (does K_OTHER x (after g b) c 0))))
   (if (= k K_OTHER) (go (with w (seen (mdel (get w seen) (id g x)))) (sub a b ret K_N_OTHER 0))
-  (if (= k K_TRIED)
-    (let v (unbind g w x)
-    (if (or (not (fine v)) (= (fact w ret 0) RES)) (gives v ret)
-      (go (deny g w a "wrong-type" (said g w a ret) "(res T) for the body of try" "") "")))
   (if (= k K_EMPTY)
     (let q (fact w ret 0)
     (if (or (= q SEQ) (= q MAP)) (gives w ret)
@@ -2552,7 +2808,7 @@
   (if (= k K_TOP) (ck_top g w x)
   (if (= k K_PARAM) (ck_param g w x a)
   (if (= k K_PARAM_NAME)
-    (let v (fresh g w (+ x 1) 0)
+    (let v (fresh g w (+ x 1) 1)
     (if (fine v) (go (bind g w (+ x 1) ret) (does K_PARAM (after g x) a 0 0)) (go v "")))
   (if (= k K_RESULT) (go w (does K_PART x a ret 0))
   (if (= k K_PART) (ck_part g w x a b c)
@@ -2608,7 +2864,6 @@
       (aside (empty (map int int)))
       (in_par false)
       (testing false)
-      (free false)
       (entry 0)
       (bad (Fail (what "") (where -1) (why "") (want "") (fix ""))))
     (loop round 0 ALL ((w new)
@@ -2643,17 +2898,18 @@
     (let start (+ (+ (len WORDS) (len BUILT)) 1)
     (let r (read (join (push WORDS 10) (join BUILT bytes)) start)
     (let g0 (Text (s (get r s)) (top start) (t (get r t)) (ids (get r ids)))
-    (let paired (if (= (len (get (get r fail) what)) 0) (pair_up g0) "")
-    (if (> (len (get (get r fail) what)) 0) (refuse (report g0 (get r fail) "" ""))
-    (if (= (len paired) 0) (refuse (report g0 (unbalanced g0) "" ""))
-    (let g (with g0 (t paired))
-    (let first (loop i 0 (count g) ((none 0))
-        (done (or (= i (count g)) (>= (from g i) start)) i (next none)))
+    (let first (loop i 0 (count g0) ((none 0))
+        (done (or (= i (count g0)) (>= (from g0 i) start)) i (next none)))
+    (let wrong (if (and (= (len (get (get r fail) what)) 0) (suspect g0 first))
+        (unbalanced g0 first)
+        (get r fail))
+    (if (> (len (get wrong what)) 0) (refuse (report g0 wrong "" ""))
+    (let g (with g0 (t (pair_up g0)))
     (let w (judge g first)
     (let f (get w bad)
     (if (= (len (get f what)) 0) "accepted\0a"
       (refuse (report g f (if (= (get w here) 0) "" (push (word g (get w here)) 58))
         (if (< (get w fn_at) 0) ""
         (if (= (len (get w part)) 0) (join " " (word g (get w fn_at)))
-          (say " \01 \02" (word g (get w fn_at)) (get w part) ""))))))))))))))))
+          (say " \01 \02" (word g (get w fn_at)) (get w part) "")))))))))))))))
     (refuse "")))

@@ -71,7 +71,7 @@ fix: the text at 1:46
 r-brackets-test-open.mlt
 what: unbalanced-brackets
 where: 2:1
-why: the ( here is not closed before 3:1
+why: test t is not closed before 3:1: 1 ) missing
 want: one ) for every (
 fix: add 1 ) to test t at 2:1, somewhere before 3:1
 
@@ -102,13 +102,6 @@ where: 2:41 f body
 why: d is store
 want: files
 fix: the text at 2:41
-
-r-capability-word-as-name.mlt
-what: bad-name
-where: 1:9 f parameters
-why: store is a reserved word
-want: a name of letters, digits and _, not starting with a digit, not a reserved word
-fix: rename store at 1:9 and every use of it
 
 r-contract-calls-with-capability.mlt
 what: action-in-contract
@@ -198,7 +191,7 @@ r-do-unknown-name.mlt
 what: unknown-name
 where: 1:33 f body
 why: disk is not visible here
-want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+want: a parameter of this function, a constant declared earlier, or a name made before this place by let, try, check, match, loop or par, inside its block
 fix: the text at 1:33
 
 r-do-without-actor.mlt
@@ -210,9 +203,9 @@ fix: the text at 1:57
 
 r-entry-case-missing.mlt
 what: missing-case
-where: 1:71 f body
-why: Erased is written where Saved must be
-want: every case of Entry once, in the declared order, and no other
+where: 1:38 f body
+why: Saved is missing
+want: every case of Entry once, in any order, and no other
 fix: write (match E ((Added _ _ _ _ _ _) E) ((Saved _ _ _ _) E) ((Erased _ _ _) E)) at 1:38
 
 r-escape-across-files.mlt
@@ -320,13 +313,6 @@ why: t is not declared in this file
 want: a type, function or constant of this file
 fix: the text at a:1:9
 
-r-failed-as-name.mlt
-what: bad-name
-where: 1:37 main body
-why: failed is a reserved word
-want: a name of letters, digits and _, not starting with a digit, not a reserved word
-fix: rename failed at 1:37 and every use of it
-
 r-failed-in-helper.mlt
 what: test-only
 where: 2:52 state_ok body
@@ -408,7 +394,7 @@ r-fake-sees-no-names.mlt
 what: unknown-name
 where: 2:45 t test
 why: c is not visible here
-want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+want: a parameter of this function, a constant declared earlier, or a name made before this place by let, try, check, match, loop or par, inside its block
 fix: the text at 2:45
 
 r-fake-word-is-form.mlt
@@ -464,7 +450,7 @@ r-forged-owner-without-gate.mlt
 what: unknown-name
 where: 27:31 place body
 why: g is not visible here
-want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+want: a parameter of this function, a constant declared earlier, or a name made before this place by let, try, check, match, loop or par, inside its block
 fix: the text at 27:31
 
 r-main-and-turn.mlt
@@ -506,7 +492,7 @@ r-main-refuse.mlt
 what: bad-form
 where: 1:47 main body
 why: refuse is not in the last place of the body of a main that takes raw
-want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, check or match
+want: refuse as the body of (fn main ((NAME raw)) seq ...), or last in it through if, let, done, check or match
 fix: the text at 1:47
 
 r-main-returns-int.mlt
@@ -795,13 +781,6 @@ where: 3:7
 why: t is the name of a test
 want: a name that no visible value and no earlier function, type, case or test has
 fix: rename t at 3:7 and every use of it
-
-r-test-reserved-as-name.mlt
-what: bad-name
-where: 1:9 f parameters
-why: test is a reserved word
-want: a name of letters, digits and _, not starting with a digit, not a reserved word
-fix: rename test at 1:9 and every use of it
 
 r-turn-actor.mlt
 what: no-main

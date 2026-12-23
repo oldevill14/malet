@@ -1,0 +1,6 @@
+(fn main () int
+  (ensures true)
+  (loop i 1 9 ((s 0))
+    (let d i)
+    (done (= i 4) s
+      (let e (+ s d) (next e)))))

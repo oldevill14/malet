@@ -22,7 +22,7 @@ r-built-in-case-declared.mlt reject
 r-built-in-type-declared.mlt reject
 r-capability-is-value.mlt reject
 r-capability-of-other-type.mlt reject
-r-capability-word-as-name.mlt reject
+v-capability-word-as-name.mlt value 0
 r-contract-calls-with-capability.mlt reject
 r-contract-data.mlt reject
 r-contract-do-ensures.mlt reject
@@ -53,7 +53,7 @@ r-escape-return-type.mlt reject
 r-escape-some.mlt reject
 r-escape-to-int-param.mlt reject
 r-export-test.mlt reject
-r-failed-as-name.mlt reject
+v-failed-as-name.mlt value 1
 r-failed-in-helper.mlt reject
 r-failed-not-a-name.mlt reject
 r-failed-of-value.mlt reject
@@ -121,7 +121,7 @@ r-test-in-first-file.mlt reject
 r-test-name-taken.mlt reject
 r-test-name-then-fn.mlt reject
 r-test-name-twice.mlt reject
-r-test-reserved-as-name.mlt reject
+v-test-reserved-as-name.mlt value 0
 r-turn-actor.mlt reject
 r-turn-actor-state.mlt reject
 r-turn-called.mlt reject

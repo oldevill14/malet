@@ -1,0 +1,4 @@
+(data P (P (a int) (b int)))
+(fn main () int
+  (ensures true)
+  (get (P (b 2)) a))

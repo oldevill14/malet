@@ -1,0 +1,9 @@
+(fn half ((n int)) (res int)
+  (ensures true)
+  (if (= (% n 2) 0) (Ok (/ n 2)) (Err int (Fault (code n) (what "odd")))))
+(fn f ((o (opt int))) (res int)
+  (ensures true)
+  (match o ((Some n) (try a (half n)) a) ((None) (Ok 0))))
+(fn main () int
+  (ensures true)
+  1)

@@ -61,13 +61,6 @@ why: == is not a function declared before this one
 want: a function or case declared earlier in the file
 fix: the text at 1:34
 
-r-extra-paren.mlt
-what: unbalanced-brackets
-where: 2:1
-why: ) with no ( before it
-want: one ) for every (
-fix: the text at 2:1
-
 r-function-calls-itself.mlt
 what: unknown-function
 where: 1:37 f body
@@ -114,14 +107,14 @@ r-function-used-as-value.mlt
 what: unknown-name
 where: 2:32 main body
 why: double is a function, not a value
-want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+want: a parameter of this function, a constant declared earlier, or a name made before this place by let, try, check, match, loop or par, inside its block
 fix: the text at 2:32
 
 r-if-without-else.mlt
 what: wrong-count
 where: 1:32 main body
 why: if has 2 parts after it
-want: 3 parts after if
+want: 3 parts after if: (if C A B), each one expression
 fix: the text at 1:32
 
 r-if-wrong-case.mlt
@@ -142,36 +135,36 @@ r-let-name-leaks.mlt
 what: unknown-name
 where: 1:47 main body
 why: x is not visible here
-want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+want: a parameter of this function, a constant declared earlier, or a name made before this place by let, try, check, match, loop or par, inside its block
 fix: the text at 1:47
 
 r-let-redefines-param.mlt
 what: name-in-use
 where: 1:41 f body
 why: x is already visible here
-want: a name that no visible value and no earlier function has
+want: a name that no visible value and no earlier constant has
 fix: rename x at 1:41 and every use of it
 
 r-let-redefines.mlt
 what: name-in-use
 where: 1:46 main body
 why: x is already visible here
-want: a name that no visible value and no earlier function has
+want: a name that no visible value and no earlier constant has
 fix: rename x at 1:46 and every use of it
 
 r-let-value-sees-itself.mlt
 what: unknown-name
 where: 1:39 main body
 why: x is not visible here
-want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+want: a parameter of this function, a constant declared earlier, or a name made before this place by let, try, check, match, loop or par, inside its block
 fix: the text at 1:39
 
 r-let-without-body.mlt
-what: wrong-count
+what: bad-form
 where: 1:32 main body
-why: let has 2 parts after it
-want: 3 parts after let
-fix: the text at 1:32
+why: let is the last part of its block, so the block has no value
+want: steps, then one last expression that gives the value
+fix: add the expression that uses x after the let at 1:32
 
 r-list-as-head.mlt
 what: bad-form
@@ -184,7 +177,7 @@ r-loop-acc-leaks.mlt
 what: unknown-name
 where: 1:65 main body
 why: a is not visible here
-want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+want: a parameter of this function, a constant declared earlier, or a name made before this place by let, try, check, match, loop or par, inside its block
 fix: the text at 1:65
 
 r-loop-acc-not-pair.mlt
@@ -194,32 +187,25 @@ why: a
 want: (ACC INIT)
 fix: the text at 1:45
 
-r-loop-acc-same-as-function.mlt
-what: name-in-use
-where: 2:46 main body
-why: double is the name of this function or an earlier one
-want: a name that no visible value and no earlier function has
-fix: rename double at 2:46 and every use of it
-
 r-loop-acc-same-as-var.mlt
 what: name-in-use
 where: 1:46 main body
 why: i is already visible here
-want: a name that no visible value and no earlier function has
+want: a name that no visible value and no earlier constant has
 fix: rename i at 1:46 and every use of it
 
 r-loop-acc-twice.mlt
 what: name-in-use
 where: 1:52 main body
 why: a is already visible here
-want: a name that no visible value and no earlier function has
+want: a name that no visible value and no earlier constant has
 fix: rename a at 1:52 and every use of it
 
 r-loop-bound-sees-var.mlt
 what: unknown-name
 where: 1:42 main body
 why: i is not visible here
-want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+want: a parameter of this function, a constant declared earlier, or a name made before this place by let, try, check, match, loop or par, inside its block
 fix: the text at 1:42
 
 r-loop-init-sees-acc.mlt
@@ -233,7 +219,7 @@ r-loop-missing-step.mlt
 what: wrong-count
 where: 1:32 main body
 why: loop has 4 parts after it
-want: 5 parts after loop, or 6 with FINAL: (loop NAME A B ((ACC INIT) ...) STEP FINAL)
+want: (loop NAME A B ((ACC INIT) ...) STEP ... (next E ...) FINAL), where only STEP and FINAL can be left out
 fix: the text at 1:32
 
 r-loop-no-acc.mlt
@@ -247,21 +233,21 @@ r-loop-var-leaks.mlt
 what: unknown-name
 where: 1:65 main body
 why: i is not visible here
-want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+want: a parameter of this function, a constant declared earlier, or a name made before this place by let, try, check, match, loop or par, inside its block
 fix: the text at 1:65
 
 r-loop-var-redefines.mlt
 what: name-in-use
 where: 1:47 main body
 why: i is already visible here
-want: a name that no visible value and no earlier function has
+want: a name that no visible value and no earlier constant has
 fix: rename i at 1:47 and every use of it
 
 r-loop-var-same-as-param.mlt
 what: name-in-use
 where: 1:42 f body
 why: i is already visible here
-want: a name that no visible value and no earlier function has
+want: a name that no visible value and no earlier constant has
 fix: rename i at 1:42 and every use of it
 
 r-main-with-param.mlt
@@ -275,85 +261,64 @@ r-minus-as-value.mlt
 what: unknown-name
 where: 1:32 main body
 why: - is not visible here
-want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+want: a parameter of this function, a constant declared earlier, or a name made before this place by let, try, check, match, loop or par, inside its block
 fix: the text at 1:32
 
 r-missing-paren.mlt
 what: unbalanced-brackets
 where: 1:1
-why: the ( here is not closed before the end of the file
+why: fn main is not closed before the end of the file: 1 ) missing
 want: one ) for every (
 fix: add 1 ) to fn main at 1:1, somewhere before the end of the file
-
-r-name-reserved.mlt
-what: bad-name
-where: 1:37 main body
-why: loop is a reserved word
-want: a name of letters, digits and _, not starting with a digit, not a reserved word
-fix: rename loop at 1:37 and every use of it
-
-r-name-same-as-function.mlt
-what: name-in-use
-where: 2:37 main body
-why: double is the name of this function or an earlier one
-want: a name that no visible value and no earlier function has
-fix: rename double at 2:37 and every use of it
-
-r-name-same-as-own-function.mlt
-what: name-in-use
-where: 1:37 main body
-why: main is the name of this function or an earlier one
-want: a name that no visible value and no earlier function has
-fix: rename main at 1:37 and every use of it
 
 r-name-starts-with-digit.mlt
 what: bad-name
 where: 1:37 main body
 why: 1x is not a name
-want: a name of letters, digits and _, not starting with a digit, not a reserved word
+want: a name of letters, digits and _, not starting with a digit, and not true, false, result, requires or ensures
 fix: rename 1x at 1:37 and every use of it
 
 r-name-unknown.mlt
 what: unknown-name
 where: 1:32 main body
 why: y is not visible here
-want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+want: a parameter of this function, a constant declared earlier, or a name made before this place by let, try, check, match, loop or par, inside its block
 fix: the text at 1:32
 
 r-name-with-dash.mlt
 what: bad-name
 where: 1:37 main body
 why: a-b is not a name
-want: a name of letters, digits and _, not starting with a digit, not a reserved word
+want: a name of letters, digits and _, not starting with a digit, and not true, false, result, requires or ensures
 fix: rename a-b at 1:37 and every use of it
 
 r-next-in-let-value.mlt
 what: bad-form
 where: 1:59 main body
-why: next cannot start an expression
-want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, par, do, a case, or a function call
-fix: the text at 1:59
+why: next is not directly among the steps of a loop
+want: next only as the end of the steps of its loop
+fix: choose the values inside next, as (next (if C A B) ...), and write it directly in the loop
 
 r-next-inside-if.mlt
 what: bad-form
 where: 1:52 main body
 why: (if true (next 1) (next 2))
-want: the loop step: (next E ...), possibly inside (let NAME E STEP) or (done C E STEP)
-fix: the text at 1:52
+want: the steps of a loop: (let NAME E), (done C E) or (try NAME E), then (next E)
+fix: put the if inside (next E) as the value of one E, or leave the loop with (done C E) before next
 
 r-next-inside-operator.mlt
 what: bad-form
 where: 1:52 main body
 why: (+ 1 (next a))
-want: the loop step: (next E ...), possibly inside (let NAME E STEP) or (done C E STEP)
-fix: the text at 1:52
+want: the steps of a loop: (let NAME E), (done C E) or (try NAME E), then (next E)
+fix: write (next E), or a step before it, at 1:52
 
 r-next-outside-loop.mlt
 what: bad-form
 where: 1:32 main body
-why: next cannot start an expression
-want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, par, do, a case, or a function call
-fix: the text at 1:32
+why: next is not directly among the steps of a loop
+want: next only as the end of the steps of its loop
+fix: choose the values inside next, as (next (if C A B) ...), and write it directly in the loop
 
 r-next-too-few.mlt
 what: wrong-count
@@ -471,7 +436,7 @@ r-operator-as-value.mlt
 what: unknown-name
 where: 1:32 main body
 why: + is not visible here
-want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+want: a parameter of this function, a constant declared earlier, or a name made before this place by let, try, check, match, loop or par, inside its block
 fix: the text at 1:32
 
 r-operator-one-part.mlt
@@ -488,13 +453,6 @@ why: + has 3 parts after it
 want: 2 parts after +
 fix: the text at 1:32
 
-r-param-name-reserved.mlt
-what: bad-name
-where: 1:9 f parameters
-why: int is a reserved word
-want: a name of letters, digits and _, not starting with a digit, not a reserved word
-fix: rename int at 1:9 and every use of it
-
 r-param-not-pair.mlt
 what: bad-form
 where: 1:8 f parameters
@@ -502,18 +460,11 @@ why: x
 want: (PARAM TYPE)
 fix: the text at 1:8
 
-r-param-same-as-function.mlt
-what: name-in-use
-where: 2:9 g parameters
-why: double is the name of this function or an earlier one
-want: a name that no visible value and no earlier function has
-fix: rename double at 2:9 and every use of it
-
 r-param-twice.mlt
 what: name-in-use
 where: 1:17 f parameters
 why: x is already visible here
-want: a name that no visible value and no earlier function has
+want: a name that no visible value and no earlier constant has
 fix: rename x at 1:17 and every use of it
 
 r-param-type-unknown.mlt
@@ -548,21 +499,21 @@ r-requires-sees-only-params.mlt
 what: unknown-name
 where: 1:30 main requires 1
 why: y is not visible here
-want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+want: a parameter of this function, a constant declared earlier, or a name made before this place by let, try, check, match, loop or par, inside its block
 fix: the text at 1:30
 
 r-result-in-body.mlt
 what: unknown-name
 where: 1:32 main body
 why: result is known only inside ensures
-want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+want: a parameter of this function, a constant declared earlier, or a name made before this place by let, try, check, match, loop or par, inside its block
 fix: the text at 1:32
 
 r-result-in-requires.mlt
 what: unknown-name
 where: 1:34 f requires 1
 why: result is known only inside ensures
-want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+want: a parameter of this function, a constant declared earlier, or a name made before this place by let, try, check, match, loop or par, inside its block
 fix: the text at 1:34
 
 r-return-type-unknown.mlt
@@ -576,14 +527,14 @@ r-step-not-next.mlt
 what: bad-form
 where: 1:52 main body
 why: (+ a 1)
-want: the loop step: (next E ...), possibly inside (let NAME E STEP) or (done C E STEP)
-fix: the text at 1:52
+want: the steps of a loop: (let NAME E), (done C E) or (try NAME E), then (next E)
+fix: write (next E), or a step before it, at 1:52
 
 r-two-bodies.mlt
 what: bad-form
 where: 1:32 main conditions
 why: 1
-want: (requires E) or (ensures E) before the body; the body is one expression, the last part of fn
+want: (requires E) or (ensures E) before the body; the body is steps such as (let NAME E), then one last expression
 fix: the text at 1:32
 
 r-type-add-bool.mlt
@@ -716,7 +667,7 @@ r-unknown-clause.mlt
 what: bad-form
 where: 1:17 main conditions
 why: (assume true)
-want: (requires E) or (ensures E) before the body; the body is one expression, the last part of fn
+want: (requires E) or (ensures E) before the body; the body is steps such as (let NAME E), then one last expression
 fix: the text at 1:17
 
 r-word-at-top.mlt
@@ -758,7 +709,7 @@ r-x-let-shadows-var.mlt
 what: name-in-use
 where: 1:57 main body
 why: i is already visible here
-want: a name that no visible value and no earlier function has
+want: a name that no visible value and no earlier constant has
 fix: rename i at 1:57 and every use of it
 
 r-x-literal-above-max-dead.mlt
@@ -785,9 +736,9 @@ fix: the text at 1:32
 r-x-next-in-let-e.mlt
 what: bad-form
 where: 1:59 main body
-why: next cannot start an expression
-want: an operator, if, let, loop, check, len, at, push, set, get, with, match, empty, Some, None, Ok, Err, try, mget, mput, mdel, mkey, compare, muldiv, par, do, a case, or a function call
-fix: the text at 1:59
+why: next is not directly among the steps of a loop
+want: next only as the end of the steps of its loop
+fix: choose the values inside next, as (next (if C A B) ...), and write it directly in the loop
 
 r-x-next-too-few.mlt
 what: wrong-count
@@ -800,8 +751,8 @@ r-x-next-under-if.mlt
 what: bad-form
 where: 1:52 main body
 why: (if true (next a) (next a))
-want: the loop step: (next E ...), possibly inside (let NAME E STEP) or (done C E STEP)
-fix: the text at 1:52
+want: the steps of a loop: (let NAME E), (done C E) or (try NAME E), then (next E)
+fix: put the if inside (next E) as the value of one E, or leave the loop with (done C E) before next
 
 r-x-no-ensures.mlt
 what: no-ensures
@@ -809,13 +760,6 @@ where: 1:1 main
 why: main has no ensures
 want: at least one (ensures E) before the body
 fix: add (ensures E) before the body; (ensures true) if nothing can be promised
-
-r-x-param-named-own-fn.mlt
-what: name-in-use
-where: 1:9 f parameters
-why: f is the name of this function or an earlier one
-want: a name that no visible value and no earlier function has
-fix: rename f at 1:9 and every use of it
 
 r-x-plus-sign.mlt
 what: bad-number
@@ -835,22 +779,15 @@ r-x-result-in-body.mlt
 what: unknown-name
 where: 1:42 main body
 why: result is known only inside ensures
-want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+want: a parameter of this function, a constant declared earlier, or a name made before this place by let, try, check, match, loop or par, inside its block
 fix: the text at 1:42
 
 r-x-result-in-requires.mlt
 what: unknown-name
 where: 1:30 main requires 1
 why: result is known only inside ensures
-want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+want: a parameter of this function, a constant declared earlier, or a name made before this place by let, try, check, match, loop or par, inside its block
 fix: the text at 1:30
-
-r-x-value-named-earlier-fn.mlt
-what: name-in-use
-where: 1:68 main body
-why: f is the name of this function or an earlier one
-want: a name that no visible value and no earlier function has
-fix: rename f at 1:68 and every use of it
 
 s-add-overflow-negative.mlt
 what: overflow

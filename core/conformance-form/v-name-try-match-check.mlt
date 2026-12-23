@@ -1,0 +1,5 @@
+(fn main ((raw raw)) seq
+  (ensures true)
+  (check check raw true
+    (match (Some check) ((Some match) match) ((None) ""))
+    ""))

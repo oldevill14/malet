@@ -1,0 +1,6 @@
+(data Q (Q (a int) (b int)
+  (requires (> a 0))
+  (requires (> b 0))))
+(fn main () int
+  (ensures true)
+  (get (with (Q (a 1) (b 1)) (b 0) (a 0)) a))

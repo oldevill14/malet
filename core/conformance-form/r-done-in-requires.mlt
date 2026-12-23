@@ -1,0 +1,7 @@
+(fn f ((n int)) int
+  (requires (let y 1 (done true true) (> n y)))
+  (ensures true)
+  n)
+(fn main () int
+  (ensures true)
+  (f 1))

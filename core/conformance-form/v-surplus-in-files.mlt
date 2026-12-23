@@ -1,0 +1,10 @@
+(file lib)
+(export g))
+(fn g () int
+  (ensures true)
+  7)))
+(file app)
+(use lib))
+(fn main () int
+  (ensures true)
+  (lib.g)))

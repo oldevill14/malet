@@ -1,0 +1,5 @@
+(const K 2)
+(fn main () int
+  (ensures true)
+  (let K 1)
+  K)

@@ -1,0 +1,5 @@
+(test t ()
+  (let a true))
+(fn main () int
+  (ensures true)
+  1)

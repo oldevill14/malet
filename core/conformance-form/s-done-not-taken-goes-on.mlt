@@ -1,0 +1,7 @@
+(fn f ((n int)) int
+  (ensures true)
+  (done (= n 1) 0)
+  (/ 10 n))
+(fn main () int
+  (ensures true)
+  (f 0))

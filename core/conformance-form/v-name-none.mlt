@@ -1,0 +1,5 @@
+(fn main () int
+  (ensures true)
+  (let None 5)
+  (let Some (Some None))
+  (match Some ((Some Ok) Ok) ((None) 0)))

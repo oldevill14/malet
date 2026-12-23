@@ -1,0 +1,6 @@
+(fn start () int
+  (ensures true)
+  0))
+(fn turn ((n int) (e Event)) int
+  (ensures true)
+  n)))

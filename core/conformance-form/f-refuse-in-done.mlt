@@ -1,0 +1,5 @@
+(fn main ((in raw)) seq
+  (ensures true)
+  (let k 2)
+  (done (= k 2) (refuse "two"))
+  "ok")

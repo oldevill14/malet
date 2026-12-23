@@ -21,7 +21,7 @@ rejected missing ../shop/app bad-name ../shop/app:0:1 '../shop/app is not a path
 rejected letters app unknown-file app:1:6 'there is no file shop/Price.mlt under the root folder'
 rejected inside app bad-form app:2:1 'a file form in a file'
 rejected inside indented bad-form indented:1:2 'a file form in a file'
-rejected brackets app unbalanced-brackets b:2:1 'the ( here is not closed before the end of the file'
+rejected brackets app unbalanced-brackets b:2:1 'const K is not closed before the end of the file: 1 ) missing'
 # links are made here, because not every system keeps them in a copy of the repository
 mkdir "$tmp/root" "$tmp/root-outside"
 printf '(export K)\n(const K 1)\n' > "$tmp/root-outside/b.mlt"

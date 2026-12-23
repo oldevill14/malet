@@ -37,7 +37,7 @@ r-data-case-of-other-type.mlt reject
 r-data-case-twice.mlt reject
 r-data-case-without-brackets.mlt reject
 r-data-field-after-requires.mlt reject
-r-data-field-name-reserved.mlt reject
+v-data-field-name-reserved.mlt value 1
 r-data-field-twice.mlt reject
 r-data-field-without-type.mlt reject
 r-data-holds-itself.mlt reject
@@ -69,7 +69,7 @@ r-field-missing-last.mlt reject
 r-field-named-as-const.mlt reject
 r-field-named-as-type-of-value.mlt reject
 r-field-names-before-types.mlt reject
-r-field-order.mlt reject
+v-field-order.mlt value 2
 r-field-twice.mlt reject
 r-field-unknown.mlt reject
 r-field-without-value.mlt reject
@@ -94,7 +94,7 @@ r-hex-upper-case-digit.mlt reject
 r-hex-upper-case-x.mlt reject
 r-hex-very-long.mlt reject
 r-hidden-outside-text.mlt reject
-r-let-named-as-case.mlt reject
+v-let-named-as-case.mlt value 1
 r-let-named-as-const.mlt reject
 r-main-returns-data.mlt reject
 r-map-equal.mlt reject
@@ -109,9 +109,9 @@ r-map-put-wrong-value.mlt reject
 r-map-type-count.mlt reject
 r-match-as-step.mlt reject
 r-match-bind-in-other-case.mlt reject
-r-match-bind-is-function.mlt reject
+v-match-bind-is-function.mlt value 1
 r-match-bind-leaks.mlt reject
-r-match-bind-reserved.mlt reject
+v-match-bind-reserved.mlt value 1
 r-match-bind-too-few.mlt reject
 r-match-bind-too-many.mlt reject
 r-match-bind-twice.mlt reject
@@ -124,7 +124,7 @@ r-match-missing-middle.mlt reject
 r-match-no-case.mlt reject
 r-match-of-int.mlt reject
 r-match-of-seq.mlt reject
-r-match-order.mlt reject
+v-match-order.mlt value 1
 r-match-other-cases.mlt reject
 r-match-twice.mlt reject
 r-match-types-differ.mlt reject
@@ -146,7 +146,7 @@ r-opt-type-count.mlt reject
 r-opt-type-word-alone.mlt reject
 r-opt-types-differ.mlt reject
 r-parameter-named-as-const.mlt reject
-r-parameter-named-as-type.mlt reject
+v-parameter-named-as-type.mlt value 1
 r-push-map.mlt reject
 r-push-row-of-other.mlt reject
 r-push-wrong-element.mlt reject
@@ -154,7 +154,7 @@ r-raw-deep-in-key.mlt reject
 r-refuse-in-match-not-tail.mlt reject
 r-refuse-in-match-value.mlt reject
 r-requires-as-field.mlt reject
-r-reserved-get.mlt reject
+v-reserved-get.mlt value 1
 r-reserved-muldiv.mlt reject
 r-round-word-as-form.mlt reject
 r-row-types-differ.mlt reject
@@ -197,7 +197,7 @@ r-try-as-loop-step.mlt reject
 r-try-body-not-res.mlt reject
 r-try-name-in-use.mlt reject
 r-try-name-in-value.mlt reject
-r-try-name-reserved.mlt reject
+v-try-name-reserved.mlt value 1
 r-try-of-int.mlt reject
 r-try-of-opt.mlt reject
 r-try-refuse-in-body.mlt reject
@@ -209,7 +209,7 @@ r-type-named-as-const.mlt reject
 r-type-word-unknown.mlt reject
 r-with-many-cases.mlt reject
 r-with-no-field.mlt reject
-r-with-order.mlt reject
+v-with-order.mlt value 1
 r-with-part-not-field.mlt reject
 r-with-twice.mlt reject
 r-with-unknown-field.mlt reject
@@ -464,8 +464,8 @@ v-final-in-ensures.mlt value 6
 v-final-counter-to-max.mlt value 2
 s-final-divides.mlt stop
 s-final-round-stops-first.mlt stop
-r-final-first-accumulator.mlt reject
-r-final-first-of-two.mlt reject
+v-final-first-accumulator.mlt value 6
+v-final-first-of-two.mlt value 6
 r-final-sees-counter.mlt reject
 r-final-sees-step-name.mlt reject
 r-final-hides-accumulator.mlt reject
@@ -481,7 +481,7 @@ r-loop-gives-other-type-in-let.mlt reject
 r-loop-gives-other-type-to-operator.mlt reject
 r-loop-gives-other-type-to-get.mlt reject
 r-loop-gives-other-type-to-match.mlt reject
-r-match-order-three.mlt reject
+v-match-order-three.mlt value 2
 r-match-order-and-missing.mlt reject
 r-match-missing-then-order.mlt reject
 r-match-order-later-arm-malformed.mlt reject

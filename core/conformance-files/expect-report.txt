@@ -40,31 +40,24 @@ why: (use a/t as)
 want: (use PATH), or (use PATH as NAME) when two last parts are the same
 fix: the text at app:1:1
 
-r-brackets-extra-in-first-file.mlt
-what: unbalanced-brackets
-where: m:1:12
-why: ) with no ( before it
-want: one ) for every (
-fix: the text at m:1:12
-
 r-brackets-first-file.mlt
 what: unbalanced-brackets
 where: m:2:1
-why: the ( here is not closed before the end of the file
+why: fn f is not closed before the end of the file: 1 ) missing
 want: one ) for every (
 fix: add 1 ) to fn f at m:2:1, somewhere before the end of the file
 
 r-brackets-missing-then-extra-in-next-file.mlt
 what: unbalanced-brackets
 where: m:1:1
-why: the ( here is not closed before the end of the file
+why: const K is not closed before the end of the file: 1 ) missing
 want: one ) for every (
 fix: add 1 ) to const K at m:1:1, somewhere before the end of the file
 
 r-brackets-use-line.mlt
 what: unbalanced-brackets
 where: m:1:1
-why: the ( here is not closed before the end of the file
+why: use is not closed before the end of the file: 1 ) missing
 want: one ) for every (
 fix: add 1 ) to use at m:1:1, somewhere before the end of the file
 
@@ -100,7 +93,7 @@ r-dot-name-without-file.mlt
 what: unknown-name
 where: 1:32 main body
 why: price.RATE is not visible here
-want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+want: a parameter of this function, a constant declared earlier, or a name made before this place by let, try, check, match, loop or par, inside its block
 fix: the text at 1:32
 
 r-error-in-first-file-first.mlt
@@ -215,13 +208,6 @@ why: Fault is not given by the export line of shop/price
 want: a name that shop/price exports, or a case of a type that it exports
 fix: the text at app:2:38
 
-r-field-order-across.mlt
-what: bad-field
-where: app:3:50 main body
-why: when is written where id must be
-want: every field of order.Order once, in the declared order
-fix: write (order.Order (id E) (when E)) at app:3:37
-
 r-field-unknown-across.mlt
 what: bad-field
 where: app:2:62 main body
@@ -246,16 +232,9 @@ fix: the text at app:0:1
 r-file-inside-function.mlt
 what: unbalanced-brackets
 where: app:1:1
-why: the ( here is not closed before the end of the file
+why: fn main is not closed before the end of the file: 1 ) missing
 want: one ) for every (
 fix: add 1 ) to fn main at app:1:1, somewhere before the end of the file
-
-r-file-is-reserved.mlt
-what: bad-name
-where: 1:9 f parameters
-why: file is a reserved word
-want: a name of letters, digits and _, not starting with a digit, not a reserved word
-fix: rename file at 1:9 and every use of it
 
 r-file-no-path.mlt
 what: bad-form
@@ -303,7 +282,7 @@ r-function-as-value-across.mlt
 what: unknown-name
 where: app:2:32 main body
 why: price.total is a function, not a value
-want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+want: a parameter of this function, a constant declared earlier, or a name made before this place by let, try, check, match, loop or par, inside its block
 fix: the text at app:2:32
 
 r-last-file-empty.mlt
@@ -317,7 +296,7 @@ r-let-name-with-dot.mlt
 what: bad-name
 where: app:2:37 main body
 why: price.x is not a name
-want: a name of letters, digits and _, not starting with a digit, not a reserved word
+want: a name of letters, digits and _, not starting with a digit, and not true, false, result, requires or ensures
 fix: rename price.x at app:2:37 and every use of it
 
 r-lines-end-with-cr-lf.mlt
@@ -345,22 +324,15 @@ r-match-case-missing.mlt
 what: missing-case
 where: app:2:32 main body
 why: price.Card is missing
-want: every case of price.Pay once, in the declared order, and no other
+want: every case of price.Pay once, in any order, and no other
 fix: write (match E ((price.Cash) E) ((price.Card _) E)) at app:2:32
 
 r-match-late-case-without-file.mlt
 what: missing-case
-where: app:2:47 main body
-why: lib.B is written where lib.A must be
-want: every case of lib.T once, in the declared order, and no other
+where: app:2:59 main body
+why: A is not a case of lib.T
+want: every case of lib.T once, in any order, and no other
 fix: write (match E ((lib.A) E) ((lib.B) E)) at app:2:32
-
-r-match-order-other-file.mlt
-what: case-order
-where: app:3:22 main body
-why: m.B is written where m.A must be, and m.A is written later
-want: every case of m.D once, in the declared order, and no other
-fix: write (match E ((m.A) E) ((m.B) E)) at app:3:6
 
 r-name-with-dot-declared.mlt
 what: bad-name
@@ -520,7 +492,7 @@ r-short-case-in-match.mlt
 what: missing-case
 where: app:2:52 main body
 why: Cash is not a case of price.Pay
-want: every case of price.Pay once, in the declared order, and no other
+want: every case of price.Pay once, in any order, and no other
 fix: write (match E ((price.Cash) E) ((price.Card _) E)) at app:2:32
 
 r-short-name-of-other-file.mlt
@@ -564,13 +536,6 @@ where: app:1:6
 why: shop/Price is not in the program
 want: a file that comes earlier; files cannot use each other in a circle
 fix: the text at app:1:6
-
-r-use-is-reserved.mlt
-what: bad-name
-where: 1:37 main body
-why: use is a reserved word
-want: a name of letters, digits and _, not starting with a digit, not a reserved word
-fix: rename use at 1:37 and every use of it
 
 r-use-itself.mlt
 what: unknown-file
@@ -639,7 +604,7 @@ r-whole-path-as-prefix.mlt
 what: unknown-name
 where: app:2:32 main body
 why: shop/price.RATE is not visible here
-want: a parameter of this function, a constant declared earlier, or a name from a let, loop, check, try or match that encloses this place
+want: a parameter of this function, a constant declared earlier, or a name made before this place by let, try, check, match, loop or par, inside its block
 fix: the text at app:2:32
 
 r-wrong-type-shown-without-use.mlt

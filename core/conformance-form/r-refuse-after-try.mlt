@@ -1,0 +1,3 @@
+(fn main ((in raw)) seq
+  (ensures true)
+  (try a (Ok 1) (refuse "x")))

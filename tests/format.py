@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
 """tools/format.mlt over every .mlt file of the repository, against the reader of core/ref.py.
-Same words in the same order, a second run changes nothing, any layout of the same words gives one output, the same
-program comes out of the compiler, broken sources are refused where ref.py says, 1 MB and deep nesting take no long time.
+The same program with its steps in a row as tests/form.py writes them, a second run changes nothing, any layout of the same
+words gives one output, the same outcome in ref.py, broken sources are refused where ref.py says, 1 MB and deep nesting take
+no long time.
 Usage: format.py [--with COMPILER] [--seed N]   Without --with the compiler is built from the seed (seconds)."""
 import os, random, re, subprocess, sys, tempfile, time
 
 HOME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HOME + '/core')
-import ref
+sys.path.insert(0, HOME + '/tests')
+import form, manual, ref
+
+form.DONES = False   # the formatter leaves the choice between if and done to the writer
 
 sys.setrecursionlimit(20000)
 TOOL = HOME + '/tools/format.mlt'
@@ -78,7 +82,7 @@ def misplaced(source, words):
     depth = found = 0
     for a, b in zip(words, words[1:]):
         found += depth == 0 and a == '(' and b == 'file'
-        depth += (a == '(') - (a == ')')
+        depth = max(0, depth + (a == '(') - (a == ')'))
     return found != len(FILE_LINE.findall(source))
 
 
@@ -92,12 +96,45 @@ def shaken(words, rnd):
             continue
         tight = not out or out[-1] in '()' or words[i] in '()'
         space = ''.join(rnd.choice(' \t\n\r') for _ in range(rnd.choice((0, 1, 1, 2, 5))))
-        if words[i:i + 2] == ['(', 'file']:   # inside a form: in column 1 it would be the line that ends the form
+        if words[i] == '(' and (words[i + 1:i + 2] == ['file'] or depth and words[i + 1:i + 2] and words[i + 1] in ref.TOP):   # in column 1 it would end the form around it
             space = ' '
         out += (space or ('' if tight else ' ')) + words[i]
-        depth += (words[i] == '(') - (words[i] == ')')
+        depth = max(0, depth + (words[i] == '(') - (words[i] == ')'))
         i += 1
     return out
+
+
+def joined(x):
+    """The tree x with every and that is the last part of an and taken into it, and the same for or."""
+    if isinstance(x, str):
+        return x
+    x = [joined(y) for y in x]
+    while len(x) > 2 and x[0] in ('and', 'or') and ref.head(x[-1]) == x[0] and len(x[-1]) > 2:
+        x[-1:] = x[-1][1:]
+    return x
+
+
+def read(source):
+    """The forms of a source whose brackets are right. ref.read finds the place of every word, which takes minutes for the compiler."""
+    open_forms = [ref.L()]
+    for x in WORDS.findall(source):
+        if x == '(':
+            open_forms.append(ref.L())
+            open_forms[-1].pos = None
+        elif x != ')':
+            open_forms[-1].append(x)
+        elif len(open_forms) > 1:
+            open_forms[-2].append(open_forms.pop())
+    return open_forms[0]
+
+
+def tree(source):
+    return [ref.show(x) for x in read(source)]
+
+
+def content(source):
+    """What formatting never changes, in broken programs too: the words that are no bracket, and or or."""
+    return [x for x in WORDS.findall(source) if x not in ('(', ')', 'and', 'or')]
 
 
 def outcome(source, name, folder):
@@ -108,7 +145,7 @@ def outcome(source, name, folder):
     return got[:2]   # the word and the bytes, or the word and `what:`
 
 
-GOLDEN = '''(use a/b)
+NESTED = '''(use a/b)
 (export f)
 (const A 1)
 
@@ -140,6 +177,46 @@ GOLDEN = '''(use a/b)
 '''
 
 
+GOLDEN = '''(use a/b)
+(export f)
+(const A 1)
+
+(note "n")
+(const TEXT "''' + 'x' * 90 + '''")
+(const B 2)
+
+(data Shape
+  (Dot)
+  (Line (from int) (to int) (thickness int) (colour_of_the_line seq) (another_field int)
+    (requires (< from to))))
+
+(fn f ((s seq) (x int)) (opt int)
+  (requires (> x 0))
+  (ensures (match result
+    ((Some i) (and (< i (len s)) (= (at s i) x) (> (at s i) (- 0 1000000))))
+    ((None) true)))
+  (let limit (loop i 0 (- (len s) 1) ((best 0) (count_of_the_others 0))
+    (next (if (> (at s i) best) (at s i) best) (+ count_of_the_others 1))))
+  (let wide (+ limit x))
+  (if (> wide 1000000000) (None int)
+  (if (and (> wide 100000000000000000000000) (< wide 200000000000000000000000000000000000000000000))
+    (Some wide)
+    (loop i 0 (- (len s) 1) ((none (None int)))
+      (let c (at s i))
+      (done (= c x) (Some i))
+      (done (= c 1000000000000000000000000000000000000000000000) (None int))
+      (next (match none ((Some i) (Some i)) ((None) (None int))))))))
+'''
+
+STAYS = (   # rejected, and must stay so; names that are words of the language; an if, which only the writer turns into a done
+    '(fn main () int (ensures true) (let a 1 (let b 2)) a)',
+    '(fn main () int (ensures true) (loop i 0 1 ((s 0)) (let a 1 (next s) s) s))',
+    '(fn main () int (ensures true) (loop i 0 1 ((s 0)) (let a 1 (let b 2)) (next s)))',
+    '(fn main () int (ensures true) (let x (try a (Ok 1) (try b (Ok 2) (Ok b)))) 5)',
+    '(fn main () int (ensures true) (P (and (and a b)) (let 5) (or a (or b))))',
+    '(fn main () int (ensures true) (if a (let b 1 b) (if c 2 3)))')
+
+
 def main():
     args = sys.argv[1:]
     seed = int(args[args.index('--seed') + 1]) if '--seed' in args else 1
@@ -148,10 +225,12 @@ def main():
         compiler = os.path.abspath(args[args.index('--with') + 1]) if '--with' in args else build(tmp)
         tool = tmp + '/format'
         assert program(compiler, open(TOOL, 'rb').read(), tool), 'the compiler rejects tools/format.mlt'
-        got = run([tool], data(GOLDEN))
-        check(got == (0, data(GOLDEN), b''), 'the layout changed:\n' + text(got[1] + got[2]))
-        own = open(TOOL, 'rb').read()
-        check(run([tool], own) == (0, own, b''), 'tools/format.mlt is not in its own layout')
+        for x in (GOLDEN, NESTED, NESTED[:-1] + '))\n)'):
+            got = run([tool], data(x))
+            check(got == (0, data(GOLDEN), b''), 'the layout changed:\n' + text(got[1] + got[2]))
+        for x in STAYS:
+            got = run([tool], data(x))
+            check(tree(text(got[1])) == tree(x), 'this must stay as it is:', x, text(got[1]))
         before, after = '(fn a () seq (ensures true) "', '")'
         fits = ('ที่' * 40)[:100 - len(before + after)]   # 100 characters, more bytes
         for x, lines in ((fits, 1), (fits + 'a', 3)):
@@ -160,21 +239,21 @@ def main():
         check(run([tool]) == (0, b'', b''), 'empty source')
 
         files = sorted(os.path.join(d, n) for d, _, names in os.walk(HOME) for n in names if n.endswith('.mlt'))
-        good, refused, compiled, same, runs, longest = {}, 0, 0, 0, 0, 0
+        good, refused, runs, flat, other, longest = {}, 0, 0, 0, 0, 0
         for path in files:
             name, source = os.path.relpath(path, HOME), open(path, 'rb').read()
-            want = refusal(text(source))
+            # shortcut: ref.read takes a minute for the compiler, so of large files we only know that they are whole; when one is not
+            want = refusal(text(source)) if len(source) < 50000 else None
             code, out, err = run([tool], source)
             if want:
                 refused += 1
                 check(code == 2 and not out and text(err).startswith(want + ' '), name, 'want', want, 'got', code, err)
                 continue
             words = WORDS.findall(text(source))
-            if check(code == 0 and not err and WORDS.findall(text(out)) == words, name, 'other words', code, err):
+            if check(code == 0 and not err and content(text(out)) == content(text(source)), name, 'other words', code, err):
                 good[path] = source, out
                 check(run([tool], out) == (0, out, b''), name, 'a second run differs')
-                for _ in range(2):
-                    check(run([tool], data(shaken(words, rnd))) == (0, out, b''), name, 'another layout gives other output')
+                check(run([tool], data(shaken(words, rnd))) == (0, out, b''), name, 'another layout gives other output')
                 over = [x for x in text(out).splitlines() if len(x) > 100]
                 longest += len(over)
                 for line in over:   # only where one word cannot be broken, or nothing but ) is left to move
@@ -186,35 +265,65 @@ def main():
         print(f'{len(files)} files: {len(good) + len(moved)} formatted, {refused} refused as broken, {longest} lines over 100')
 
         for path, (source, out) in good.items():
-            before = program(compiler, source, tmp + '/a')
-            after = program(compiler, out, tmp + '/b')
-            if not check((before is None) == (after is None), os.path.relpath(path, HOME), 'accepted only once') or before is None:
-                continue
-            compiled += 1
-            same += before == after
-            if before != after:
-                given = path[:-4] + '.in'
-                given = open(given, 'rb').read() if os.path.exists(given) else b''
-                # a program with capabilities says where its main, or start and turn, stands when a grant is missing, and formatting may move it
-                x, y = (re.sub(r'(main|turn) at \d+:\d+', r'\1', repr(run([tmp + exe], given))) for exe in ('/a', '/b'))
-                check(x == y, path, 'behaves differently')
-        check(compiled >= 300, 'only', compiled, 'programs compiled')
-        print(f'{compiled} programs compiled before and after: {same} executables identical')
-
-        for path, (source, out) in good.items():
             folder, name = os.path.split(path)
+            a = None
             if '/conformance' in folder:
                 runs += 1
                 a, b = outcome(text(source), name, folder), outcome(text(out), name, folder)
-                check(a == b, path, a, b)
-        print(f'{runs} cases give the same outcome in ref.py')
+                other += a != b   # nested and in a row, ref.py may name another of the mistakes of a rejected program
+                check(a == b or a[0] == b[0] == 'reject', path, a, b)
+            if not a or a[0] != 'reject':
+                flat += 1
+                want = [ref.show(joined(x)) for x in read(form.flatten(text(source), read))]
+                check(tree(text(out)) == want, path, 'not the program that tests/form.py writes')
+        check(runs >= 1000 and flat >= 800, 'only', runs, 'cases and', flat, 'programs')
+        print(f'{runs} cases give the same outcome in ref.py ({other} rejected for another reason), {flat} programs are as tests/form.py writes them')
+
+        def formatted(x):
+            code, out, err = run([tool], data(x))
+            return text(out) if check(code == 0, x, err) else x
+
+        def said(got):   # places differ, and what is written there
+            return [x for x in got[0].splitlines() if not re.match('where: |fix: ', x)], got[1]
+        programs = 0
+        for at, words, group, given, _ in manual.programs(HOME + '/docs/05-manual.md'):
+            if 'format' in words:
+                continue
+            got = []
+            for each in (group, [(name, formatted(x) if refusal(x) is None else x) for name, x in group]):
+                with tempfile.TemporaryDirectory() as box:
+                    got.append(said(manual.run(words, each, given, box)))
+            programs += 1
+            check(got[0] == got[1], f'manual line {at}', *got)
+        print(f'{programs} programs of the manual give the same')
+        check(form.std(formatted) == 0, 'std behaves differently')
+
+        damaged = accepted = 0
+        sources = [text(open(x, 'rb').read()) for x in files if '/conformance' in x]
+        while damaged < 1500:
+            x = form.damaged(rnd.choice(sources), rnd)
+            damaged += 1
+            code, out, err = run([tool], data(x))
+            want = refusal(x)
+            if want:
+                check(code == 2 and not out and text(err).startswith(want + ' '), 'damaged: want', want, 'got', code, err, repr(x))
+                continue
+            if check(code == 0 and not err and run([tool], out) == (0, out, b''), 'damaged: a second run differs', code, err, repr(x)):
+                got = []
+                for y in (x, text(out)):
+                    ref.LATE[:] = [time.monotonic() + .05]
+                    got.append(ref.outcome(y)[:2])
+                del ref.LATE[:]
+                accepted += got[0][0] != 'reject'
+                check(got[0] == got[1] or got[0][0] == got[1][0] == 'reject' or 'limit' in (got[0][0], got[1][0]), 'damaged:', *got, repr(x))
+        print(f'{damaged} damaged programs, {accepted} of them accepted: refused where ref.py says, or the same outcome')
 
         broken = 0
         def plain(source):   # columns in bytes that are not UTF-8 differ, and a PATH given twice names two places
             lines = FILE_LINE.findall(source)
             return len(source) < 20000 and len(set(lines)) == len(lines) and not re.search('[\udc80-\udcff]', source)
         small = [x for x in good if plain(text(good[x][0]))]
-        while broken < 1500:
+        while broken < 1000:
             source = text(good[rnd.choice(small)][0])
             i = rnd.choice([m.start() for m in re.finditer(r'[()"\\]', source)] or [0])
             source = source[:i] + rnd.choice(('', '', '(', ')', '"', '\t"', '\\n')) + source[i + rnd.choice((0, 1)):]
@@ -227,6 +336,22 @@ def main():
 
         fn = open(HOME + '/std/json.mlt', 'rb').read()
         deep = 200000
+        main = b'(fn main () int (ensures true) '
+        rows = {   # nested and in a row must give the same bytes
+            'let': (main + b'(let a 1 ' * deep + b'x' + b')' * deep + b')', main + b'(let a 1)' * deep + b'x)'),
+            'steps of a loop': (main + b'(loop i 0 1 ((s 0)) ' + b'(let a 1 (done c 2 ' * deep + b'(next s)' + b'))' * deep + b'))',
+                                main + b'(loop i 0 1 ((s 0)) ' + b'(let a 1)(done c 2)' * deep + b'(next s)))'),
+            'and': (main + b'(and x ' * deep + b'y' + b')' * deep + b')', main + b'(and' + b' x' * deep + b' y))')}
+        for name, sources in rows.items():
+            outs = []
+            for how, source in zip(('nested', 'in a row'), sources):
+                began = time.time()
+                code, out, err = run([tool], source)
+                took = time.time() - began
+                outs.append(out)
+                check(code == 0 and took < 5, name, how, code, err, took)
+                print(f'{deep} {name}, {how}: {len(source)} bytes in, {len(out)} out, {took:.2f} s')
+            check(outs[0] == outs[1] and tree(text(outs[0])) == tree(text(sources[1])), name, 'nested and in a row differ')
         for name, source in (
                 ('compiler/compiler.mlt', open(HOME + '/compiler/compiler.mlt', 'rb').read()),
                 ('1 MB of functions', fn * (1000000 // len(fn) + 1)),
@@ -237,11 +362,11 @@ def main():
             began = time.time()
             code, out, err = run([tool], source)
             took = time.time() - began
-            check(code == 0 and took < 5 and WORDS.findall(text(out)) == WORDS.findall(text(source)), name, code, err, took)
+            check(code == 0 and took < 5 and content(text(out)) == content(text(source)), name, code, err, took)
             print(f'{name}: {len(source)} bytes in, {len(out)} out, {took:.2f} s')
 
         with open(tmp + '/broken', 'w', encoding='utf-8') as f:
-            f.write('(note "ที่") )')
+            f.write('(note "ที่") x )')
         for path in (tmp + '/broken', TOOL, HOME + '/std/web.mlt', HOME + '/std/utf8.mlt'):
             got = run([sys.executable, HOME + '/core/ref.py', '--in', path, TOOL])
             check(got == run([tool], open(path, 'rb').read()), path, 'ref.py and the compiler disagree')

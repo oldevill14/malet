@@ -1,0 +1,4 @@
+(data file (F))
+(fn main () int
+  (ensures true)
+  1)

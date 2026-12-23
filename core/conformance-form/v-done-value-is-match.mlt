@@ -1,0 +1,9 @@
+(data S (A (n int)) (B (n int)) (C))
+(fn f ((s S)) int
+  (ensures true)
+  (done true
+    (match s ((A n) (done (> n 5) 12) n) ((B _) 2) ((C) 3)))
+  4)
+(fn main () int
+  (ensures true)
+  (f (A (n 6))))

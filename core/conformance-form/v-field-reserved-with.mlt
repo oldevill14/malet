@@ -1,0 +1,4 @@
+(data D (D (at int) (let int)))
+(fn main () int
+  (ensures true)
+  (get (with (D (at 1) (let 2)) (let 8)) let))

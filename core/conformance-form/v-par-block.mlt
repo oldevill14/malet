@@ -1,0 +1,4 @@
+(fn main () int
+  (ensures true)
+  (let r (par i 0 2 (let a (* i 2)) (let b (+ a 1)) (* a b)))
+  (- (at r 2) 8))

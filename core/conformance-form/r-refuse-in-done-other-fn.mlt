@@ -1,0 +1,7 @@
+(fn f ((n int)) seq
+  (ensures true)
+  (done (= n 2) (refuse "two"))
+  "ok")
+(fn main ((in raw)) seq
+  (ensures true)
+  (f 2))

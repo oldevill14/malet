@@ -46,6 +46,7 @@ python3 tests/std/run.py --with "$tmp/check"
 python3 tests/native-act.py "$tmp/check" checking </dev/null
 python3 tests/native-service.py "$tmp/check" checking </dev/null
 python3 tests/fuzz-data.py "$tmp/check" --seed 3 --count 1500 </dev/null
+python3 tests/fuzz-data.py "$tmp/check" --form --seed 5 --count 1500 </dev/null
 python3 tests/fuzz-data.py "$tmp/check" --ways --seed 5 --count 1000 </dev/null
 
 # par starts workers only for work that is big enough; these two compilers, one of them checking, start them always.
@@ -130,4 +131,6 @@ python3 core/fuzz.py --compiler "$tmp/as-seed" --workers 3 --count "${1:-1000}"
 python3 core/fuzz.py --compiler "$tmp/as-seed" --workers 3 --wide --count "${1:-1000}"
 python3 core/fuzz.py --compiler "$tmp/as-seed" --workers 3 --shapes --count "${1:-1000}"
 python3 tests/fuzz-data.py "$tmp/G2" --count 1500 </dev/null
+python3 tests/fuzz-data.py "$tmp/G2" --form --seed 6 --count 1500 </dev/null
+python3 tests/form.py --with "$tmp/G2"
 python3 tests/fuzz-data.py "$tmp/G2" --ways --count 1000 </dev/null

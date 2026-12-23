@@ -1,0 +1,4 @@
+(data D (D (result int)))
+(fn main () int
+  (ensures true)
+  1)

@@ -1,0 +1,7 @@
+(data S (A (n int)) (B (n int)) (C))
+(fn f ((S S) (A int)) int
+  (ensures true)
+  (match S ((A B) (+ A B)) ((B C) C) ((C) 0)))
+(fn main () int
+  (ensures true)
+  (f (A (n 1)) 2))

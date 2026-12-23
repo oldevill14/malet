@@ -1,0 +1,4 @@
+(data D (len))
+(fn main () int
+  (ensures true)
+  1)

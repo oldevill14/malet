@@ -1,0 +1,10 @@
+(fn out ((r (res int))) int
+  (ensures true)
+  (match r ((Ok v) v) ((Err f) (- 0 (get f code)))))
+(fn f ((n int)) (res int)
+  (ensures true)
+  (try s (if (> n 0) (Err seq (Fault (code n) (what "x"))) (Ok "abc")))
+  (Ok (len s)))
+(fn main () int
+  (ensures true)
+  (out (f 9)))

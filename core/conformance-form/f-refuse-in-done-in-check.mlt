@@ -1,0 +1,5 @@
+(fn main ((in raw)) seq
+  (ensures true)
+  (check s in true
+    (let n (len s) (done (= n 0) (refuse "none")) s)
+    "no"))
