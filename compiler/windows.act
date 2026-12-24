@@ -2,7 +2,7 @@
 ; compiler/x86.mlt puts these functions in front of them and lets them call $os, which has the same answers: a number, or 0 less the
 ; number that macOS gives the error. Everything above $os is thus one source. Lines that begin with ; are left out by build.sh.
 ; Here ($sys f a 0 0 0 0 0) calls function f of the table FUNCTIONS of x86.mlt with the twelve numbers at a and gives its answer;
-; at a + 96 it leaves the last error, at a + 104 the address of the code that gives memory when it is first touched.
+; at a + 96 it leaves the last error, at a + 104 the address of the code that gives memory when it is first touched, at a + 112 that of the layer.
 ;
 ; A file is opened by NtCreateFile from the handle of its folder, one part of a path at a time, and never through a link: such a name is
 ; taken as it is written, so nothing of what CreateFile does to names (devices, dots, 260 units) happens. Only names of a journal and of a
@@ -12,6 +12,9 @@
 ; 144 one number that a function gives, 160 the attributes of an object, 208 a name for NtCreateFile, 224 the place in a file, 256 what is
 ; known of a file, 384 who may open a new journal, 448 whether memory comes when touched, 456 whether a listing starts again,
 ; 464 the count of arguments and 472 where they are, 480 to 511 what a console still owes, 1024 and 17408 16 KB each for names and texts in UTF-16, 33792 24 KB for bytes.
+; 512 the memory that sockets need, 520 the socket that has sent all, 528 whether a client neither reads nor sends any more.
+; At a fixed place, 0x140001e00, is what ends a round, see x86.mlt; here 24 whether a round over its time waits, 32 whether $os runs, 40 and 48
+; two events, 80 the storage, 88 the place of A, 96 memory in reserve.
 (fn $w_at ((o int)) int (ensures true) (+ (- ($p_base 0) 65536) o))
 (fn $w_put ((o int) (v int)) int (ensures true) ($p_store ($w_at o) v))
 (fn $w_got ((o int)) int (ensures true) ($load ($w_at o) 0))
@@ -29,6 +32,9 @@
       (or (= e 80) (= e 183)) -17
       (or (= e 112) (= e 39)) -28
       (= e 1295) -69
+      (= e 10035) -35
+      (= e 10048) -48
+      (= e 10013) -13
       (= e 223) -27
       (= e 19) -30
       (= e 33) -35
@@ -374,8 +380,130 @@
   (let us (- (/ ($w_got 144) 10) 11644473600000000))
   (let y ($p_store to (/ us 1000000)))
   (let x ($p_store (+ to 8) (% us 1000000)) 0))
-(fn $os ((a int) (b int) (c int) (d int) (e int) (f int) (n int)) int (ensures true)
-  (if (= n 4) ($w_write a b c)
+; The time of a round of a service: ms from now on, 0 for none, below 0 for at once. The layer does it, at its entry 50; a function that stands in
+; no table is called through a number whose place in the table is where its address stands.
+(fn $w_alarm ((ms int)) int (ensures true)
+  (let z ($p_store 0x140001e58 (+ ($w_got 112) 50)))
+  ($w_call 427 ms 0 0 0 0))
+; Before each round, and at once behind one that ended otherwise, 8 MB stand in reserve, so that a round that used up the memory of the system can end: V in x86.mlt gives them back.
+(fn $w_reserve () int (ensures true)
+  (if (!= ($load 0x140001e60 0) 0) 0 ($p_store 0x140001e60 ($w_call 3 0 0x800000 0x3000 4 0))))
+; Before the first round: where the storage is, the events, the thread that looks at the time, and what the system calls for Ctrl-C,
+; Ctrl-Break and a closed window.
+(fn $w_begun () int (ensures true)
+  (let z ($p_store 0x140001e50 ($p_base 0)))
+  (let wakes ($w_call 43 0 0 0 0 0)) (let x ($p_store 0x140001e28 wakes))
+  (let stops ($w_call 43 0 0 0 0 0)) (let y ($p_store 0x140001e30 stops))
+  (let m ($w_more 0 0 0 0 0 0))
+  (let t ($w_call 44 0 65536 (+ ($w_got 112) 40) 0 0))
+  (let c ($w_call 45 (+ ($w_got 112) 45) 1 0 0 0))
+  (if (or (= t 0) (or (= wakes 0) (= stops 0))) ($w_call 4 3 0 0 0 0) 0))
+; Sockets, only on 127.0.0.1. Their numbers have 2^40 more than their handles, so read, write and close know them from files; no call here waits.
+; The memory at 512: 0 the 64 that part, each its handle and how much it has left; 4096 what WSAPoll is asked; 8192 what nobody reads.
+(fn $w_net ((r int)) int (ensures true) (if (= ($w_low r) 0xffffffff) ($w_last) ($w_low r)))
+(fn $w_ours ((h int)) int (ensures true) (if (< h 0) h (+ h 0x10000000000)))
+(fn $w_socket () int (ensures true)
+  (let room ($w_call 3 0 0x50000 0x3000 4 0))
+  (let z ($w_put 512 room))
+  (let e (if (= room 0) 8 ($w_low ($w_call 47 0x202 (+ room 4096) 0 0 0))))
+  (let m ($w_more 0x81 0 0 0 0 0))
+  (if (!= e 0) ($w_wrong e) ($w_ours ($w_net ($w_call 48 2 1 6 0 0)))))
+; An address begins with its family in two bytes here, with its length and the family in one each on macOS.
+(fn $w_bind ((s int) (a int)) int (ensures true)
+  (let z ($w_put 256 (bor (band ($load a 0) -65536) 2)))
+  (let y ($w_put 264 0))
+  ($w_net ($w_call 50 ($w_low s) ($w_at 256) 16 0 0)))
+(fn $w_receive ((s int) (a int) (n int)) int (ensures true)
+  (let most (if (> n 262144) 262144 n))
+  (let z ($w_call 3 a most 0x1000 4 0))
+  ($w_net ($w_call 55 ($w_low s) a most 0 0)))
+; In pieces, because the system would keep one piece of any length for a client that does not read.
+(fn $w_send ((s int) (a int) (n int)) int (ensures true)
+  (loop k 0 n ((o 0))
+    (done (= o n) o)
+    (let r ($w_net ($w_call 56 ($w_low s) (+ a o) (if (> (- n o) 65536) 65536 (- n o)) 0 0)))
+    (done (< r 0) (if (> o 0) o r))
+    (next (+ o r))))
+(fn $w_gone ((e int)) int (ensures true) (let z ($w_call 58 ($load e 0) 0 0 0 0)) ($p_store e 0))
+; A socket that is closed while bytes stand unread, or come later, makes the system tear the connection, and the client may lose the answer
+; that it has not read. So one that has sent all parts first: what comes is thrown away until the client closes too, or for 2 s of waiting. What is
+; left counts bytes, 16384 for a ms, and what comes counts too, 1024 more each time: or one that never stops would keep the service busy.
+; shortcut: 64 of them, then the one with the least time left is closed at once, until so many clients send more than they should.
+(fn $w_part_from ((s int)) int (ensures true)
+  (let room ($w_got 512))
+  (let e (loop i 1 63 ((e room))
+    (let one (+ room (* 16 i)))
+    (next (if (= ($load e 0) 0) e (or (= ($load one 0) 0) (< ($load one 1) ($load e 1))) one e))))
+  (let z (if (= ($load e 0) 0) 0 ($w_gone e)))
+  (let y ($p_store (+ e 8) 32768000)) (let x ($w_put 520 0)) ($p_store e ($w_low s)))
+(fn $w_thrown ((e int) (ms int)) int (ensures true)
+  (let r ($w_net ($w_call 55 ($load e 0) (+ ($w_got 512) 8192) 262144 0 0)))
+  (let left (- (- ($load e 1) (* 16384 ms)) (if (> r 0) (+ 1024 r) 0)))
+  (if (or (or (= r 0) (and (< r 0) (!= r -35))) (<= left 0)) ($w_gone e) ($p_store (+ e 8) left)))
+(fn $w_on_socket ((s int) (a int) (n int) (call int)) int (ensures true)
+  (if (= call 3) ($w_receive s a n)
+      (= call 4) ($w_send s a n)
+      (= ($w_got 520) s) ($w_part_from s)
+      ($w_net ($w_call 58 ($w_low s) 0 0 0 0))))
+; Row n of what WSAPoll is asked: socket s, for reading 0x100 or writing 0x10, and in its last four bytes, which are free, whose it is.
+(fn $w_asks ((n int) (s int) (for int) (who int)) int (ensures true)
+  (let e (+ (+ ($w_got 512) 4096) (* 16 n)))
+  (let z ($p_store e ($w_low s))) (let y ($p_store (+ e 8) (bor for (shl who 32)))) (+ n 1))
+; Looks for up to ms at the door, at the places of the service b that read or write (b is 0 at the end of the program), and at those that
+; part; out tells what is ready as kevent does. A client that has closed its half is always told, though it takes nothing: 528 says
+; that, and the next look, with late, leaves out those that write.
+(fn $w_look ((b int) (out int) (ms int) (late bool)) int (ensures true)
+  (let door (if (= b 0) 0 (= ($load (+ b 73728) 17) 0) 0 ($w_asks 0 ($load (+ b 73728) 2) 0x100 64)))
+  (let all (if (= b 0) 0 (loop i 0 63 ((n door))
+    (let c (+ ($load (+ b 73728) 9) (* i 2147483648)))
+    (let does ($load c 0))
+    (next (if (= does 1) ($w_asks n ($load c 1) 0x100 i) (and (= does 4) (not late)) ($w_asks n ($load c 1) 0x10 i) n)))))
+  (let count (loop i 0 63 ((n all))
+    (let s ($load (+ ($w_got 512) (* 16 i)) 0))
+    (next (if (= s 0) n ($w_asks n s 0x100 (+ 128 i))))))
+  (let began ($w_call 37 0 0 0 0 0))
+  (let x (if (= count 0) ($w_call 42 ms 0 0 0 0) ($w_call 59 (+ ($w_got 512) 4096) count ms 0 0)))
+  (let took (- ($w_call 37 0 0 0 0 0) began))
+  (let w ($w_put 528 0))
+  (loop i 0 (- count 1) ((m 0))
+    (let v ($load (+ (+ ($w_got 512) 4096) (* 16 i)) 1))
+    (let who (shr v 32))
+    (let told (band (shr v 16) 0xffff))
+    (let writes (= (band v 0xffff) 0x10))
+    (let ready (and (< who 128) (!= (band told (if writes 0xfffd 0xffff)) 0)))
+    (let y (if (>= who 128) (if (and (= told 0) (= took 0)) 0 ($w_thrown (+ ($w_got 512) (* 16 (- who 128))) took)) (and writes (= told 2)) ($w_put 528 1) 0))
+    (let e (+ out (* 32 m)))
+    (let z (if ready (let z1 ($p_store (+ e 8) (if writes 65534 65535)) ($p_store (+ e 24) who)) 0))
+    (next (if ready (+ m 1) m))))
+; Before the program ends, those that part get a moment, or their answers could be lost.
+(fn $w_parted () int (ensures true)
+  (let room ($w_got 512))
+  (let x (loop k 1 20 ((r 0))
+    (done (loop i 0 63 ((none true)) (next (and none (= ($load (+ room (* 16 i)) 0) 0)))) 0)
+    (next ($w_look 0 0 15 false))))
+  (loop i 0 63 ((r 0)) (next (if (= ($load (+ room (* 16 i)) 0) 0) 0 ($w_gone (+ room (* 16 i)))))))
+(fn $w_stopped ((out int) (ms int)) int (ensures true)
+  (if (!= ($w_low ($w_call 41 ($load 0x140001e30 0) ms 0 0 0)) 0) 0
+    (let z0 ($p_store out 15) (let z1 ($p_store (+ out 8) 65530) (let z2 ($p_store (+ out 24) 0) 1)))))
+; shortcut: a stop is seen within 100 ms, because WSAPoll does not wait for events, until a service must be quiet when nobody asks.
+(fn $w_wait_net ((out int) (ms int)) int (ensures true)
+  (let end (+ ($w_call 37 0 0 0 0 0) ms))
+  (loop k 0 1000000000000 ((late false))
+    (let stop ($w_stopped out 0))
+    (done (= stop 1) 1)
+    (let left (- end ($w_call 37 0 0 0 0 0)))
+    (let most (if late 20 100))
+    (let m ($w_look (- out 78848) out (if (< left 0) 0 (< left most) left most) late))
+    (done (or (> m 0) (<= left 0)) m)
+    (next (= ($w_got 528) 1))
+    0))
+; kevent: waits for the time at f, or for ever when f is 0, until somebody stops the service; then out tells it as signal 15.
+(fn $w_wait ((out int) (f int)) int (ensures true)
+  (let ms (if (= f 0) 0xffffffff (+ (* 1000 ($load f 0)) (/ ($load f 1) 1000000))))
+  (if (= ($w_got 512) 0) ($w_stopped out ms) ($w_wait_net out (if (= f 0) 1000000000000 ms))))
+(fn $w_os ((a int) (b int) (c int) (d int) (e int) (f int) (n int)) int (ensures true)
+  (if (and (>= a 0x10000000000) (or (= n 3) (or (= n 4) (= n 6)))) ($w_on_socket a b c n)
+      (= n 4) ($w_write a b c)
       (= n 3) ($w_read a b c)
       (= n 463) ($w_file a b c d)
       (= n 5) ($w_file 0 a b c)
@@ -388,6 +516,14 @@
       (= n 199) (let z ($w_put 456 1) 0)
       (= n 41) (let z ($w_more 0 2 0 0 0 0) (let r ($w_did ($w_call 17 -1 a -1 ($w_at 144) 0)) (if (< r 0) r ($w_got 144))))
       (= n 475) (let h ($w_open a b 0x80 1 2 0) (if (< h 0) h ($w_close h 0)))
+      (= n 97) ($w_socket)
+      (= n 105) ($w_net ($w_call 49 ($w_low a) 0xffff -5 d 4))
+      (= n 104) ($w_bind a b)
+      (= n 106) ($w_net ($w_call 51 ($w_low a) b 0 0 0))
+      (= n 32) ($w_net ($w_call 52 ($w_low a) b c 0 0))
+      (= n 30) ($w_ours ($w_net ($w_call 53 ($w_low a) 0 0 0 0)))
+      (= n 134) (let z ($w_put 520 a) ($w_net ($w_call 57 ($w_low a) 1 0 0 0)))
+      (and (= n 92) (= b 4)) (let z ($w_put 256 1) ($w_net ($w_call 54 ($w_low a) 0x8004667e ($w_at 256) 0 0)))
       (= n 92) ($w_flushed a)
       (= n 154) ($w_write_at a b c d)
       (= n 201) (let z ($w_put 256 b) ($w_did ($w_call 20 a 6 ($w_at 256) 8 0)))
@@ -398,10 +534,23 @@
       (= n 128) ($w_renamed 0 a b 1)
       (= n 472) ($w_removed a b)
       (= n 10) ($w_removed 0 a)
+      (and (= n 197) (= d 4114)) ($w_did ($w_call 6 a b 0x4000 0 0))
       (= n 197) ($w_space b)
       (= n 73) ($w_did ($w_call 6 a 0 0x8000 0 0))
       (= n 116) ($w_time a)
       (= n 500) (if (= ($w_low ($w_call 34 0 a b 2 0)) 0) 0 -5)
-      (= n 46) 0
-      (= n 1) ($w_call 4 a 0 0 0 0)
+      (= n 46) (if (= a 15) ($w_begun) 0)
+      (= n 83) (let ms (+ (* 1000 ($load b 2)) (/ ($load b 3) 1000))
+        (let y ($w_reserve)
+          (let z ($w_alarm ms) 0)))
+      (= n 362) 0
+      (= n 363) (if (= c 1) 0 ($w_wait d f))
+      (= n 1) (let z (if (= ($w_got 512) 0) 0 ($w_parted)) ($w_call 4 a 0 0 0 0))
       -78))
+; One call of $os is one call of the system: the end of a round waits for it, else a file could stay open or be half changed.
+(fn $os ((a int) (b int) (c int) (d int) (e int) (f int) (n int)) int (ensures true)
+  (let z ($p_store 0x140001e20 1))
+  (let r ($w_os a b c d e f n))
+  (let y ($p_store 0x140001e20 0))
+  (let x (if (= ($load 0x140001e18 0) 0) 0 ($w_alarm -1)))
+  r)

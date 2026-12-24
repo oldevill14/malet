@@ -4,11 +4,14 @@ Usage: pe.py FILE ...   Exit 1 at the first file that is not as it should be."""
 import struct, sys
 
 LAYER = ['GetStdHandle', 'ReadFile', 'WriteFile', 'VirtualAlloc', 'ExitProcess', 'GetLastError']   # what the layer itself calls
-WANTED = {'KERNEL32.dll': LAYER + ['VirtualFree', 'AddVectoredExceptionHandler', 'GetCommandLineW', 'WideCharToMultiByte', 'MultiByteToWideChar', 'GetConsoleMode',
+TIMES = ['VirtualProtect', 'GetTickCount64', 'AcquireSRWLockExclusive', 'ReleaseSRWLockExclusive', 'SetEvent', 'WaitForSingleObject', 'Sleep']   # the layer for the time of a round
+WANTED = [('KERNEL32.dll', LAYER + ['VirtualFree', 'AddVectoredExceptionHandler', 'GetCommandLineW', 'WideCharToMultiByte', 'MultiByteToWideChar', 'GetConsoleMode',
                                    'ReadConsoleW', 'WriteConsoleW', 'GetFileType', 'GetFileInformationByHandle', 'CloseHandle', 'DuplicateHandle', 'FlushFileBuffers',
-                                   'LockFile', 'SetFileInformationByHandle', 'GetFinalPathNameByHandleW', 'GetFullPathNameW', 'GetSystemTimePreciseAsFileTime', 'GetNamedPipeInfo'],
-          'ntdll.dll': ['NtCreateFile', 'NtQueryDirectoryFile', 'NtSetInformationFile', 'RtlDosPathNameToNtPathName_U', 'RtlNtStatusToDosError', 'NtQuerySecurityObject', 'NtSetSecurityObject'],
-          'bcrypt.dll': ['BCryptGenRandom']}
+                                   'LockFile', 'SetFileInformationByHandle', 'GetFinalPathNameByHandleW', 'GetFullPathNameW', 'GetSystemTimePreciseAsFileTime', 'GetNamedPipeInfo']),
+          ('ntdll.dll', ['NtCreateFile', 'NtQueryDirectoryFile', 'NtSetInformationFile', 'RtlDosPathNameToNtPathName_U', 'RtlNtStatusToDosError', 'NtQuerySecurityObject', 'NtSetSecurityObject']),
+          ('bcrypt.dll', ['BCryptGenRandom']),
+          ('KERNEL32.dll', TIMES + ['CreateEventW', 'CreateThread', 'SetConsoleCtrlHandler']),
+          ('WS2_32.dll', ['WSAStartup', 'WSASocketW', 'setsockopt', 'bind', 'listen', 'getsockname', 'accept', 'ioctlsocket', 'recv', 'send', 'shutdown', 'closesocket', 'WSAPoll'])]   # a second time, so that no function changes its number
 
 
 def check(b):
@@ -42,7 +45,7 @@ def check(b):
     for i in range(count):
         name, vsize, va, raw, at, r, l, nr, nl, kind = struct.unpack_from('<8sIIIIIIHHI', b, o + 240 + 40 * i)
         assert va == end and at == file_end and raw % 512 == 0 and 0 < vsize <= raw < vsize + 512 and (r, l, nr, nl) == (0, 0, 0, 0)
-        assert (name.rstrip(b'\0'), kind) == [(b'.rdata', 0x40000040), (b'.text', 0x60000020)][i]
+        assert (name.rstrip(b'\0'), kind) == [(b'.data', 0xc0000040), (b'.text', 0x60000020)][i]
         sections.append((name, vsize, va, raw, at))
         end, file_end = va + (vsize + 4095) // 4096 * 4096, at + raw
     assert end == image and file_end == len(b)
@@ -52,7 +55,7 @@ def check(b):
     table, whole = directory[12]
     assert size == 20 * (len(WANTED) + 1) and text(rva + size - 20, 20) == bytes(20) and table % 8 == 0
     first = table
-    for i, (library, functions) in enumerate(WANTED.items()):
+    for i, (library, functions) in enumerate(WANTED):
         names, stamp, chain, called, part = struct.unpack('<5I', text(rva + 20 * i, 20))
         n = 8 * (len(functions) + 1)
         assert (stamp, chain, part) == (0, 0, first) and text(called).split(b'\0')[0].decode() == library and text(names, n) == text(part, n)
@@ -61,23 +64,26 @@ def check(b):
         assert [text(p + 2).split(b'\0')[0].decode() for p in places[:-1]] == functions
         first += n
     assert first == table + whole
-    # the section of code: n words, the table, then the layer, which begins with six jumps and where the program starts
+    # the section of code: n words, the table, then the layer, which begins with eleven jumps and where the program starts
     _, vsize, va, _, at = sections[1]
     n = (entry - va) // 8
     assert (entry - va) % 16 == 0 and 0 < n and entry < va + vsize
     s = b[at:at + vsize]
-    assert all(s[8 * n + 5 * i] == 0xe9 and 0 < struct.unpack_from('<i', s, 8 * n + 5 * i + 1)[0] < 2048 for i in range(6)) and s[8 * n + 30] == 0xcc
+    assert all(s[8 * n + 5 * i] == 0xe9 and 0 < struct.unpack_from('<i', s, 8 * n + 5 * i + 1)[0] < 4096 for i in range(11)) and s[8 * n + 55] == 0xcc
+    start = 8 * n + 5 + struct.unpack_from('<i', s, 8 * n + 1)[0]
+    pages = (start + 4096) // 4096 * 4096   # the translation has pages of its own, from which the right to run can be taken
     for i in range(n):
         to = 4 * i + struct.unpack_from('<i', s, 4 * n + 4 * i)[0]
-        assert 8 * n + 30 <= to < vsize, f'word {i} leads outside'
+        assert to == 8 * n + 55 or to >= pages and to < vsize, f'word {i} leads outside'
     calls = {}   # each call through the table of the system goes to one of the functions
     layer = s[8 * n:struct.unpack_from('<i', s, 8 * n + 1)[0] + 8 * n + 512]
     for i in range(len(layer) - 5):
         if layer[i:i + 2] == b'\xff\x15':
             to = entry + i + 6 + struct.unpack_from('<i', layer, i + 2)[0]
-            if table <= to < table + 8 * len(WANTED['KERNEL32.dll']) and (to - table) % 8 == 0:
-                calls[(to - table) // 8] = calls.get((to - table) // 8, 0) + 1
-    assert sorted(calls) == sorted(WANTED['KERNEL32.dll'].index(n) for n in LAYER + ['WideCharToMultiByte', 'MultiByteToWideChar', 'GetConsoleMode', 'ReadConsoleW', 'WriteConsoleW', 'GetNamedPipeInfo']), calls
+            if table <= to < table + whole and (to - table) % 8 == 0:
+                calls[(to - table) // 8] = 1
+    names = [f for _, functions in WANTED for f in functions + ['']]
+    assert sorted(calls) == sorted(names.index(f) for f in LAYER + TIMES + ['VirtualFree', 'WideCharToMultiByte', 'MultiByteToWideChar', 'GetConsoleMode', 'ReadConsoleW', 'WriteConsoleW', 'GetNamedPipeInfo']), calls
     return n
 
 

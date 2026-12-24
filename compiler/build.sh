@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds the compiler ./mc from the seed: program on stdin, executable on stdout, the reason of a reject on stderr.
 # Beside it ./mt: program on stdin, on stdout an executable that runs the tests of the program as core/ref.py --test does.
-# And ./mw: program on stdin, on stdout an .exe for Windows on x86-64; par, net and services are a limit.
+# And ./mw: program on stdin, on stdout an .exe for Windows on x86-64; par, net and ask are a limit.
 # Usage: compiler/build.sh [FILE [x86-here]]   writes FILE, or mc at the root of the repository, and mt and mw in the same folder;
 # with x86-here also a file of that name, for tests/suite.py --x86
 set -eu
@@ -43,6 +43,7 @@ joined() {
       # the file that runs here has the actions of macOS, which the translation refuses
       ! $windows || line="$line
         s/^(fn for_system .*/(fn for_system ((s seq) (helps bool)) seq (ensures true) (x86.adapted s helps))/
+        s/(is_absent (or (< f 0) /(is_absent (or (if (< f 0) (or (uses_verb roles means 8) (has_head t (PAR))) false) /
         s/^(fn is_absent .*/(fn is_absent ((not_made bool)) bool (ensures true) not_made)/" ;;
     *) line= ;;
   esac

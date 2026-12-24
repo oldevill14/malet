@@ -8,7 +8,7 @@
 (const ROOM -160)
 (note "The conditions of ARM64 as those of x86. A subtraction sets the carry the other way round on x86, and its names for the conditions follow that.")
 (const CONDITIONS (seq int 4 5 3 2 8 9 0 1 7 6 13 12 15 14))
-(const TRAP 30)
+(const TRAP 55)
 (fn home ((r int)) int (ensures true) (at HOMES (band r 31)))
 (note "Bytes written in hexadecimal, two digits each, with spaces.")
 (fn hex ((o seq) (s seq)) seq (ensures true)
@@ -252,13 +252,13 @@
   (done (or (not (is w 0xffe00c1f 0xba400800)) (or (= a 100) (not (is_sound c mode)))) o)
   (let test (with_number "" 1 7 a (- 0 (band (shr w 16) 31))))
   (hex (push (push (append (push (push o (+ 0x70 (bxor (at CONDITIONS c) 1))) (+ (len test) 2)) test) 0xeb) 3) "48 85 e4"))
-(note "One word that is no branch and no system call, for x86. The row stays as it was when there is no translation, or none that leaves the flags alone and free is false. n: the count of words, made even.")
+(note "One word that is no branch and no system call, for x86. mov x28, 0 at the start of a service says that there is no storage yet; here it is there from the start, and ROUND in it is 0, which says the same. The row stays as it was when there is no translation, or none that leaves the flags alone and free is false. n: the count of words, made even.")
 (fn plain ((o seq) (code seq) (i int) (mode int) (n int) (free bool)) seq (ensures true)
   (let w (at code i))
   (let d (home w))
   (let a (home (shr w 5)))
   (let b (home (shr w 16)))
-  (if (= w 0xd503201f) (push o 0x90)
+  (if (or (= w 0xd503201f) (= w 0xd280001c)) (push o 0x90)
       (is w 0x9f000000 0x10000000) (kept (address o (held d 0) (+ (* 4 i) (signed (bor (shl (band (shr w 5) 0x7ffff) 2) (band (shr w 29) 3)) 21)) n) d (held d 0))
       (is w 0x1f800000 0x12800000) (wide_number o w d free)
       (is w 0x1f000000 0x11000000) (sum_number o w d a)
@@ -311,19 +311,31 @@
 (fn returned ((o seq) (w int) (n int)) seq (ensures true)
   (let p (rm (mem (load o 0 (home (shr w 5))) 1 0x63 1 0 -1 0 (* 4 n)) 1 0x3 0 1))
   (hex p (if (is w 0xfffffc1f 0xd65f0000) "50 c3" "ff e0")))
+(note "Lets the fixed place in memory hold the translation of word k: see T in the layer.")
+(fn noted ((o seq) (k int) (n int) (place int)) seq (ensures true)
+  (le4 (le4 (hex (rm (mem (address o 0 (* 4 k) n) 1 0x63 1 0 -1 0 (* 4 n)) 1 0x3 0 1) "48 a3") place) 1))
 (note "A system call: its number stands in the word before. They are entries of the layer, below the bytes that say_number of runtime.asm leaves under sp. Memory is there already, signals are not. The routine sys, whose number stands in x6, calls any function of Windows for compiler/windows.act.")
-(fn system ((o seq) (before int) (windows bool)) seq (ensures true)
-  (let entry (if (= before 0xd2800030) 5 (= before 0xd2800070) 10 (= before 0xd2800090) 15 (and windows (= before 0xaa0603f0)) 25 0))
-  (if (= before 0xd28018b0) (hex o "4c 89 fb f9")
+(note "Three more are only in the routines guard and recover of a service. Its mmap, told by the mov x20, x0 behind it, takes new storage; its munmap moves what stands below the old storage to the new one and lets the old go: V and U in the layer. Its sigaction notes where caught and recover are, which caught names three words on; sigreturn is never reached, because a late alarm goes no further than the layer.")
+(fn system ((o seq) (code seq) (i int) (n int) (windows bool)) seq (ensures true)
+  (let before (if (= i 0) 0 (at code (- i 1))))
+  (let anew (if (< (+ i 2) (len code)) (= (at code (+ i 2)) 0xaa0003f4) false))
+  (let entry (if (= before 0xd2800030) 5 (= before 0xd2800070) 10 (= before 0xd2800090) 15 (not windows) 0 (= before 0xaa0603f0) 25 (and anew (= before 0xd28018b0)) 30 (= before 0xd2800930) 35 0))
+  (if (and (= before 0xd28018b0) (not anew)) (hex o "4c 89 fb f9")
       (= before 0xd2800610) (push o 0xf9)
+      (and windows (= before 0xd2801710)) (push o 0xcc)
+      (and windows (and (= before 0xd28005d0) (> i 6)))
+        (let w (at code (- i 6))
+          (if (not (is w 0x9f00001f 0x10000005)) o
+            (let caught (+ (- i 6) (signed (shr w 5) 19))
+              (hex (noted (noted o caught n 0x40001e38) (target (at code (+ caught 3)) (+ caught 3)) n 0x40001e40) "31 c0 48 a3 20 1e 00 40 01 00 00 00 f9"))))
       (= entry 0) o
       (let p (push (hex o "48 8d 64 24 80") 0xe8)
         (hex (le4 p (- entry (+ (len p) 4))) "48 8d a4 24 80 00 00 00"))))
 (fn is_branch ((w int)) bool (ensures true) (!= (target w 0) (target w 1)))
-(note "adr into x15, x16, x23 or x30 is the address of code; only into x15 also of a text, which has no translation.")
+(note "adr into x5, x15, x16, x23 or x30 is the address of code; only into x5 and x15 also of something else, which has no translation.")
 (fn is_place ((w int)) bool (ensures true)
   (let r (band w 31))
-  (and (is w 0x9f000000 0x10000000) (or (or (= r 15) (= r 16)) (or (= r 23) (= r 30)))))
+  (and (is w 0x9f000000 0x10000000) (or (or (= r 5) (or (= r 15) (= r 16))) (or (= r 23) (= r 30)))))
 (fn is_code ((code seq) (i int)) bool (ensures true)
   (let w (at code i))
   (or (or (is_branch w) (= w 0xd4001001)) (or (is w 0xff9ffc1f 0xd61f0000) (> (len (any "" code i 0 0)) 0))))
@@ -336,7 +348,7 @@
     (let w (if new (at code i) 0))
     (let to (if (not new) -1 (is_place w) (+ i (signed (shr w 5) 19)) (target w i)))
     (let goes (and (>= to 0) (< to (len code))))
-    (let real (if (not goes) false (and (is_place w) (= (band w 31) 15)) (is_code code to) true))
+    (let real (if (not goes) false (and (is_place w) (or (= (band w 31) 5) (= (band w 31) 15))) (is_code code to) true))
     (let calls (is w 0xfc000000 0x94000000))
     (let ends (or (or (is w 0xfc000000 0x14000000) (is w 0xff800000 0xd6000000)) (and calls (or (= to stop) (= to stop_inside)))))
     (let marked (if new (set marks i (bor (at marks i) 1)) marks))
@@ -351,10 +363,14 @@
 (note "The stack: 32 bytes for the function called, its fifth argument, a number of our own, then r8 to r11. Storage is reserved whole, 4 GB with 64 KB for the registers below it, and committed in steps of 4 MB, 64 KB ahead of x27. The input is read behind x27 and then widened eight times, so read commits for that first. Error 109 is the end of a pipe, 38 the end of a file; a pipe that gives nothing only had an empty message, so b asks again; GetNamedPipeInfo fails for whatever is no pipe, a socket too.")
 (note "A console speaks UTF-16, so p shows and y reads it as such, whatever its code page is, in the free storage 64512 below the registers. p gives at most 8000 bytes at once, cut in front of a letter (i), and answers how many; nothing made or shown of something is a failure. y takes up to 8000 units of a line, and one more when the last is the first half of a letter; Ctrl-Z ends the input where a line begins, which is where the byte in front of the place is 10, or 0 for the first; k drops each CR.")
 (note "s: x0 is the number of a function in the table, x1 the address of its twelve arguments, whether it takes so many or not; behind them it leaves the last error and the place h. h is called by Windows when the program touches memory that is not there: it is given if it was reserved, 64 KB at a time.")
+(note "s leaves the place of the layer too, so that windows.act can name T, C and A by their entries: 40, 45 and 50. R, when the system has no more memory: a round of a service ends as a limit, any other program too.")
+(note "The time of a round. What T, A and F share stands at a fixed place, 0x1e00 in the program: at 0 a lock, 8 when the round must end or 0, 16 whether the translation may not run, 24 whether a round that is over its time waits for the end of $os, 32 whether $os runs, 40 what wakes T, 48 what says stop, 56 and 64 the places of caught and recover, 72 a number that nobody reads, 80 the storage, where 8192 is ROUND; 88 is for windows.act, 96 memory in reserve. T, a thread of its own, takes the right to run from the pages of the translation (P) when the time is up. So the program faults at its next word, never inside the layer or a library, and F, where h goes for such a fault, gives the right back and sends it to caught. A sets the time: some ms, 0 for none, below 0 for now. While ROUND is 0 T takes nothing, and V and p go through the lock, so behind them in recover no fault can come that would write over the bytes of say_number under sp.")
+(note "shortcut: at the end of a round the old storage and the new one are there together. V gives the 8 MB back that windows.act holds in reserve for that; where the system has less memory left than a larger state needs, the service ends as a limit, its journal whole; until a service must live on through that.")
+(note "C is called by the system in a thread of its own for Ctrl-C, Ctrl-Break and a closed window; it does not come back from the last, because the system ends the program then.")
 (const WINDOWS (seq seq
-  "e9=e e9=x e9=r e9=p e9=q e9=s cccc "
+  ":0 e9=e e9=x e9=r e9=p e9=q e9=s e9=V e9=U e9=T e9=C e9=A cccc "
   ":x 4883ec28 4889d9 ff15@4 cc "
-  ":p 4883ec58 4c89442430 4c894c2438 4c89542440 4c895c2448 498b8f50ffffff 4883fb02 7507 498b8f48ffffff "
+  ":p 4883ec58 4c89442430 4c894c2438 4c89542440 4c895c2448 48b9001e004001000000 ff15@V 48b9001e004001000000 ff15@W 498b8f50ffffff 4883fb02 7507 498b8f48ffffff "
   "49898f40ffffff 498d970004ffff ff15@b 85c0 0f84=o 4d8b47f8 4d8b4ff0 b8401f0000 4939c1 761a 4989c1 "
   ":i 430fb60408 24c0 3c80 750c 49ffc9 4181f93d1f0000 77e9 "
   "4c89cb b9e9fd0000 31d2 498d870004ffff 4889442420 c7442428401f0000 ff15@a 85c0 7508 85db 0f85=w "
@@ -371,18 +387,45 @@
   ":c 498b57f8 0fb642ff 84c0 7404 3c0a 7512 664183bf0004ffff1a 7507 31db e9=g 31c9 31d2 "
   ":k 39d9 731d 410fb7844f0004ffff ffc1 83f80d 74ec 66418984570004ffff ffc2 ebdf "
   "85d2 0f84=y 4883ec40 4189d1 b9e9fd0000 31d2 4d8d870004ffff 498b47f8 4889442420 c744242800000100 4889542430 4889542438 ff15@9 4883c440 89c3 85c0 0f84=w e9=g "
-  ":q 4883ec58 4c89442430 4c894c2438 4c89542440 4c895c2448 4889c1 48c1e91d 0f85=g 488d14c500004100 6631d2 48b80000000001000000 4839c2 480f47d0 498b8f60ffffff 488d0ccd00000100 4889542428 4829ca 0f86=g 4c01f9 41b800100000 41b904000000 ff15@3 4885c0 0f84=f 488b442428 48c1e803 482d00200000 49898760ffffff e9=g "
+  ":q 4883ec58 4c89442430 4c894c2438 4c89542440 4c895c2448 4889c1 48c1e91d 0f85=g 488d14c500004100 6631d2 48b80000000001000000 4839c2 480f47d0 498b8f60ffffff 488d0ccd00000100 4889542428 4829ca 0f86=g 4c01f9 41b800100000 41b904000000 ff15@3 4885c0 0f84=R 488b442428 48c1e803 482d00200000 49898760ffffff e9=g "
   ":f b9f4ffffff ff15@0 4889c1 488d15=t 41b806000000 4c8d4c2428 48c744242000000000 ff15@2 b903000000 ff15@4 "
   ":s 4881ec98000000 4c89442460 4c894c2468 4c89542470 4c895c2478 498b47f8 4889842480000000 "
   "488b5020 4889542420 488b5028 4889542428 488b5030 4889542430 488b5038 4889542438 488b5040 4889542440 488b5048 4889542448 488b5050 4889542450 488b5058 4889542458 "
-  "488b08 488b5008 4c8b4010 4c8b4818 4c8d15@0 41ff14da 4889c3 ff15@5 488b8c2480000000 48894160 488d05=h 48894168 "
+  "488b08 488b5008 4c8b4010 4c8b4818 4c8d15@0 41ff14da 4889c3 ff15@5 488b8c2480000000 48894160 488d05=h 48894168 488d05=0 48894170 "
   "4c8b442460 4c8b4c2468 4c8b542470 4c8b5c2478 4881c498000000 f9 c3 "
-  ":h 4883ec28 488b01 8138050000c0 7528 488b4828 6631c9 ba00000100 41b800100000 41b904000000 ff15@3 4885c0 7405 83c8ff eb02 31c0 4883c428 c3 "
+  ":R 4d8b8700200000 4d85c0 0f84=f bf02000000 48b8401e004001000000 ff20 "
+  ":V 4883ec58 4c89442430 4c894c2438 4c89542440 4c895c2448 48b9001e004001000000 ff15@V 48b9001e004001000000 ff15@W "
+  "48b9601e004001000000 488b09 31d2 41b800800000 ff15@6 48b8601e004001000000 48c70000000000 "
+  "31c9 48ba0000010001000000 41b800200000 41b904000000 ff15@3 4885c0 0f84=w 488d9800000100 e9=g "
+  ":U 4883ec28 488db30000ffff 498dbf0000ffff b900200000 f348a5 498b77b0 48c1e603 488dbeffff4000 6631ff 48b80000000001000000 4839c7 480f47f8 "
+  "4c89f9 4889fa 41b800100000 41b904000000 ff15@3 4885c0 0f84=f 4889f8 48c1e803 482d00200000 49898760ffffff "
+  "49be001e004001000000 4c89f1 ff15@V 4d897e50 4c89f1 ff15@W 488d8b0000ffff 31d2 41b800800000 ff15@6 4883c428 f9 c3 "
+  ":T 4883ec28 48bf001e004001000000 "
+  ":L 4889f9 ff15@V beffffffff 488b4708 4885c0 0f84=M ff15@U 488b4f08 4829c1 0f8e=N 89ce e9=M "
+  ":N 488b4750 4883b80020000000 0f84=O 48c7471801000000 48837f2000 be01000000 0f85=M ba02000000 e8=P 48c7471001000000 beffffffff "
+  ":O 48c7470800000000 48c7471800000000 "
+  ":M 4889f9 ff15@W 488b4f28 89f2 ff15@Y e9=L "
+  ":A 56 57 4883ec28 4889ce 48bf001e004001000000 4889f9 ff15@V 48837f1000 7412 ba20000000 e8=P 48c7471000000000 48c7471800000000 48c7470800000000 "
+  "4885f6 0f84=B 0f88=D ff15@U 488d443010 48894708 488b4f28 ff15@X e9=B "
+  ":D ba02000000 e8=P 48c7471001000000 "
+  ":B 4889f9 ff15@W 31c0 4883c428 5f 5e c3 "
+  ":P 4883ec28 4189d0 488d0d=E 4881c1ff0f0000 4881e100f0ffff 48ba0000004001000000 8b8290000000 4801c2 4829ca 49b9481e004001000000 ff15@T 85c0 7501 cc 4883c428 c3 "
+  ":C 53 4883ec20 89cb 48b8301e004001000000 488b08 ff15@X 83fb02 0f8d=Q b801000000 4883c420 5b c3 "
+  ":Q b9ffffffff ff15@Z e9=Q "
+  ":h 4883ec28 48894c2430 488b01 8138050000c0 0f85=j 4883782008 0f84=F 488b4828 6631c9 ba00000100 41b800100000 41b904000000 ff15@3 4885c0 0f85=G "
+  "ff15@5 3daf050000 0f85=j 488b442430 488b4008 488d0d=f 488988f8000000 e9=G "
+  ":F 48897c2420 48bf001e004001000000 4889f9 ff15@V 48837f1000 0f84=I ba20000000 e8=P 48c7471000000000 "
+  "48837f2000 0f85=J 488b4750 4883b80020000000 0f84=K 488b442430 488b4008 488b4f38 488988f8000000 e9=K "
+  ":J 48c7471801000000 48c7470801000000 "
+  ":K 4889f9 ff15@W 488b7c2420 "
+  ":G 83c8ff 4883c428 c3 "
+  ":I 4889f9 ff15@W 488b7c2420 "
+  ":j 31c0 4883c428 c3 "
   ":t 6c696d69740a "
-  ":e 4883ec38 31c9 48ba0000010001000000 41b800200000 41b904000000 ff15@3 4885c0 0f84=f 4c8db800000100 4889c1 ba00004100 41b800100000 41b904000000 ff15@3 4885c0 0f84=f 49c78760ffffff00e00700 b9f6ffffff ff15@0 49898758ffffff b9f5ffffff ff15@0 49898750ffffff b9f4ffffff ff15@0 49898748ffffff 4883c430 "))
+  ":e 4883ec38 31c9 48ba0000010001000000 41b800200000 41b904000000 ff15@3 4885c0 0f84=f 4c8db800000100 4889c1 ba00004100 41b800100000 41b904000000 ff15@3 4885c0 0f84=f 49c78760ffffff00e00700 b9f6ffffff ff15@0 49898758ffffff b9f5ffffff ff15@0 49898750ffffff b9f4ffffff ff15@0 49898748ffffff 4883c430 :E"))
 (note "The same layer for the system this compiler itself runs on, only to test the translation there: it leaves rubbish in rax rcx rdx, and storage that was not asked for cannot be touched, as on Windows.")
 (const HERE (seq seq
-  "e9=e e9=x e9=r e9=p e9=q cccccccccc cccc "
+  "e9=e e9=x e9=r e9=p e9=q cccccccccc cccccccccccccccccccccccccccccccccccccccccccccccccc cccc "
   ":x 4889df b801000002 0f05 cc "
   ":p 57 56 4150 4151 4152 4153 4889df 498b77f8 498b57f0 b804000002 0f05 0f82=w 4889c3 "
   ":g 415b 415a 4159 4158 5e 5f b877777777 b977777777 ba77777777 f9 c3 "
@@ -393,7 +436,7 @@
   ":t 6c696d69740a "
   ":e 4883ec08 31ff 48be0000010001000000 31d2 41ba42100000 4983c8ff 4531c9 b8c5000002 0f05 0f82=f 4c8db800000100 4889c7 be00004100 ba03000000 b84a000002 0f05 0f82=f 49c78760ffffff00e00700 "))
 (note "Where the table of the functions of the system and the section of code stand, counted from the start of the program in memory.")
-(const TABLE 0x1080)
+(const TABLE 0x1100)
 (const CODE 0x2000)
 (note "The place of label c in the text of a layer.")
 (fn labelled ((s seq) (c int)) int (ensures (>= result 0))
@@ -417,11 +460,13 @@
           (push o (+ (* 16 high) v)))
       (if (or named quiet) -1 (< high 0) v -1)
       c)))
-(note "The section of code, or nothing when a word has no translation: see the top.")
+(fn up_to ((v int) (step int)) int (ensures true) (* step (/ (+ v (- step 1)) step)))
+(note "The section of code, or nothing when a word has no translation: see the top. For Windows the translation begins on a page of its own, and the layer runs into it.")
 (fn section ((code seq) (stop int) (stop_inside int) (windows bool)) seq (ensures true)
   (let n (+ (len code) (band (len code) 1)))
   (let marks (reached code stop stop_inside))
-  (let first_part (layer (if windows WINDOWS HERE) n))
+  (let entries (layer (if windows WINDOWS HERE) n))
+  (let first_part (if windows (loop i (+ (* 8 n) (len entries)) (- (up_to (+ (* 8 n) (len entries)) 4096) 1) ((o entries)) (next (push o 0x90))) entries))
   (let parts (loop i 0 (- (len code) 1) ((out first_part) (places "") (fixes "") (mode 0) (bad false))
     (done bad (empty (seq seq)))
     (let mark (at marks i))
@@ -431,7 +476,7 @@
     (let jumps (is_branch w))
     (let o (if (= mark 0) begun
                jumps (branch begun code i mode n)
-               (= w 0xd4001001) (system begun (if (= i 0) 0 (at code (- i 1))) windows)
+               (= w 0xd4001001) (system begun code i n windows)
                (is w 0xff9ffc1f 0xd61f0000) (returned begun w n)
                (any begun code i mode n)))
     (let grows (and (> mark 0) (and (= (band w 31) 27) (or (is w 0x3f000000 0xb000000) (is w 0x3f000000 0x11000000)))))
@@ -455,19 +500,20 @@
   (let words (loop i 0 (- n 1) ((o "")) (next (le4 o (if (< i (len code)) (at code i) 0)))))
   (append (loop i 0 (- n 1) ((o words)) (next (le4 o (- (+ (* 8 n) (if (< i (len code)) (at places i) TRAP)) (* 4 i))))) fixed))
 (fn filled ((o seq) (size int)) seq (ensures true) (loop i (+ (len o) 1) size ((r o)) (next (push r 0))))
-(fn up_to ((v int) (step int)) int (ensures true) (* step (/ (+ v (- step 1)) step)))
 (fn numbers ((o seq) (all seq)) seq (ensures true) (loop i 0 (- (len all) 1) ((r o)) (next (le4 r (at all i)))))
 (fn up_even ((o seq)) seq (ensures (= (% (len result) 2) 0)) (if (= (% (len o) 2) 0) o (push o 0)))
-(note "What the system must give the program: the list of libraries, then twice the places of the names of the functions, with a 0 behind those of each library, then the names. A function has the same number here, in the table and in compiler/windows.act; the empty names are those zeros.")
+(note "What the system must give the program: the list of libraries, then twice the places of the names of the functions, with a 0 behind those of each library, then the names. A function has the same number here, in the table and in compiler/windows.act; the empty names are those zeros. A library may come twice, so new functions stand at the end. In the layer @ takes one sign: a digit, a to z for 10 to 35, T to Z for 36 to 42.")
 (const FUNCTIONS (seq seq "GetStdHandle" "ReadFile" "WriteFile" "VirtualAlloc" "ExitProcess" "GetLastError" "VirtualFree" "AddVectoredExceptionHandler"
   "GetCommandLineW" "WideCharToMultiByte" "MultiByteToWideChar" "GetConsoleMode" "ReadConsoleW" "WriteConsoleW" "GetFileType" "GetFileInformationByHandle"
   "CloseHandle" "DuplicateHandle" "FlushFileBuffers" "LockFile" "SetFileInformationByHandle" "GetFinalPathNameByHandleW" "GetFullPathNameW" "GetSystemTimePreciseAsFileTime" "GetNamedPipeInfo" ""
   "NtCreateFile" "NtQueryDirectoryFile" "NtSetInformationFile" "RtlDosPathNameToNtPathName_U" "RtlNtStatusToDosError" "NtQuerySecurityObject" "NtSetSecurityObject" ""
-  "BCryptGenRandom" ""))
-(const LIBRARIES (seq seq "KERNEL32.dll" "ntdll.dll" "bcrypt.dll"))
-(const STARTS (seq int 0 26 34))
-(note "In memory: the list from 0x1000, 20 bytes for each library and 20 empty ones, the names of libraries from 0x1050, the table from TABLE, the same again, the names.")
-(fn wanted () seq (ensures (= (len result) 2048))
+  "BCryptGenRandom" ""
+  "VirtualProtect" "GetTickCount64" "AcquireSRWLockExclusive" "ReleaseSRWLockExclusive" "SetEvent" "WaitForSingleObject" "Sleep" "CreateEventW" "CreateThread" "SetConsoleCtrlHandler" ""
+  "WSAStartup" "WSASocketW" "setsockopt" "bind" "listen" "getsockname" "accept" "ioctlsocket" "recv" "send" "shutdown" "closesocket" "WSAPoll" ""))
+(const LIBRARIES (seq seq "KERNEL32.dll" "ntdll.dll" "bcrypt.dll" "KERNEL32.dll" "WS2_32.dll"))
+(const STARTS (seq int 0 26 34 36 47))
+(note "In memory: the list from 0x1000, 20 bytes for each library and 20 empty ones, the names of libraries from 0x1080, the table from TABLE, the same again, the names; from 0x1e00 on what the time of a round needs, in the part of the page that the file leaves empty, so the program may write there.")
+(fn wanted () seq (ensures (= (len result) 3584))
   (let size (* 8 (len FUNCTIONS)))
   (let texts (+ TABLE (* 2 size)))
   (let names (loop i 0 (- (len FUNCTIONS) 1) ((o "") (places ""))
@@ -476,21 +522,21 @@
     (seq seq o places)))
   (let head (loop k 0 (- (len LIBRARIES) 1) ((o "") (n ""))
     (let from (* 8 (at STARTS k)))
-    (next (numbers o (seq int (+ (+ TABLE size) from) 0 0 (+ 0x1050 (len n)) (+ TABLE from))) (push (append n (at LIBRARIES k)) 0))
-    (append (filled o 80) n)))
-  (filled (append (numbers (numbers (filled head (- TABLE 0x1000)) (at names 1)) (at names 1)) (at names 0)) 2048))
+    (next (numbers o (seq int (+ (+ TABLE size) from) 0 0 (+ 0x1080 (len n)) (+ TABLE from))) (push (append n (at LIBRARIES k)) 0))
+    (append (filled o 128) n)))
+  (filled (append (numbers (numbers (filled head (- TABLE 0x1000)) (at names 1)) (at names 1)) (at names 0)) 3584))
 (note "The file for Windows. It stands at a fixed place in memory, so it needs no list of places to correct. The whole stack is committed at the start: then a function may step over any part of it.")
 (note "shortcut: a fixed place in memory and 8 MB of stack, until a program must be harder to attack or needs more.")
 (fn program ((text seq) (n int)) seq (ensures (= (% (len result) 512) 0))
   (let raw (up_to (len text) 512))
   (let a (hex (numbers (filled "MZ" 60) (seq int 0x40)) "50450000 6486 0200 00000000 00000000 00000000 f000 2300 0b02 0e00"))
-  (let b (numbers a (seq int raw 2048 0 (+ CODE (* 8 n)) CODE 0x40000000 1 0x1000 512 6 0 6 0 (+ CODE (up_to (len text) 0x1000)) 512 0)))
-  (let c (numbers (hex b "0300 0081") (seq int 0x800000 0 0x800000 0 0x100000 0 0x1000 0 0 16 0 0 0x1000 80)))
+  (let b (numbers a (seq int raw 3584 0 (+ CODE (* 8 n)) CODE 0x40000000 1 0x1000 512 6 0 6 0 (+ CODE (up_to (len text) 0x1000)) 512 0)))
+  (let c (numbers (hex b "0300 0081") (seq int 0x800000 0 0x800000 0 0x100000 0 0x1000 0 0 16 0 0 0x1000 (* 20 (+ (len LIBRARIES) 1)))))
   (let d (numbers (filled c (+ (len c) 80)) (seq int TABLE (* 8 (len FUNCTIONS)) 0 0 0 0 0 0)))
-  (let e (numbers (append d ".rdata\00\00") (seq int 2048 0x1000 2048 512 0 0 0 0x40000040)))
-  (let f (numbers (append e ".text\00\00\00") (seq int (len text) CODE raw 2560 0 0 0 0x60000020)))
+  (let e (numbers (append d ".data\00\00\00") (seq int 3584 0x1000 3584 512 0 0 0 0xc0000040)))
+  (let f (numbers (append e ".text\00\00\00") (seq int (len text) CODE raw 4096 0 0 0 0x60000020)))
   (let g (append (append (filled f 512) (wanted)) text))
-  (filled g (+ 2560 raw)))
+  (filled g (+ 4096 raw)))
 (note "The file for the system this compiler itself runs on, only for tests.")
 (fn test_program ((text seq) (n int)) seq (ensures true)
   (let all (up_to (+ 4096 (len text)) 16384))
@@ -503,7 +549,7 @@
   (let g (hex f "0c000000 38000000 18000000 02000000 00000100 00000100 2f7573722f6c69622f6c696253797374656d2e422e64796c696200000000000000"))
   (filled (append (filled g 4096) text) all))
 (note "What the compiler says instead of a program that it cannot make.")
-(fn told () seq (ensures true) "limit\0awhy: this program is too large, or it uses par, net, or start and turn, which are not made for Windows yet\0a")
+(fn told () seq (ensures true) "limit\0awhy: this program is too large, or it uses par, net or ask, which are not made for Windows yet\0a")
 (fn is_here ((s seq) (i int) (w seq)) bool (ensures true)
   (loop k 0 (- (len w) 1) ((r true)) (done (if (< (+ i k) (len s)) (!= (at s (+ i k)) (at w k)) true) false) (next r)))
 (note "s with every pair of pairs done: where the first stands, the second.")
